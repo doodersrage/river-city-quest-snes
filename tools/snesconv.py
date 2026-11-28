@@ -615,8 +615,8 @@ def light_tables(maps):
     for m in maps:
         offs.append(len(data) // 3)
         L = m.get('lights') or {}
-        church = m['id'] == 'ow:3,0'          # web litLamp: Church Hill's lamps stay dark (the lamplighter challenge)
-        for kind, pts in ((0, L.get('torches', [])), (1, [] if church else L.get('lamps', [])), (2, L.get('wins', []))):
+        church = m['id'] == 'ow:3,0'          # web litLamp: Church Hill's lamps stay dark until the Lamplighter's challenge is won (kind 3)
+        for kind, pts in ((0, L.get('torches', [])), (3 if church else 1, L.get('lamps', [])), (2, L.get('wins', []))):
             for x, y in pts:
                 data += [min(255, int(x) // 2), min(255, int(y) // 2), kind]
     offs.append(len(data) // 3)
@@ -903,6 +903,20 @@ def convert_combat(exp):
         for x in range(5): bob[y][x] = K
     for x in range(1, 4): bob[1][x] = Rd; bob[2][x] = Rd; bob[3][x] = Wh
     sheet[OBJ_HUD - 128 + 27] = tile4bpp([nearest(c15(p), p7) + 1 if p[3] else 0 for r in bob for p in r])
+    # stage 15b: particles (web burst()): 4 px dots at 32 px scale, centred in the tile. 28 red, 29 white,
+    # 30 a grey puff, 31 green (palette-6 indices: drawn with the cool enemy palette)
+    def dot(ci, cr=None):
+        t_ = [0] * 64
+        for y in range(2, 6):
+            for x in range(2, 6):
+                if (x in (2, 5)) and (y in (2, 5)): continue
+                t_[y * 8 + x] = ci if cr is None or (x, y) != (3, 3) else cr
+        return tile4bpp(t_)
+    p7i = lambda hx: nearest(hexc(hx), p7) + 1
+    sheet[OBJ_HUD - 128 + 28] = dot(p7i('#e83048'), p7i('#f88098'))
+    sheet[OBJ_HUD - 128 + 29] = dot(p7i('#f8f8f8'))
+    sheet[OBJ_HUD - 128 + 30] = dot(p7i('#686878') if len(p7) < 15 else p7i('#584868'), p7i('#f8f8f8'))
+    sheet[OBJ_HUD - 128 + 31] = dot(8, 3)   # palette 6 (convert_combat's order): #68b850 round a #287838 centre
     # spark shot x2, hook head, chain link (nearest palette-7 colours)
     sm = Image.open(os.path.join(d, 'small.png')).convert('RGBA')
     for i in range(11):
@@ -928,7 +942,7 @@ def convert_combat(exp):
               f'#define HUD_EMPTY {OBJ_HUD + HUD_EMPTY}', f'#define HUD_COIN {OBJ_HUD + HUD_COIN}',
               f'#define HUD_DIGIT {OBJ_HUD + HUD_DIGIT}', '#define PAL_HUD 7',
               f'#define OBJ_SPARK {OBJ_HUD + 15}', f'#define OBJ_HOOK {OBJ_HUD + 17}', f'#define OBJ_CHAIN {OBJ_HUD + 18}',
-              f'#define OBJ_ORB {OBJ_HUD + 19}', f'#define OBJ_REFL {OBJ_HUD + 20}', f'#define OBJ_FEATHER {OBJ_HUD + 21}', f'#define OBJ_RING {OBJ_HUD + 22}', f'#define OBJ_SEED {OBJ_HUD + 23}', f'#define OBJ_RAIN {OBJ_HUD + 24}', f'#define OBJ_SNOW {OBJ_HUD + 25}', f'#define HUD_SLASH {OBJ_HUD + 26}', f'#define HUD_BOBBER {OBJ_HUD + 27}',
+              f'#define OBJ_ORB {OBJ_HUD + 19}', f'#define OBJ_REFL {OBJ_HUD + 20}', f'#define OBJ_FEATHER {OBJ_HUD + 21}', f'#define OBJ_RING {OBJ_HUD + 22}', f'#define OBJ_SEED {OBJ_HUD + 23}', f'#define OBJ_RAIN {OBJ_HUD + 24}', f'#define OBJ_SNOW {OBJ_HUD + 25}', f'#define HUD_SLASH {OBJ_HUD + 26}', f'#define HUD_BOBBER {OBJ_HUD + 27}', f'#define OBJ_PART {OBJ_HUD + 28}',
               f'#define ENEMY_TYPES {len(ENEMY_TYPES)}',
               '/* ' + ' '.join(f'{i}={t}' for i, t in enumerate(ENEMY_TYPES)) + ' */',
               f'static const u8 enemyHp[{len(ENEMY_TYPES)}] = {{{", ".join(map(str, ENEMY_HP))}}};',
@@ -1081,6 +1095,21 @@ def convert_boss_bg(exp):
 # Cars, the Pulse bus and pigeons load into the boss area (cell 32 on) on outdoor maps, which never have a boss.
 TOWN_CELLS = {'car': 0, 'bus': 6, 'sit': 9, 'fly': 10, 'tap': 12, 'melon': 13, 'lure': 14, 'trash': 15, 'flag': 16, 'bang': 18, 'camera': 19}
 TOWN_N = 20   # car colour c at 2c; bus 3 cells; fly 2 frames; flag 2 colours; then challenge tokens and the '!'
+
+
+def remap4bpp(blob, m):
+    """4bpp tiles with colour indices swapped by m."""
+    out = bytearray(blob)
+    for t in range(len(blob) // 32):
+        b = blob[t * 32:t * 32 + 32]
+        idx = []
+        for y in range(8):
+            for x in range(8):
+                bit = 7 - x
+                v = ((b[y * 2] >> bit) & 1) | (((b[y * 2 + 1] >> bit) & 1) << 1) | (((b[16 + y * 2] >> bit) & 1) << 2) | (((b[16 + y * 2 + 1] >> bit) & 1) << 3)
+                idx.append(m.get(v, v))
+        out[t * 32:t * 32 + 32] = tile4bpp(idx)
+    return bytes(out)
 
 
 def scale2x_rgba(im):
@@ -1780,7 +1809,7 @@ def main():
     lore_index = {l['id']: k for k, l in enumerate(lore)}
     refs = sorted({(mi, t, lore_index[l]) for mi, t, l in lore_refs_all if l in lore_index})
     title = lambda t: ascii_text(t) if len(t) <= 27 else ascii_text(t)[:25] + '..'
-    defs += [f'#define CHAL_COUNT {len(CHAL_IDS)}', f'#define CHAL_QUIZ {CHAL_IDS.index("quiz")}', '#define CH_COLLECT 1', '#define CH_RACE 2', '#define CH_DEFEAT 3', '#define CH_LIGHT 4', '#define CH_TAG 5', '#define CH_QUIZ 6',
+    defs += [f'#define CHAL_COUNT {len(CHAL_IDS)}', f'#define CHAL_QUIZ {CHAL_IDS.index("quiz")}', f'#define CHAL_LAMPS {CHAL_IDS.index("lamps")}', '#define CH_COLLECT 1', '#define CH_RACE 2', '#define CH_DEFEAT 3', '#define CH_LIGHT 4', '#define CH_TAG 5', '#define CH_QUIZ 6',
              f'/* {" ".join(f"{k + 1}={c}" for k, c in enumerate(CHAL_IDS))} (NPC byte 12) */',
              f'static const u8 chalType[{len(CHAL_IDS)}] = {{{J(TYPES[chal_defs[c]["type"]] for c in CHAL_IDS)}}};',
              f'static const u8 chalSecs[{len(CHAL_IDS)}] = {{{J(chal_defs[c]["time"] for c in CHAL_IDS)}}};',
@@ -1886,7 +1915,10 @@ def main():
             'combat_pal:', '.incbin "data/combat.pal"', '.ends', '']
     open(os.path.join(out, 'paddle2.chr'), 'wb').write(b''.join(PADDLE2))
     asm += ['.section ".paddle2" superfree', 'paddle2_chr:', '.incbin "data/paddle2.chr"', '.ends', '']
-    hdr += ['extern char paddle2_chr;']
+    # stage 15b: the gold paddle (every pin won): the wood's tan and cream become palette 7's dark gold and gold
+    open(os.path.join(out, 'paddle2g.chr'), 'wb').write(remap4bpp(b''.join(PADDLE2), {8: 7, 11: 10, 14: 13}))
+    asm += ['.section ".paddle2g" superfree', 'paddle2g_chr:', '.incbin "data/paddle2g.chr"', '.ends', '']
+    hdr += ['extern char paddle2_chr, paddle2g_chr;']
     open(os.path.join(out, 'enemy.chr'), 'wb').write(ENEMY_CHR)
     asm += ['.section ".enemy" superfree', 'enemy_chr:', '.incbin "data/enemy.chr"', 'enemy_chrend:', '.ends', '']
     import shutil

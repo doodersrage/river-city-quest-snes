@@ -3043,6 +3043,11 @@ paddle2_chr:
 .incbin "data/paddle2.chr"
 .ends
 
+.section ".paddle2g" superfree
+paddle2g_chr:
+.incbin "data/paddle2g.chr"
+.ends
+
 .section ".enemy" superfree
 enemy_chr:
 .incbin "data/enemy.chr"

@@ -251,6 +251,15 @@ void updateQuests(u16 pressed);
 void updateJournal(u16 pressed);
 void updateBus(u16 pressed);
 u8 goalStep(void);
+/* stage 15b (fx.c) */
+#define FX_HURT 0
+#define FX_LEAF 1
+#define FX_PUFF 2
+#define FX_CLANK 3
+extern u8 hurtT, partAny;
+void burst(s16 x, s16 y, u8 n, u8 kind);
+void fxTick(void);
+void fxReset(void);
 u8 goalOwMap(void);
 void checkExits(void);
 void checkCells(void);

@@ -1594,7 +1594,7 @@ void drawHook(void)
         id = (OAM_HOOK + k) * 4;
         if (!hookSt)
         {
-            sprHide((id) >> 2);
+            if (k < 6 || !partAny) sprHide((id) >> 2); /* stage 15b: 70-77 are the particles' while the hook's away */
             continue;
         }
         if (k == 0)

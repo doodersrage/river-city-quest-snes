@@ -558,12 +558,27 @@ void updateText(u16 pressed)
     }
 }
 
-/* Call right after WaitForVBlank: copy the box rows to VRAM. */
+/* Call right after WaitForVBlank (or in forced blank): copy the box rows to VRAM. */
 void flushText(void)
 {
     if (!boxDirty)
         return;
     dmaCopyVram((u8 *)boxMap, VRAM_BG3_MAP + boxTop * 32, BOX_ROWS * 32 * 2);
+    boxDirty = 0;
+}
+
+/* stage 15: the game loop's copy comes after every other VBlank job, and when those were busy (the map streaming in)
+   it could run past the end of VBlank and lose the lower rows. Now it goes in halves, each only while VBlank lasts;
+   whatever misses goes next frame. (Copying earlier in VBlank pushed the palettes past its end instead.) */
+#define REG_HVBJOY (*(vuint8 *)0x4212)
+void flushTextVB(void)
+{
+    if (!boxDirty)
+        return;
+    if (!(REG_HVBJOY & 0x80)) return;
+    dmaCopyVram((u8 *)boxMap, VRAM_BG3_MAP + boxTop * 32, BOX_ROWS * 16 * 2);
+    if (!(REG_HVBJOY & 0x80)) return; /* the second half next frame (boxDirty stays set: the first goes again too) */
+    dmaCopyVram((u8 *)boxMap + BOX_ROWS * 16 * 2, VRAM_BG3_MAP + boxTop * 32 + BOX_ROWS * 16, BOX_ROWS * 16 * 2);
     boxDirty = 0;
 }
 
@@ -606,6 +621,7 @@ void cutAt(s16 x, s16 y)
     ty = y >> 4;
     if (colRam[ty * COL_STRIDE + tx] != CELL_BUSH) return;
     colRam[ty * COL_STRIDE + tx] = 0;
+    burst(tx * 16 + 8, ty * 16 + 8, 8, FX_LEAF); /* stage 15b: leaves */
     for (k = 0; k < bushes[0]; k++)
     {
         b = bushes + 1 + k * 10;
@@ -792,6 +808,7 @@ void enterMap(u8 i)
     lastCell = 0xFFFF;
     dash = 0;
     curMap = i;
+    fxReset();
     if (owIdx[i] != 255) roomFlags[i] |= ROOM_SEEN; /* stage 15a: the bus can take you back */
     rcqLoadMap(i);
     settle();
@@ -891,7 +908,8 @@ void heroVBlank(void)
 void drawHero(void)
 {
     u8 flip = heroDir == 2; /* the side frames face right */
-    heroFrame((heroDir == 0 ? 0 : heroDir == 1 ? 3 : 6) + walkFrame[(step >> 3) & 3]);
+    if (atk || spin) heroFrame(9 + (heroDir == 0 ? 0 : heroDir == 1 ? 1 : 2)); /* stage 15b: the swing poses */
+    else heroFrame((heroDir == 0 ? 0 : heroDir == 1 ? 3 : 6) + walkFrame[(step >> 3) & 3]);
     if (inv & 4)
     {
         sprHide(OAM_HERO); /* blink while invincible */
@@ -1399,8 +1417,9 @@ int main(void)
         hudDraw();
         lightFrame();
         weatherFrame();
+        fxTick();
         WaitForVBlank();
-        flushText();
+        flushTextVB();
     }
     return 0;
 }

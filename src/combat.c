@@ -57,6 +57,7 @@ const u8 baseAng[4] = {4, 12, 8, 0};
 /* RAM is not cleared at power-on, so every variable is set here. */
 void combatInit(void)
 {
+    fxReset(); /* stage 15b: WRAM isn't cleared at power-on */
     hpMax = 6;
     hp = 6;
     inv = 0;
@@ -76,6 +77,7 @@ void combatInit(void)
     hudCoins = 0xFFFF;
 }
 
+void nightSpawn(void);
 void combatLoad(u8 *ene)
 {
     u8 k, n;
@@ -112,6 +114,28 @@ void combatLoad(u8 *ene)
     spin = 0;
     charging = 0;
     kt = 0;
+    if (mapW == 32 && !chalOn && isNight()) nightSpawn();
+}
+
+/* stage 15b: after dark a bat and a ghost come out in every neighbourhood, somewhere open and not on top of you
+   (web enter(): dark() > .6, two tries in sixty) */
+#define EN_BAT 5
+#define EN_GHOST 6
+void nightSpawn(void)
+{
+    u8 i, n = 0;
+    s16 x, y, dx, dy;
+    for (i = 0; i < 60 && n < 2; i++)
+    {
+        x = (rnd() % 32) * 16 + 8;
+        y = (rnd() % 22) * 16 + 8;
+        if (solidAt(x, y) || riverAt(x, y)) continue;
+        dx = x - px;
+        dy = y - py;
+        if (ABS(dx) + ABS(dy) < 110) continue;
+        spawnEnemy(n ? EN_GHOST : EN_BAT, x, y);
+        n++;
+    }
 }
 
 /* Walls and the map edge stop walking enemies. */
@@ -135,7 +159,7 @@ u8 moveE(u8 k, s16 dx, s16 dy)
 }
 
 /* the 32 px paddle's art on show (stage 13c): the angle, and a pending copy for the VBlank */
-u8 padA = 255, padPend;
+u8 padA = 255, padPend, padGold;
 u8 *padSrc;
 
 void paddleVBlank(void)
@@ -379,6 +403,7 @@ void hitEnemy(u8 k, u8 dmg, s16 kdx, s16 kdy)
     {
         enAlive[k] = 0;
         sfx(SFX_KILL);
+        burst(enX[k] >> 4, (enY[k] >> 4) - 4, 8, FX_PUFF); /* stage 15b: a puff where it was */
         dropAt(enX[k] >> 4, enY[k] >> 4);
         if (enChal[k]) chalKill(k);
     }
@@ -400,6 +425,8 @@ void hurtHeroBy(s16 sx, s16 sy, u8 dmg)
     if (inv || hp == 0 || dying || hookSt == 3 || dash) return;
     riding = 0;
     sfx(SFX_HURT);
+    burst(px, py - 4, 6, FX_HURT); /* stage 15b: red and white sparks, and the screen washes red */
+    hurtT = 12;
     hp = hp > dmg ? hp - dmg : 0;
     inv = 50;
     dx = px - sx;
@@ -668,10 +695,11 @@ void combatDraw(void)
     if (show)
     {
         /* stage 13c: 32 px, four sprites (OAM 15, 11, 12, 63); this angle's art streams in at the next VBlank */
-        if (a != padA)
+        if (a != padA || goldPaddle != padGold)
         {
             padA = a;
-            padSrc = (u8 *)&paddle2_chr + ((u16)a << 9);
+            padGold = goldPaddle;
+            padSrc = (goldPaddle ? (u8 *)&paddle2g_chr : (u8 *)&paddle2_chr) + ((u16)a << 9);
             padPend = 1;
         }
         sx = SX(px) + paddleOx[a] - 8;

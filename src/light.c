@@ -166,6 +166,7 @@ void lightFrame(void)
             }
             b = (u8 *)lightData + scanI * 3;
             scanI++;
+            if (b[2] == 3 && !(pins & (1 << CHAL_LAMPS))) continue; /* stage 15b: Church Hill's lamps, once the Lamplighter's pin is won */
             x = b[0] << 1;
             y = b[1] << 1;
             d = ABS(x - px) + ABS(y - py);
@@ -174,7 +175,7 @@ void lightFrame(void)
                 scanBest = d;
                 scanX = x;
                 scanY = y;
-                scanR = b[2] == 0 ? 92 : b[2] == 1 ? 96 : 30;
+                scanR = b[2] == 0 ? 92 : b[2] == 2 ? 30 : 96;
             }
         }
         if (srcR)
@@ -208,6 +209,15 @@ void lightVBlank(void)
     u8 kind;
     if (!lightDirty || miniOn) return; /* a minigame keeps the screen as it is */
     lightDirty = 0;
+    if (hurtT)
+    { /* stage 15b: hurt, the screen washes red and fades (web hurtT: #e83048 at up to .35) */
+        REG_CGWSEL = 0x00;
+        REG_CGADSUB = 0x01 | 0x02 | 0x10 | 0x20;
+        REG_COLDATA = 0x20 | (hurtT * 10 / 12);
+        REG_COLDATA = 0x40 | (hurtT * 2 / 12);
+        REG_COLDATA = 0x80 | (hurtT * 3 / 12);
+        return;
+    }
     if (!darkLevel)
     {
         hdmaLight = 0;

@@ -112,6 +112,50 @@ LEGS_SIDE = [
 ]
 
 
+# stage 15b: swing poses (the paddle itself is a separate sprite): down, up and side, in a wide stance
+BODY_SWING_DOWN = [   # both hands together below the belt, the arms angled in
+    "...kkbbWWbbkk...",
+    "..kbbbbWWbbbBk..",
+    ".klbbbbWWbbbbBk.",
+    ".klbbbbWWbbbbBk.",
+    "..klbbbWWbbbBk..",
+    "..kklbbbbbbBkk..",
+    "...kBkSsssSkBk..",
+    "...kBBkSssSkBk..",
+    "...kpppkkkkPPk..",
+]
+BODY_SWING_UP = [     # arms raised: the hands at the shoulders
+    ".kskkbbbbbbkksk.",
+    ".kSlbbbbbbbbBSk.",
+    ".kblbbbbbbbbbBk.",
+    ".klbbbbbbbbbbBk.",
+    "..klbbbbbbbbBk..",
+    "...kbbbbbbbbk...",
+    "..kkBbbbbbbBkk..",
+    "...kBBBBBBBBk...",
+    "...kpppppPPPk...",
+]
+BODY_SWING_SIDE = [   # the arm out in front
+    "....kkbbbbkk....",
+    "...kbbbbbbbBk...",
+    "...klbbbbbbBkkk.",
+    "...klbbbbbbbbssk",
+    "...klbbbbbBkkkk.",
+    "...kbbbbbbBk....",
+    "....kBbbbbBk....",
+    "....kBBBBBBk....",
+    "....kppppPPk....",
+]
+LEGS_SWING_FRONT = ["..kppPk..kpPPk..", "..kppPk..kpPPk..", ".kppPk....kpPPk.", ".kpPPk....kpPPk.", ".knnnk....knnnk.", ".kkkkk....kkkkk.", "................"]
+LEGS_SWING_SIDE = ["...kppPkpPPk....", "..kppk.kkpPk....", ".kppk....kpPk...", ".kpPk.....kpPk..", "knnnk.....knnnk.", "kkkkk.....kkkkk.", "................"]
+
+
+def swing_frames(pal=PAL):
+    """Three more frames for the hero only: swinging down, up and to the side (facing right)."""
+    return [frame(HEAD_DOWN, BODY_SWING_DOWN, LEGS_SWING_FRONT, pal), frame(HEAD_UP, BODY_SWING_UP, LEGS_SWING_FRONT, pal),
+            frame(HEAD_SIDE, BODY_SWING_SIDE, LEGS_SWING_SIDE, pal)]
+
+
 BARE_DOWN = ["................", "................", ".....kkkkkk.....", "...kkoooooykk...", "..koooooooyyyk..",
              ".kooooooooooyok.", ".kOoooooooooooOk", ".kOoOoooooOoOOk."]
 BARE_UP = ["................", "................", ".....kkkkkk.....", "...kkoooooykk...", "..koooooooyyyk..",
@@ -183,4 +227,4 @@ def strip(fs):
 
 
 if __name__ == '__main__':
-    strip(frames()).save(sys.argv[1] if len(sys.argv) > 1 else 'art/hero32.png')
+    strip(frames() + swing_frames()).save(sys.argv[1] if len(sys.argv) > 1 else 'art/hero32.png')

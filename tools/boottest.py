@@ -93,6 +93,7 @@ for target in sorted(alive, key=lambda k: abs(lab.enemy(k)['x'] - lab.pos[0]) + 
     used = lab.fight(target)     # (one that dodges somewhere we can't reach: try the next)
     if used is not None: break
 check(used is not None, f'the paddle beats a {["rat","squirrel","goose","scooter","crab","bat","ghost"][lab.enemy(target)["type"]]} ({used} frames)')
+check(lab.ram('partAny') == 1, 'stage 15b: it goes up in a puff')
 lab.screenshot(f'{out}/4-fight.png')
 for _ in range(4):                     # a rat bumping you cancels the charge: try again
     lab.run('A', 1); lab.run('A', 70)
@@ -101,6 +102,7 @@ for _ in range(4):                     # a rat bumping you cancels the charge: t
 check(lab.ram('charging') == 1 and lab.ram('charge') >= 40, 'holding A charges a spin')
 lab.run(None, 3)
 check(lab.ram('spin') > 0, 'letting go spins')
+check(9 <= lab.ram('heroShown') <= 11, f"stage 15b: the hero in a swing pose ({lab.ram('heroShown')})")
 lab.screenshot(f'{out}/5-spin.png')
 lab.run(None, 30)
 
@@ -1359,7 +1361,9 @@ def play_mini(k, step, limit=4000):
     for f in range(limit):
         if not lab.ram('miniOn'): break
         step(f)
-    lab.run(None, 70)   # (back to the street: a map load)
+    for w in range(300):   # (back to the street: a map load, then the result)
+        if w >= 70 and lab.ram('boxState'): break
+        lab.run(None, 1)
     return True
 # Batting practice: the Ballplayer, now that his pin is won. Swing on time.
 travel(lab, N("Scott's Addition"), close_box)
@@ -1653,4 +1657,18 @@ lab.screenshot(f'{out}/97-bus-arrived.png')
 x, y = lab.pos
 lab.run('LEFT', 20)
 check(lab.pos != (x, y), 'and you can walk off from the stop')
+
+# Stage 15b: the gold paddle's art, the hurt flash, a bat and a ghost after dark.
+lab.poke('goldPaddle', 1)
+lab.press('A', 4)
+check(lab.ram('padGold') == 1, 'stage 15b: with every pin the paddle is gold')
+lab.run(None, 30)
+set_clock(16 * 1500)
+lab.press('START', 10); lab.press('START', 10)
+close_box()
+check(menu_open(95), 'the bus map at night')
+lab.press('UP', 6); lab.press('A', 2); lab.run(None, 90)
+night_foes = [lab.enemy(k)['type'] for k in range(8) if lab.enemy(k)['alive']]
+lab.screenshot(f'{out}/98-night-foes.png')
+check(5 in night_foes and 6 in night_foes, f'after dark a bat and a ghost are out (map {lab.map}: {night_foes})')
 sys.exit(0 if ok else 1)

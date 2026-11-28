@@ -100,5 +100,12 @@ Everything the web game has that the ROM didn't yet, in parts.
 
 - **15a Quest log, journal and bus (done).** The START menu has three new lines. *Quest Log*: the web game's quests with counts (keystones, the tunnel, the kayak trade, the Carillon key, the race bib, both bosses, the bateau, frogs, pins, heart pieces, cards, photos, mini-game medals) and *What next?*, which reads the web game's hint for the story's next step. *Journal*: every story you've found, to read again (the stories are in a second text bank, data/jour.txt). *Bus Map* (outdoors): the 24 neighbourhoods on a grid by three-letter code; any you've been to is a ride away, and you get off where the web game's bus leaves you (the open cell nearest the middle). The goal's neighbourhood blinks a "!". Outdoor maps are marked seen on arrival (ROOM_SEEN, already saved).
   - Saves: a slot now ends in a 128-byte extension block (magic 'RX'), so later stages can add fields without moving anything. A save from before (magic 'RQ') still loads, with the new fields empty.
-  - The window is copied to VRAM straight after the map's edge in VBlank, not after every other VBlank job: when streaming was busy the copy could run past the end of VBlank and lose its lower rows.
+  - The window's copy to VRAM (after every other VBlank job) could run past the end of VBlank when the map was streaming in, and lose its lower rows. It now goes in two halves, each only while VBlank lasts, and whatever misses goes the next frame. (Moving it earlier in VBlank pushed the palette uploads past the end instead: the 15a build has wrong colours; fixed in 15b.)
+- **15b Loose ends (done).**
+  - *Swing poses:* three more hero frames (tools/art/hero32.py), swinging down (hands together), up (arms raised) and to the side (the arm out in front), shown while swinging or spinning.
+  - *The gold paddle:* with every pin the paddle's wood turns gold (paddle2g.chr, its tan and cream remapped to palette 7's golds).
+  - *Church Hill's lamps* light at night once the Lamplighter's pin is won (a lamp kind of their own in the light table).
+  - *Night enemies:* after dark a bat and a ghost come out in every neighbourhood, somewhere open and not near you (web enter()).
+  - *Effects:* hit puffs where an enemy dies, leaves from a cut bush, red and white sparks and a red wash of the screen when you're hurt (src/fx.c: up to eight dots in the hook's sprite slots while it's put away, four new 8x8 tiles at OBJ 252-255; the wash is colour math, web hurtT).
+  - Already done in earlier stages, the notes were stale: the ending uses your name, the satchel, the arcade, card packs, and talk that changes with gifts, trades and quests (the exporter plays each talker through those states).
 
