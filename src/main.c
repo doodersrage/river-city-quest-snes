@@ -1017,12 +1017,17 @@ void respawn(void)
     enterMap(MAP_CAPITOL);
 }
 
+void rcqClearRam(void);
 int main(void)
 {
     u16 pad, pressed, i;
     s16 dx, dy, spd;
     u8 b, cont;
 
+    rcqClearRam(); /* every variable starts at zero, whatever the RAM held at power-on (src/ramclear.asm) */
+    consoleInit();
+    snes_mouse = 0; /* the library never clears these two: set, its VBlank reads a mouse or a Super Scope */
+    snes_sscope = 0;
     setMode(BG_MODE1, BG3_MODE1_PRIORITY_HIGH);
     bgSetGfxPtr(0, VRAM_BG1_CHR);
     bgSetMapPtr(0, VRAM_BG1_MAP, SC_64x64);
