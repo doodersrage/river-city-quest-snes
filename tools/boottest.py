@@ -1167,7 +1167,7 @@ for _ in range(30):
     lab.run('DOWN', 2)
 lab.run(None, 12)
 lab.screenshot(f'{out}/54-pigeon.png')
-check(lab.ram('birdSt', 1, False, 0) in (1, 2), 'and flies off as you come near')
+check(lab.ram('birdSt', 1, False, 0) in (1, 2), f"and flies off as you come near (state {lab.ram('birdSt', 1, False, 0)})")
 # the bateau: three parts for the river historian at Ancarrow's Landing
 def take_pickup(kind):
     for k in range(6):
