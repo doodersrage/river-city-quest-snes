@@ -347,6 +347,7 @@ u8 photoCount(void)
 
 static char *camPut(char *d, const char *s)
 {
+    s = uiText(s);
     while (*s) *d++ = *s++;
     return d;
 }

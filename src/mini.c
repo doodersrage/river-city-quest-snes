@@ -36,7 +36,7 @@ static void bg3Fill(u16 *buf, const char *s, u16 font)
     u8 c, k = 0;
     while (s[k] && k < 32) k++;
     for (c = 0; c < 32; c++) buf[c] = 0;
-    for (c = 0; c < k; c++) buf[(32 - k) / 2 + c] = (font + s[c] - 32) | 0x2000;
+    for (c = 0; c < k; c++) buf[(32 - k) / 2 + c] = (font + (u8)s[c] - 32) | 0x2000;
 }
 
 static void bg3Row(u8 r, const char *s, u16 font)
@@ -44,12 +44,13 @@ static void bg3Row(u8 r, const char *s, u16 font)
     u8 c, k = 0;
     while (s[k] && k < 32) k++;
     for (c = 0; c < 32; c++) row[c] = 0;
-    for (c = 0; c < k && c < 32; c++) row[(32 - k) / 2 + c] = (font + s[c] - 32) | 0x2000;
+    for (c = 0; c < k && c < 32; c++) row[(32 - k) / 2 + c] = (font + (u8)s[c] - 32) | 0x2000;
     dmaCopyVram((u8 *)row, VRAM_BG3_MAP + r * 32, 64);
 }
 
 static char *putStr(char *d, const char *s)
 {
+    s = uiText(s);
     while (*s) *d++ = *s++;
     *d = 0;
     return d;

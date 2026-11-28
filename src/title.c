@@ -54,12 +54,14 @@ static u16 *rowBuf(u8 r)
 
 static void putAt(u16 *b, u8 c, const char *s, u16 font)
 {
-    while (*s && c < 32) b[c++] = (font + *s++ - 32) | 0x2000;
+    s = uiText(s);
+    while (*s && c < 32) b[c++] = (font + (u8)*s++ - 32) | 0x2000;
 }
 
 static u8 len(const char *s)
 {
     u8 n = 0;
+    s = uiText(s);
     while (s[n]) n++;
     return n;
 }
@@ -109,6 +111,7 @@ static void loadScreen(u8 k)
 /* ---- the slots ---- */
 static char *put(char *d, const char *s)
 {
+    s = uiText(s);
     while (*s) *d++ = *s++;
     *d = 0;
     return d;
@@ -323,7 +326,7 @@ static void titleScreen(u8 cur)
     loadScreen(10);
     readSlots();
     drawSlots(cur);
-    rowText(ROW_HINT, "A: CHOOSE A SLOT", FONT_WHITE);
+    rowText(ROW_HINT, "A: SLOT   SELECT: ESPANOL", FONT_WHITE);
     tFrame();
 }
 
@@ -346,6 +349,14 @@ u8 runTitle(void)
         old = cur;
         if ((p & KEY_UP) && cur) cur--;
         if ((p & KEY_DOWN) && cur < 2) cur++;
+        if (p & KEY_SELECT)
+        { /* stage 15e: English / Spanish */
+            sfx(SFX_MENU);
+            langToggle();
+            drawSlots(cur);
+            rowText(ROW_HINT, "A: SLOT   SELECT: ESPANOL", FONT_WHITE);
+            continue;
+        }
         if (cur != old)
         {
             sfx(SFX_MENU);
@@ -397,7 +408,7 @@ u8 runTitle(void)
             readSlots();
             drawSlot(cur, 1);
         }
-        rowText(ROW_HINT, "A: CHOOSE A SLOT", FONT_WHITE);
+        rowText(ROW_HINT, "A: SLOT   SELECT: ESPANOL", FONT_WHITE);
     }
     fade(0);
     return 0;
@@ -408,6 +419,7 @@ u8 runTitle(void)
 void openNamed(u8 *s)
 {
     u8 *d = saveBuf, k;
+    s = langText(s);
     do *d++ = *s; while (*s++); /* the title */
     while (*s)
     {

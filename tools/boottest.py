@@ -815,16 +815,6 @@ lab.screenshot(f'{out}/32-fern-gully.png')
 lab.walk_to_cell(7, 1)
 for _f in range(100):
     lab.run('UP' if _f < 40 else None, 1)
-    if _f == 90:
-        lab.data.update_ram(); w = bytes(lab.data.memory.blocks[0x7E0000][0x1C00:0x2000])
-        syms = sorted((v, k) for k, v in lab.sym.items() if 0x800000 <= v < 0xC00000)
-        import bisect
-        for i in range(len(w) - 2):
-            a = (w[i + 2] << 16) | (w[i + 1] << 8) | w[i]
-            a1 = a + 1
-            if 0x808000 <= a1 < 0xC00000 and (a1 & 0x8000):
-                j = bisect.bisect_right(syms, (a1, 'zzzz')) - 1
-                if j >= 0 and a1 - syms[j][0] < 0x400: print('DBG stack', hex(0x1C00 + i), hex(a1), syms[j][1], hex(a1 - syms[j][0]))
 check(lab.map == lab.map_named('Under the Dome') and lab.ram('boxState'), 'the gate opens Under the Dome')
 lab.screenshot(f'{out}/33-titan-arum.png'); close_box()
 shot = False
@@ -1775,7 +1765,8 @@ lab.poke('paintGot', 7); coins = lab.ram('coins', 2)
 talk_to(k); close_box()
 check(lab.ram('galleryDone') == 1 and lab.ram('coins', 2) == min(999, coins + 50), 'all three found: 50 coins and the show goes up')
 set_clock(4500); lab.run(None, 30)
-lab.run(None, 300)
+for _ in range(10):                      # (night: keep the ghosts from ending it)
+    lab.poke('hp', lab.ram('hpMax')); lab.run(None, 30)
 check(sum(bin(lab.ram('awardGot', 1, False, i)).count('1') for i in range(4)) >= 10, f"awards come in ({[lab.ram('awardGot', 1, False, i) for i in range(4)]})")
 check(menu_open(93) and lab.ram('boxState') == 12, 'START: the awards')
 lab.screenshot(f'{out}/105-awards.png')
@@ -1805,4 +1796,32 @@ for _ in range(40):
     if lab.map == 11 and not lab.ram('boxState'): break
     lab.press('A', 6)
 check(lab.ram('ngLevel') == 1 and not lab.ram('hasLantern') and lab.ram('gameWon') == 0, 'NG+: a new game, foes hit harder')
+
+# Stage 15e: Spanish. SELECT on the title switches the language; it's kept over a power cycle.
+def box_row(r):
+    return ''.join(chr(((lab.ram('boxMap', 2, False, r * 32 + c) & 0x3FF) or 1) + 31) for c in range(32))
+lab.power_cycle(); lab.run(None, 150)
+check(lab.ram('lang') == 0, 'the game starts in English')
+lab.press('SELECT', 20)
+check(lab.ram('lang') == 1, 'SELECT on the title: Spanish')
+lab.screenshot(f'{out}/108-titulo.png')
+lab.power_cycle(); lab.run(None, 150)
+check(lab.ram('lang') == 1, 'the language is kept in SRAM')
+lab.press('A', 30); lab.press('A', 120)
+for _ in range(40):
+    if not lab.ram('boxState'): break
+    lab.press('A', 6)
+lab.run(None, 30)
+check(menu_open(97) and lab.ram('boxState') == 9, 'START: the quest log, in Spanish')
+lab.run(None, 20)
+check('MISIONES' in box_row(1), f"its header is Spanish ({box_row(1)!r})")
+lab.screenshot(f'{out}/109-misiones.png')
+for _ in range(20):
+    if lab.ram('qCur') == 16: break
+    lab.press('DOWN', 4)
+lab.press('A', 60)
+row = box_row(2) + box_row(3) + box_row(4)
+check(any(w in row for w in (' el ', 'la ', ' de ', ' en ', ' que ')), f'reading it: Spanish text ({row.strip()!r})')
+lab.screenshot(f'{out}/110-que-sigue.png')
+close_box()
 sys.exit(0 if ok else 1)

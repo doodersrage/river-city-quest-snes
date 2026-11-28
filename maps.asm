@@ -31,6 +31,11 @@ m0_xtr:
 .incbin "data/m0.xtr"
 .ends
 
+.section ".map0e" superfree
+m0_wle:
+.incbin "data/m0.wle"
+.ends
+
 .section ".map1c" superfree
 m1_chr:
 .incbin "data/m1.chr"
@@ -60,6 +65,11 @@ m1_ene:
 .incbin "data/m1.ene"
 m1_xtr:
 .incbin "data/m1.xtr"
+.ends
+
+.section ".map1e" superfree
+m1_wle:
+.incbin "data/m1.wle"
 .ends
 
 .section ".map1a" superfree
@@ -99,6 +109,11 @@ m2_xtr:
 .incbin "data/m2.xtr"
 .ends
 
+.section ".map2e" superfree
+m2_wle:
+.incbin "data/m2.wle"
+.ends
+
 .section ".map2a" superfree
 m2_ani:
 .incbin "data/m2.ani"
@@ -134,6 +149,11 @@ m3_ene:
 .incbin "data/m3.ene"
 m3_xtr:
 .incbin "data/m3.xtr"
+.ends
+
+.section ".map3e" superfree
+m3_wle:
+.incbin "data/m3.wle"
 .ends
 
 .section ".map3a" superfree
@@ -173,6 +193,11 @@ m4_xtr:
 .incbin "data/m4.xtr"
 .ends
 
+.section ".map4e" superfree
+m4_wle:
+.incbin "data/m4.wle"
+.ends
+
 .section ".map4a" superfree
 m4_ani:
 .incbin "data/m4.ani"
@@ -210,6 +235,11 @@ m5_xtr:
 .incbin "data/m5.xtr"
 .ends
 
+.section ".map5e" superfree
+m5_wle:
+.incbin "data/m5.wle"
+.ends
+
 .section ".map6c" superfree
 m6_chr:
 .incbin "data/m6.chr"
@@ -241,6 +271,11 @@ m6_xtr:
 .incbin "data/m6.xtr"
 .ends
 
+.section ".map6e" superfree
+m6_wle:
+.incbin "data/m6.wle"
+.ends
+
 .section ".map7c" superfree
 m7_chr:
 .incbin "data/m7.chr"
@@ -270,6 +305,11 @@ m7_ene:
 .incbin "data/m7.ene"
 m7_xtr:
 .incbin "data/m7.xtr"
+.ends
+
+.section ".map7e" superfree
+m7_wle:
+.incbin "data/m7.wle"
 .ends
 
 .section ".map7a" superfree
@@ -309,6 +349,11 @@ m8_xtr:
 .incbin "data/m8.xtr"
 .ends
 
+.section ".map8e" superfree
+m8_wle:
+.incbin "data/m8.wle"
+.ends
+
 .section ".map8a" superfree
 m8_ani:
 .incbin "data/m8.ani"
@@ -344,6 +389,11 @@ m9_ene:
 .incbin "data/m9.ene"
 m9_xtr:
 .incbin "data/m9.xtr"
+.ends
+
+.section ".map9e" superfree
+m9_wle:
+.incbin "data/m9.wle"
 .ends
 
 .section ".map9a" superfree
@@ -383,6 +433,11 @@ m10_xtr:
 .incbin "data/m10.xtr"
 .ends
 
+.section ".map10e" superfree
+m10_wle:
+.incbin "data/m10.wle"
+.ends
+
 .section ".map10a" superfree
 m10_ani:
 .incbin "data/m10.ani"
@@ -420,6 +475,11 @@ m11_xtr:
 .incbin "data/m11.xtr"
 .ends
 
+.section ".map11e" superfree
+m11_wle:
+.incbin "data/m11.wle"
+.ends
+
 .section ".map12c" superfree
 m12_chr:
 .incbin "data/m12.chr"
@@ -449,6 +509,11 @@ m12_ene:
 .incbin "data/m12.ene"
 m12_xtr:
 .incbin "data/m12.xtr"
+.ends
+
+.section ".map12e" superfree
+m12_wle:
+.incbin "data/m12.wle"
 .ends
 
 .section ".map12a" superfree
@@ -488,6 +553,11 @@ m13_xtr:
 .incbin "data/m13.xtr"
 .ends
 
+.section ".map13e" superfree
+m13_wle:
+.incbin "data/m13.wle"
+.ends
+
 .section ".map13a" superfree
 m13_ani:
 .incbin "data/m13.ani"
@@ -523,6 +593,11 @@ m14_ene:
 .incbin "data/m14.ene"
 m14_xtr:
 .incbin "data/m14.xtr"
+.ends
+
+.section ".map14e" superfree
+m14_wle:
+.incbin "data/m14.wle"
 .ends
 
 .section ".map14a" superfree
@@ -562,6 +637,11 @@ m15_xtr:
 .incbin "data/m15.xtr"
 .ends
 
+.section ".map15e" superfree
+m15_wle:
+.incbin "data/m15.wle"
+.ends
+
 .section ".map15a" superfree
 m15_ani:
 .incbin "data/m15.ani"
@@ -597,6 +677,11 @@ m16_ene:
 .incbin "data/m16.ene"
 m16_xtr:
 .incbin "data/m16.xtr"
+.ends
+
+.section ".map16e" superfree
+m16_wle:
+.incbin "data/m16.wle"
 .ends
 
 .section ".map16a" superfree
@@ -636,6 +721,11 @@ m17_xtr:
 .incbin "data/m17.xtr"
 .ends
 
+.section ".map17e" superfree
+m17_wle:
+.incbin "data/m17.wle"
+.ends
+
 .section ".map17a" superfree
 m17_ani:
 .incbin "data/m17.ani"
@@ -671,6 +761,11 @@ m18_ene:
 .incbin "data/m18.ene"
 m18_xtr:
 .incbin "data/m18.xtr"
+.ends
+
+.section ".map18e" superfree
+m18_wle:
+.incbin "data/m18.wle"
 .ends
 
 .section ".map18a" superfree
@@ -710,6 +805,11 @@ m19_xtr:
 .incbin "data/m19.xtr"
 .ends
 
+.section ".map19e" superfree
+m19_wle:
+.incbin "data/m19.wle"
+.ends
+
 .section ".map19a" superfree
 m19_ani:
 .incbin "data/m19.ani"
@@ -745,6 +845,11 @@ m20_ene:
 .incbin "data/m20.ene"
 m20_xtr:
 .incbin "data/m20.xtr"
+.ends
+
+.section ".map20e" superfree
+m20_wle:
+.incbin "data/m20.wle"
 .ends
 
 .section ".map20a" superfree
@@ -784,6 +889,11 @@ m21_xtr:
 .incbin "data/m21.xtr"
 .ends
 
+.section ".map21e" superfree
+m21_wle:
+.incbin "data/m21.wle"
+.ends
+
 .section ".map21a" superfree
 m21_ani:
 .incbin "data/m21.ani"
@@ -819,6 +929,11 @@ m22_ene:
 .incbin "data/m22.ene"
 m22_xtr:
 .incbin "data/m22.xtr"
+.ends
+
+.section ".map22e" superfree
+m22_wle:
+.incbin "data/m22.wle"
 .ends
 
 .section ".map22a" superfree
@@ -858,6 +973,11 @@ m23_xtr:
 .incbin "data/m23.xtr"
 .ends
 
+.section ".map23e" superfree
+m23_wle:
+.incbin "data/m23.wle"
+.ends
+
 .section ".map23a" superfree
 m23_ani:
 .incbin "data/m23.ani"
@@ -893,6 +1013,11 @@ m24_ene:
 .incbin "data/m24.ene"
 m24_xtr:
 .incbin "data/m24.xtr"
+.ends
+
+.section ".map24e" superfree
+m24_wle:
+.incbin "data/m24.wle"
 .ends
 
 .section ".map24a" superfree
@@ -932,6 +1057,11 @@ m25_xtr:
 .incbin "data/m25.xtr"
 .ends
 
+.section ".map25e" superfree
+m25_wle:
+.incbin "data/m25.wle"
+.ends
+
 .section ".map25a" superfree
 m25_ani:
 .incbin "data/m25.ani"
@@ -967,6 +1097,11 @@ m26_ene:
 .incbin "data/m26.ene"
 m26_xtr:
 .incbin "data/m26.xtr"
+.ends
+
+.section ".map26e" superfree
+m26_wle:
+.incbin "data/m26.wle"
 .ends
 
 .section ".map26a" superfree
@@ -1006,6 +1141,11 @@ m27_xtr:
 .incbin "data/m27.xtr"
 .ends
 
+.section ".map27e" superfree
+m27_wle:
+.incbin "data/m27.wle"
+.ends
+
 .section ".map27a" superfree
 m27_ani:
 .incbin "data/m27.ani"
@@ -1041,6 +1181,11 @@ m28_ene:
 .incbin "data/m28.ene"
 m28_xtr:
 .incbin "data/m28.xtr"
+.ends
+
+.section ".map28e" superfree
+m28_wle:
+.incbin "data/m28.wle"
 .ends
 
 .section ".map28a" superfree
@@ -1080,6 +1225,11 @@ m29_xtr:
 .incbin "data/m29.xtr"
 .ends
 
+.section ".map29e" superfree
+m29_wle:
+.incbin "data/m29.wle"
+.ends
+
 .section ".map29a" superfree
 m29_ani:
 .incbin "data/m29.ani"
@@ -1115,6 +1265,11 @@ m30_ene:
 .incbin "data/m30.ene"
 m30_xtr:
 .incbin "data/m30.xtr"
+.ends
+
+.section ".map30e" superfree
+m30_wle:
+.incbin "data/m30.wle"
 .ends
 
 .section ".map30a" superfree
@@ -1154,6 +1309,11 @@ m31_xtr:
 .incbin "data/m31.xtr"
 .ends
 
+.section ".map31e" superfree
+m31_wle:
+.incbin "data/m31.wle"
+.ends
+
 .section ".map31a" superfree
 m31_ani:
 .incbin "data/m31.ani"
@@ -1189,6 +1349,11 @@ m32_ene:
 .incbin "data/m32.ene"
 m32_xtr:
 .incbin "data/m32.xtr"
+.ends
+
+.section ".map32e" superfree
+m32_wle:
+.incbin "data/m32.wle"
 .ends
 
 .section ".map32a" superfree
@@ -1228,6 +1393,11 @@ m33_xtr:
 .incbin "data/m33.xtr"
 .ends
 
+.section ".map33e" superfree
+m33_wle:
+.incbin "data/m33.wle"
+.ends
+
 .section ".map33a" superfree
 m33_ani:
 .incbin "data/m33.ani"
@@ -1263,6 +1433,11 @@ m34_ene:
 .incbin "data/m34.ene"
 m34_xtr:
 .incbin "data/m34.xtr"
+.ends
+
+.section ".map34e" superfree
+m34_wle:
+.incbin "data/m34.wle"
 .ends
 
 .section ".map34a" superfree
@@ -1302,6 +1477,11 @@ m35_xtr:
 .incbin "data/m35.xtr"
 .ends
 
+.section ".map35e" superfree
+m35_wle:
+.incbin "data/m35.wle"
+.ends
+
 .section ".map35a" superfree
 m35_ani:
 .incbin "data/m35.ani"
@@ -1337,6 +1517,11 @@ m36_ene:
 .incbin "data/m36.ene"
 m36_xtr:
 .incbin "data/m36.xtr"
+.ends
+
+.section ".map36e" superfree
+m36_wle:
+.incbin "data/m36.wle"
 .ends
 
 .section ".map36a" superfree
@@ -1376,6 +1561,11 @@ m37_xtr:
 .incbin "data/m37.xtr"
 .ends
 
+.section ".map37e" superfree
+m37_wle:
+.incbin "data/m37.wle"
+.ends
+
 .section ".map37a" superfree
 m37_ani:
 .incbin "data/m37.ani"
@@ -1411,6 +1601,11 @@ m38_ene:
 .incbin "data/m38.ene"
 m38_xtr:
 .incbin "data/m38.xtr"
+.ends
+
+.section ".map38e" superfree
+m38_wle:
+.incbin "data/m38.wle"
 .ends
 
 .section ".map38a" superfree
@@ -1450,6 +1645,11 @@ m39_xtr:
 .incbin "data/m39.xtr"
 .ends
 
+.section ".map39e" superfree
+m39_wle:
+.incbin "data/m39.wle"
+.ends
+
 .section ".map39a" superfree
 m39_ani:
 .incbin "data/m39.ani"
@@ -1485,6 +1685,11 @@ m40_ene:
 .incbin "data/m40.ene"
 m40_xtr:
 .incbin "data/m40.xtr"
+.ends
+
+.section ".map40e" superfree
+m40_wle:
+.incbin "data/m40.wle"
 .ends
 
 .section ".map40a" superfree
@@ -1524,6 +1729,11 @@ m41_xtr:
 .incbin "data/m41.xtr"
 .ends
 
+.section ".map41e" superfree
+m41_wle:
+.incbin "data/m41.wle"
+.ends
+
 .section ".map41a" superfree
 m41_ani:
 .incbin "data/m41.ani"
@@ -1559,6 +1769,11 @@ m42_ene:
 .incbin "data/m42.ene"
 m42_xtr:
 .incbin "data/m42.xtr"
+.ends
+
+.section ".map42e" superfree
+m42_wle:
+.incbin "data/m42.wle"
 .ends
 
 .section ".map42a" superfree
@@ -1598,6 +1813,11 @@ m43_xtr:
 .incbin "data/m43.xtr"
 .ends
 
+.section ".map43e" superfree
+m43_wle:
+.incbin "data/m43.wle"
+.ends
+
 .section ".map43a" superfree
 m43_ani:
 .incbin "data/m43.ani"
@@ -1633,6 +1853,11 @@ m44_ene:
 .incbin "data/m44.ene"
 m44_xtr:
 .incbin "data/m44.xtr"
+.ends
+
+.section ".map44e" superfree
+m44_wle:
+.incbin "data/m44.wle"
 .ends
 
 .section ".map44a" superfree
@@ -1672,6 +1897,11 @@ m45_xtr:
 .incbin "data/m45.xtr"
 .ends
 
+.section ".map45e" superfree
+m45_wle:
+.incbin "data/m45.wle"
+.ends
+
 .section ".map45a" superfree
 m45_ani:
 .incbin "data/m45.ani"
@@ -1707,6 +1937,11 @@ m46_ene:
 .incbin "data/m46.ene"
 m46_xtr:
 .incbin "data/m46.xtr"
+.ends
+
+.section ".map46e" superfree
+m46_wle:
+.incbin "data/m46.wle"
 .ends
 
 .section ".map46a" superfree
@@ -1746,6 +1981,11 @@ m47_xtr:
 .incbin "data/m47.xtr"
 .ends
 
+.section ".map47e" superfree
+m47_wle:
+.incbin "data/m47.wle"
+.ends
+
 .section ".map47a" superfree
 m47_ani:
 .incbin "data/m47.ani"
@@ -1781,6 +2021,11 @@ m48_ene:
 .incbin "data/m48.ene"
 m48_xtr:
 .incbin "data/m48.xtr"
+.ends
+
+.section ".map48e" superfree
+m48_wle:
+.incbin "data/m48.wle"
 .ends
 
 .section ".map48a" superfree
@@ -1820,6 +2065,11 @@ m49_xtr:
 .incbin "data/m49.xtr"
 .ends
 
+.section ".map49e" superfree
+m49_wle:
+.incbin "data/m49.wle"
+.ends
+
 .section ".map49a" superfree
 m49_ani:
 .incbin "data/m49.ani"
@@ -1855,6 +2105,11 @@ m50_ene:
 .incbin "data/m50.ene"
 m50_xtr:
 .incbin "data/m50.xtr"
+.ends
+
+.section ".map50e" superfree
+m50_wle:
+.incbin "data/m50.wle"
 .ends
 
 .section ".map50a" superfree
@@ -1894,6 +2149,11 @@ m51_xtr:
 .incbin "data/m51.xtr"
 .ends
 
+.section ".map51e" superfree
+m51_wle:
+.incbin "data/m51.wle"
+.ends
+
 .section ".map51a" superfree
 m51_ani:
 .incbin "data/m51.ani"
@@ -1929,6 +2189,11 @@ m52_ene:
 .incbin "data/m52.ene"
 m52_xtr:
 .incbin "data/m52.xtr"
+.ends
+
+.section ".map52e" superfree
+m52_wle:
+.incbin "data/m52.wle"
 .ends
 
 .section ".map52a" superfree
@@ -1968,6 +2233,11 @@ m53_xtr:
 .incbin "data/m53.xtr"
 .ends
 
+.section ".map53e" superfree
+m53_wle:
+.incbin "data/m53.wle"
+.ends
+
 .section ".map53a" superfree
 m53_ani:
 .incbin "data/m53.ani"
@@ -2003,6 +2273,11 @@ m54_ene:
 .incbin "data/m54.ene"
 m54_xtr:
 .incbin "data/m54.xtr"
+.ends
+
+.section ".map54e" superfree
+m54_wle:
+.incbin "data/m54.wle"
 .ends
 
 .section ".map54a" superfree
@@ -2042,6 +2317,11 @@ m55_xtr:
 .incbin "data/m55.xtr"
 .ends
 
+.section ".map55e" superfree
+m55_wle:
+.incbin "data/m55.wle"
+.ends
+
 .section ".map55a" superfree
 m55_ani:
 .incbin "data/m55.ani"
@@ -2077,6 +2357,11 @@ m56_ene:
 .incbin "data/m56.ene"
 m56_xtr:
 .incbin "data/m56.xtr"
+.ends
+
+.section ".map56e" superfree
+m56_wle:
+.incbin "data/m56.wle"
 .ends
 
 .section ".map56a" superfree
@@ -2116,6 +2401,11 @@ m57_xtr:
 .incbin "data/m57.xtr"
 .ends
 
+.section ".map57e" superfree
+m57_wle:
+.incbin "data/m57.wle"
+.ends
+
 .section ".map57a" superfree
 m57_ani:
 .incbin "data/m57.ani"
@@ -2151,6 +2441,11 @@ m58_ene:
 .incbin "data/m58.ene"
 m58_xtr:
 .incbin "data/m58.xtr"
+.ends
+
+.section ".map58e" superfree
+m58_wle:
+.incbin "data/m58.wle"
 .ends
 
 .section ".map58a" superfree
@@ -2190,6 +2485,11 @@ m59_xtr:
 .incbin "data/m59.xtr"
 .ends
 
+.section ".map59e" superfree
+m59_wle:
+.incbin "data/m59.wle"
+.ends
+
 .section ".map59a" superfree
 m59_ani:
 .incbin "data/m59.ani"
@@ -2225,6 +2525,11 @@ m60_ene:
 .incbin "data/m60.ene"
 m60_xtr:
 .incbin "data/m60.xtr"
+.ends
+
+.section ".map60e" superfree
+m60_wle:
+.incbin "data/m60.wle"
 .ends
 
 .section ".map60a" superfree
@@ -2264,6 +2569,11 @@ m61_xtr:
 .incbin "data/m61.xtr"
 .ends
 
+.section ".map61e" superfree
+m61_wle:
+.incbin "data/m61.wle"
+.ends
+
 .section ".map61a" superfree
 m61_ani:
 .incbin "data/m61.ani"
@@ -2299,6 +2609,11 @@ m62_ene:
 .incbin "data/m62.ene"
 m62_xtr:
 .incbin "data/m62.xtr"
+.ends
+
+.section ".map62e" superfree
+m62_wle:
+.incbin "data/m62.wle"
 .ends
 
 .section ".map62a" superfree
@@ -2338,6 +2653,11 @@ m63_xtr:
 .incbin "data/m63.xtr"
 .ends
 
+.section ".map63e" superfree
+m63_wle:
+.incbin "data/m63.wle"
+.ends
+
 .section ".map63a" superfree
 m63_ani:
 .incbin "data/m63.ani"
@@ -2373,6 +2693,11 @@ m64_ene:
 .incbin "data/m64.ene"
 m64_xtr:
 .incbin "data/m64.xtr"
+.ends
+
+.section ".map64e" superfree
+m64_wle:
+.incbin "data/m64.wle"
 .ends
 
 .section ".map64a" superfree
@@ -2412,6 +2737,11 @@ m65_xtr:
 .incbin "data/m65.xtr"
 .ends
 
+.section ".map65e" superfree
+m65_wle:
+.incbin "data/m65.wle"
+.ends
+
 .section ".map65a" superfree
 m65_ani:
 .incbin "data/m65.ani"
@@ -2447,6 +2777,11 @@ m66_ene:
 .incbin "data/m66.ene"
 m66_xtr:
 .incbin "data/m66.xtr"
+.ends
+
+.section ".map66e" superfree
+m66_wle:
+.incbin "data/m66.wle"
 .ends
 
 .section ".map66a" superfree
@@ -2486,6 +2821,11 @@ m67_xtr:
 .incbin "data/m67.xtr"
 .ends
 
+.section ".map67e" superfree
+m67_wle:
+.incbin "data/m67.wle"
+.ends
+
 .section ".map67a" superfree
 m67_ani:
 .incbin "data/m67.ani"
@@ -2521,6 +2861,11 @@ m68_ene:
 .incbin "data/m68.ene"
 m68_xtr:
 .incbin "data/m68.xtr"
+.ends
+
+.section ".map68e" superfree
+m68_wle:
+.incbin "data/m68.wle"
 .ends
 
 .section ".map68a" superfree
@@ -2560,6 +2905,11 @@ m69_xtr:
 .incbin "data/m69.xtr"
 .ends
 
+.section ".map69e" superfree
+m69_wle:
+.incbin "data/m69.wle"
+.ends
+
 .section ".map69a" superfree
 m69_ani:
 .incbin "data/m69.ani"
@@ -2595,6 +2945,11 @@ m70_ene:
 .incbin "data/m70.ene"
 m70_xtr:
 .incbin "data/m70.xtr"
+.ends
+
+.section ".map70e" superfree
+m70_wle:
+.incbin "data/m70.wle"
 .ends
 
 .section ".map70a" superfree
@@ -2634,6 +2989,11 @@ m71_xtr:
 .incbin "data/m71.xtr"
 .ends
 
+.section ".map71e" superfree
+m71_wle:
+.incbin "data/m71.wle"
+.ends
+
 .section ".map71a" superfree
 m71_ani:
 .incbin "data/m71.ani"
@@ -2669,6 +3029,11 @@ m72_ene:
 .incbin "data/m72.ene"
 m72_xtr:
 .incbin "data/m72.xtr"
+.ends
+
+.section ".map72e" superfree
+m72_wle:
+.incbin "data/m72.wle"
 .ends
 
 .section ".map72a" superfree
@@ -2708,6 +3073,11 @@ m73_xtr:
 .incbin "data/m73.xtr"
 .ends
 
+.section ".map73e" superfree
+m73_wle:
+.incbin "data/m73.wle"
+.ends
+
 .section ".map73a" superfree
 m73_ani:
 .incbin "data/m73.ani"
@@ -2743,6 +3113,11 @@ m74_ene:
 .incbin "data/m74.ene"
 m74_xtr:
 .incbin "data/m74.xtr"
+.ends
+
+.section ".map74e" superfree
+m74_wle:
+.incbin "data/m74.wle"
 .ends
 
 .section ".map74a" superfree
@@ -2782,6 +3157,11 @@ m75_xtr:
 .incbin "data/m75.xtr"
 .ends
 
+.section ".map75e" superfree
+m75_wle:
+.incbin "data/m75.wle"
+.ends
+
 .section ".map75a" superfree
 m75_ani:
 .incbin "data/m75.ani"
@@ -2817,6 +3197,11 @@ m76_ene:
 .incbin "data/m76.ene"
 m76_xtr:
 .incbin "data/m76.xtr"
+.ends
+
+.section ".map76e" superfree
+m76_wle:
+.incbin "data/m76.wle"
 .ends
 
 .section ".map76a" superfree
@@ -2856,6 +3241,11 @@ m77_xtr:
 .incbin "data/m77.xtr"
 .ends
 
+.section ".map77e" superfree
+m77_wle:
+.incbin "data/m77.wle"
+.ends
+
 .section ".map77a" superfree
 m77_ani:
 .incbin "data/m77.ani"
@@ -2893,6 +3283,11 @@ m78_xtr:
 .incbin "data/m78.xtr"
 .ends
 
+.section ".map78e" superfree
+m78_wle:
+.incbin "data/m78.wle"
+.ends
+
 .section ".map78a" superfree
 m78_ani:
 .incbin "data/m78.ani"
@@ -2909,9 +3304,21 @@ hero_palend:
 .db 0
 .ends
 
+.section ".systextes" superfree
+sys_es_txt:
+.incbin "data/sys_es.txt"
+.db 0
+.ends
+
 .section ".systext" superfree
 sys_txt:
 .incbin "data/sys.txt"
+.ends
+
+.section ".jourtextes" superfree
+jour_es_txt:
+.incbin "data/jour_es.txt"
+.db 0
 .ends
 
 .section ".jourtext" superfree
@@ -2923,6 +3330,11 @@ jour_txt:
 .section ".shops" superfree
 shops_bin:
 .incbin "data/shops.bin"
+.ends
+
+.section ".shopses" superfree
+shops_es_bin:
+.incbin "data/shops_es.bin"
 .ends
 
 .section ".bossbg1" superfree

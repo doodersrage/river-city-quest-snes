@@ -492,7 +492,91 @@ WLD_TOFS = WLD_NPCS + MAX_NPCS * 15   # NPC_REC
 ASCII_FIX = {'‘': "'", '’': "'", '“': '"', '”': '"', '—': '-', '–': '-', '…': '...', 'é': 'e'}
 
 
+# stage 15e: Spanish. LANG is 'es' while the converter writes the Spanish twin of a text; accented letters are
+# the font's extra glyphs (codes 137 on, tiles 106 on: convert_font); capitals lose their accents (8x8 letters
+# fill the cell).
+LANG = 'en'
+ES_DICT, ESX_DICT, ESP_PATS, ES_FRAG = {}, {}, [], []
+ES_CODES = {'á': 137, 'é': 138, 'í': 139, 'ó': 140, 'ú': 141, 'ñ': 142, 'ü': 143, '¿': 144, '¡': 145}
+ES_PLAIN = {'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ñ': 'N', 'Ü': 'U', 'à': 'a', 'è': 'e', 'ò': 'o', 'º': 'o', 'ª': 'a', '«': '"', '»': '"'}
+
+
+LANG_H = []
+
+
+def c_lit(t):
+    out = ''
+    for ch in t.encode('latin-1'):
+        out += {10: '\\n', 12: '\\f', 34: '\\"', 92: '\\\\'}.get(ch) or (chr(ch) if 32 <= ch < 127 else '\\%03o' % ch)
+    return '"' + out + '"'
+
+
+def ui_tables(root):
+    """src/lang_es.h: every C literal of the ROM's own with a Spanish twin, sorted for L()'s binary search"""
+    import re, glob
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from ui_es import UI_ES, UI_KEEP
+    global LANG
+    lits = set()
+    for f in glob.glob(os.path.join(root, 'src', '*.c')) + [os.path.join(root, 'maps.h')]:
+        if os.path.basename(f) in ('maploader.c',): continue
+        for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', open(f).read()):
+            t = m.group(1).replace('\\n', '\n').replace('\\f', '\f').replace('\\"', '"')
+            if re.search('[A-Za-z]{2}', t) and not t.endswith('.h') and t not in UI_KEEP: lits.add(t)
+    pairs = {}
+    for t in lits:
+        es = UI_ES.get(t)
+        if es is None:
+            for k in (t, t.title(), t.capitalize()):
+                if k in ESX_DICT or k in ES_DICT: es = ES_DICT.get(k) or ESX_DICT[k]; break
+            if es is not None and t.isupper(): es = es.upper()
+        if es is None or es == t: continue
+        LANG = 'es'; e = ascii_text(es); LANG = 'en'
+        pairs[ascii_text(t).encode('latin-1')] = e.encode('latin-1')
+    keys = sorted(pairs)
+    LANG_H.extend([f'#define UI_N {len(keys)}',
+                   'static const char *const uiEn[%d] = {%s};' % (len(keys), ', '.join(c_lit(k.decode('latin-1')) for k in keys)),
+                   'static const char *const uiEs[%d] = {%s};' % (len(keys), ', '.join(c_lit(pairs[k].decode('latin-1')) for k in keys))])
+    return len(keys)
+
+
+def load_es(exp):
+    import re
+    d = json.load(open(os.path.join(exp, 'es.json')))
+    ES_DICT.update(d['ES']); ESX_DICT.update(d['ESX'])
+    for src, to in d['ESP']:
+        ESP_PATS.append((re.compile(src), re.sub(r'\$(\d)', r'\\\1', to)))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from ui_es import SYS_ES
+    ESX_DICT.update(SYS_ES)
+    ES_FRAG.extend(sorted((k for k in ESX_DICT if len(k) >= 10), key=len, reverse=True))
+
+
+def tr(t):
+    """web tr(): the exact string, else a pattern, else as it was"""
+    if LANG != 'es' or not isinstance(t, str): return t
+    if t in ES_DICT: return ES_DICT[t]
+    if t in ESX_DICT: return ESX_DICT[t]
+    for rx, to in ESP_PATS:
+        if rx.search(t): return rx.sub(to, t)
+    return t
+
+
+def tr_long(t):
+    """web trLong(): tr(), else the longer known sentences inside it"""
+    if LANG != 'es': return t
+    u = tr(t)
+    if u != t: return u
+    for k in ES_FRAG:
+        if k in t: t = t.replace(k, ESX_DICT[k])
+    return t
+
+
 def ascii_text(t):
+    if LANG == 'es':
+        t = ''.join(ES_PLAIN.get(c, c) for c in t)
+        t = ''.join(chr(ES_CODES[c]) if c in ES_CODES else ASCII_FIX.get(c, c) for c in t)
+        return ''.join(c if 32 <= ord(c) < 127 or 137 <= ord(c) <= 145 else '?' for c in t)
     t = ''.join(ASCII_FIX.get(c, c) for c in t)
     return ''.join(c if 32 <= ord(c) < 127 else '?' for c in t)
 
@@ -512,10 +596,12 @@ def wrap(text):
 
 
 def encode_text(title, pages):
-    """title NUL, then pages: lines joined by 0x0A, pages by 0x0C, end NUL."""
-    out = bytearray(ascii_text(title)[:BOX_COLS].encode() + b'\0')
+    """title NUL, then pages: lines joined by 0x0A, pages by 0x0C, end NUL. (In Spanish, translated first.)"""
+    if LANG == 'es':
+        title, pages = tr(title), [tr_long(p) for p in pages]
+    out = bytearray(ascii_text(title)[:BOX_COLS].encode('latin-1') + b'\0')
     allp = [pg for p in pages for pg in wrap(p)]
-    out += b'\x0c'.join(b'\n'.join(l.encode() for l in pg) for pg in allp) + b'\0'
+    out += b'\x0c'.join(b'\n'.join(l.encode('latin-1') for l in pg) for pg in allp) + b'\0'
     return bytes(out)
 
 
@@ -610,7 +696,11 @@ def travel_texts(lore):
     add('FIREFLY', 'Fireflies', ['Ten fireflies! You let them all go.'])
     for k, t in enumerate(TIPS): add(f'TIP{k}', f'Tip {k + 1}/{len(TIPS)}', [t])
     add('PAINT', 'A Painting', ["One of the curator's missing paintings!"])
-    for k, (nm, desc) in enumerate(AWARDS): add(f'AW{k}', 'Award', [nm + '! ' + desc + '.'])
+    from ui_es import AWARD_ES
+    for k, (nm, desc) in enumerate(AWARDS):
+        es = AWARD_ES.get(nm)
+        if es: ESX_DICT[nm + '! ' + desc + '.'] = (es[0] if es[0].endswith('!') else '¡' + es[0] + '!') + ' ' + es[1] + '.'
+        add(f'AW{k}', 'Award', [nm + '! ' + desc + '.'])
     add('BUSIN', 'GRTC Pulse', ['Head back outside to catch a bus.'])
     add('BUSNEW', 'GRTC Pulse', ["You haven't been there yet."])
     J = lambda a: ', '.join(map(str, a))
@@ -900,6 +990,19 @@ def convert_font(path):
               frame(lambda x, y: edge(x, y, 0, 0, 1, 0)), frame(lambda x, y: edge(x, y, 0, 0, 0, 1)),
               frame(corner(False, True)), frame(lambda x, y: edge(x, y, 0, 1, 0, 0)), frame(corner(False, False)),
               frame(more)]
+    # stage 15e: á é í ó ú ñ ü from their plain letters with a mark in the two empty rows on top; ¿ ¡ upside down
+    def glyph(ch, mark=None, flip=False):
+        i = ord(ch) - 32; gx, gy = (i % 16) * 8, (i // 16) * 8
+        on = [[px[gx + x, gy + y] > 127 for x in range(8)] for y in range(8)]
+        if flip: on = [r for r in on[6::-1]] + [on[7]]
+        if mark:
+            for y in (0, 1): on[y] = [False] * 8
+            for x, y in mark: on[y][x] = True
+        ink = lambda x, y: 0 <= x < 8 and 0 <= y < 8 and on[y][x]
+        return tile2bpp([3 if ink(x, y) else 2 if ink(x - 1, y - 1) or ink(x, y - 1) and y == 7 else 1 for y in range(8) for x in range(8)])
+    acute, tilde, dots = [(4, 0), (3, 1)], [(1, 1), (2, 0), (3, 1), (4, 1), (5, 0)], [(1, 0), (5, 0)]
+    tiles += [glyph('a', acute), glyph('e', acute), glyph('i', [(3, 0), (2, 1)]), glyph('o', acute), glyph('u', acute),
+              glyph('n', tilde), glyph('u', dots), glyph('?', flip=True), glyph('!', flip=True)]
     return b''.join(tiles)
 
 
@@ -1582,7 +1685,7 @@ def convert_shops(extra):
     for key in order:
         sh = extra['shops'][key]
         offsets[key] = len(blob)
-        head = ascii_text(sh['title'])[:23].encode().ljust(24, b'\0') + bytes((len(sh['items']), 0))
+        head = ascii_text(tr(sh['title']))[:23].encode('latin-1').ljust(24, b'\0') + bytes((len(sh['items']), 0))
         blob += head
         names = [it['name'] for it in sh['items']]
         for it in sh['items']:
@@ -1611,8 +1714,8 @@ def convert_shops(extra):
             msg = msg.split(' You have ')[0] or 'Thank you!'
             mo = len(msgs)
             msgs += encode_text(it['name'], [msg])
-            blob += (ascii_text(it['name'])[:SHOP_NAME - 1].encode().ljust(SHOP_NAME, b'\0') +
-                     ascii_text(lock)[:SHOP_LOCK - 1].encode().ljust(SHOP_LOCK, b'\0') +
+            blob += (ascii_text(tr(it['name']))[:SHOP_NAME - 1].encode('latin-1').ljust(SHOP_NAME, b'\0') +
+                     ascii_text(tr(lock) if lock != 'SUMMER' or LANG != 'es' else 'VERANO')[:SHOP_LOCK - 1].encode('latin-1').ljust(SHOP_LOCK, b'\0') +
                      bytes((min(255, it['price']), kind, req, effect, mo & 0xFF, mo >> 8)))
     defs = [f'#define SHOP_HEAD {SHOP_HEAD}', f'#define SHOP_ITEM {SHOP_ITEM}', f'#define SHOP_NAME {SHOP_NAME}',
             f'#define SHOP_LOCK {SHOP_LOCK}', '#define SHOP_ONCE 0', '#define SHOP_REPEAT 1', '#define SHOP_LOCKED 2', '#define SHOP_NEEDS 3', '#define SHOP_SEASON 4',
@@ -1626,6 +1729,7 @@ CELL_OPEN, CELL_SOLID, CELL_DOOR, CELL_EXIT, CELL_COUNTER, CELL_BUSH, CELL_POST,
 
 
 def main():
+    global LANG
     exp, root = sys.argv[1], sys.argv[2]
     out = os.path.join(root, 'data')
     os.makedirs(out, exist_ok=True)
@@ -1637,6 +1741,7 @@ def main():
     pos = {(m['ax'], m['ay']): i for i, m in enumerate(maps) if m['ow']}
     index_of = {m['id']: i for i, m in enumerate(maps)}
     extra = json.load(open(os.path.join(exp, 'extra.json')))
+    load_es(exp)
     chest_gid = {}
     dungeon_areas = sorted({m['area'] for m in maps if not m['ow'] and sum(1 for q in maps if q['area'] == m['area']) > 1})
     area_id = {a: i + 1 for i, a in enumerate(dungeon_areas)}   # 0 = not a dungeon
@@ -1708,6 +1813,8 @@ def main():
         chest_texts = [('Treasure', extra['gives'].get(q['item']) or ['You found something!']) for q in chests]
         world[m['id']]['_map'] = i
         wld, npcs, chest_txt, lrefs = build_world(world[m['id']], chest_texts)
+        LANG = 'es'; wle = build_world(world[m['id']], chest_texts)[0]; LANG = 'en'
+        open(os.path.join(out, f'm{i}.wle'), 'wb').write(wle)
         lore_refs_all += [(i, t, l) for t, l in lrefs]
         # Enemies the ROM knows; bosses are handled by the room's boss type.
         ens = [e for e in combat['enemies'][m['id']] if e[0] in ENEMY_TYPES]
@@ -1800,8 +1907,9 @@ def main():
                 f'm{i}_och:', f'.incbin "data/m{i}.och"',
                 f'm{i}_opl:', f'.incbin "data/m{i}.opl"',
                 f'm{i}_ene:', f'.incbin "data/m{i}.ene"',
-                f'm{i}_xtr:', f'.incbin "data/m{i}.xtr"', '.ends', '']
-        hdr.append(f'extern char m{i}_chr, m{i}_ch1, m{i}_map, m{i}_grid, m{i}_pal, m{i}_col, m{i}_wld, m{i}_och, m{i}_opl, m{i}_ene, m{i}_xtr;  /* {m["name"]}: {nt} tiles, {mp["nmeta"]} metatiles */')
+                f'm{i}_xtr:', f'.incbin "data/m{i}.xtr"', '.ends', '',
+                f'.section ".map{i}e" superfree', f'm{i}_wle:', f'.incbin "data/m{i}.wle"', '.ends', '']
+        hdr.append(f'extern char m{i}_chr, m{i}_ch1, m{i}_map, m{i}_grid, m{i}_pal, m{i}_col, m{i}_wld, m{i}_och, m{i}_opl, m{i}_ene, m{i}_xtr, m{i}_wle;  /* {m["name"]}: {nt} tiles, {mp["nmeta"]} metatiles */')
         if anim:
             open(os.path.join(out, f'm{i}.ani'), 'wb').write(anim[2])
             asm += [f'.section ".map{i}a" superfree', f'm{i}_ani:', f'.incbin "data/m{i}.ani"', '.db 0', '.ends', '']
@@ -1905,6 +2013,12 @@ def main():
         sys_texts.append((f'QUIZ{n}', 'Tour Guide', [f'{n} out of 3. Brush up on your journal and try again!']))
     lore = boss_json['lore']
     for k, l in enumerate(lore):
+        # in Spanish, the quiz quotes the first sentence of the story's own Spanish
+        es = ESX_DICT.get(l.get('story') or '')
+        if es:
+            q = es.split('. ')[0].rstrip('.') + '.'
+            if len(q) > 92: q = q[:89].rsplit(' ', 1)[0] + '...'
+            ESX_DICT['"' + l['quote'] + '"'] = '"' + q + '"'
         sys_texts.append((f'LORE{k}', 'Tour Guide', ['Which journal story is this from?', '"' + l['quote'] + '"']))
     # stage 10, part 3: landmark cards, fishing, frogs (web systems.js awardCard, FISH, fishUpdate, frogTick)
     for k, c in enumerate(cards):
@@ -1929,10 +2043,19 @@ def main():
     for k, part in enumerate(['oar', 'pole', 'tiller']):
         gid = [g for key, g in pickup_gid.items() if key.endswith(':' + part)]
         defs.append(f'#define PART_GID{k} {gid[0] if gid else 255}')
+    sys_en, sys_es, blob_es = [], [], bytearray()
     for name, title, pages in sys_texts:
         defs.append(f'#define TXT_{name} {len(blob)}')
+        sys_en.append(len(blob)); sys_es.append(len(blob_es))
         blob += encode_text(title, pages).replace(b'@@@@@@@@', b'\x01')
+        LANG = 'es'; blob_es += encode_text(title, pages).replace(b'@@@@@@@@', b'\x01'); LANG = 'en'
     open(os.path.join(out, 'sys.txt'), 'wb').write(blob)
+    open(os.path.join(out, 'sys_es.txt'), 'wb').write(blob_es)
+    if len(blob_es) > 0x8000: raise SystemExit(f'sys_es.txt is {len(blob_es)} bytes, over one bank')
+    LANG_H.extend([f'#define SYS_TEXTS {len(sys_en)}', f'#define SYS_LEN {len(blob)}',
+             'static const u16 sysEn[%d] = {%s};' % (len(sys_en), ', '.join(map(str, sys_en))),
+             'static const u16 sysEs[%d] = {%s};' % (len(sys_es), ', '.join(map(str, sys_es)))])
+    asm += ['.section ".systextes" superfree', 'sys_es_txt:', '.incbin "data/sys_es.txt"', '.db 0', '.ends', '']
     if len(blob) > 0x8000: raise SystemExit(f'sys.txt is {len(blob)} bytes, over one bank')
     J = lambda a: ', '.join(map(str, a))
     fish = boss_json['fish']
@@ -1987,6 +2110,17 @@ def main():
              f'static const u8 furnPatch[{max(11, len(FURN_PATCH))}] = {{{", ".join(map(str, FURN_PATCH or [0] * 11))}}};  /* item (0 rug, 1 fern, 2 tank, 3 piano), tx, ty, 8 bytes of tilemap words */']
     # stage 15a: the quest log, the journal and the bus map (web extras.js), text in a second bank (jour.txt)
     jt, jdefs, jblob = travel_texts(lore)
+    LANG = 'es'; _, _, jblob_es = travel_texts(lore); LANG = 'en'
+    jen = [int(d.split()[2]) for d in jdefs if d.startswith('#define TXJ_')]
+    LANG = 'es'
+    _, jdefs_es, _ = travel_texts(lore)
+    LANG = 'en'
+    jes = [int(d.split()[2]) for d in jdefs_es if d.startswith('#define TXJ_')]
+    open(os.path.join(out, 'jour_es.txt'), 'wb').write(jblob_es)
+    asm += ['.section ".jourtextes" superfree', 'jour_es_txt:', '.incbin "data/jour_es.txt"', '.db 0', '.ends', '']
+    LANG_H.extend([f'#define JOUR_TEXTS {len(jen)}', f'#define JOUR_LEN {len(jblob)}',
+                     'static const u16 jourEn[%d] = {%s};' % (len(jen), ', '.join(map(str, jen))),
+                     'static const u16 jourEs[%d] = {%s};' % (len(jes), ', '.join(map(str, jes)))])
     open(os.path.join(out, 'jour.txt'), 'wb').write(jblob)
     if len(jblob) > 0x8000: raise SystemExit(f'jour.txt is {len(jblob)} bytes, over one bank')
     asm += ['.section ".jourtext" superfree', 'jour_txt:', '.incbin "data/jour.txt"', '.db 0', '.ends', '']
@@ -2048,8 +2182,11 @@ def main():
             'static const u16 pieceTxt[4] = {TXT_PIECE4, TXT_PIECE1, TXT_PIECE2, TXT_PIECE3};  /* by pieces % 4 */', '']
     shops, shop_defs = convert_shops(extra)
     open(os.path.join(out, 'shops.bin'), 'wb').write(shops)
-    asm += ['.section ".shops" superfree', 'shops_bin:', '.incbin "data/shops.bin"', '.ends', '']
-    hdr += ['extern char shops_bin;'] + shop_defs + [f'#define CHEST_COUNT {len(chest_gid)}',
+    LANG = 'es'; shops_es = convert_shops(extra)[0]; LANG = 'en'
+    open(os.path.join(out, 'shops_es.bin'), 'wb').write(shops_es)
+    asm += ['.section ".shops" superfree', 'shops_bin:', '.incbin "data/shops.bin"', '.ends', '',
+            '.section ".shopses" superfree', 'shops_es_bin:', '.incbin "data/shops_es.bin"', '.ends', '']
+    hdr += ['extern char shops_bin, shops_es_bin, sys_es_txt, jour_es_txt;', 'extern u8 lang;'] + shop_defs + [f'#define CHEST_COUNT {len(chest_gid)}',
             '#define CELL_OPEN 0', '#define CELL_SOLID 1', '#define CELL_DOOR 2', '#define CELL_EXIT 3', '#define CELL_COUNTER 4', '#define CELL_BUSH 5', '#define CELL_POST 6', '#define CELL_LOW 7', '#define CELL_LOCK 8', '#define CELL_BRAZIER 9', '#define CELL_RIVER 10', '#define CELL_SPROUT 11', '#define CELL_WATER 12',
             '#define DOOR_OPEN 0', '#define DOOR_KEYSTONES 1', '#define DOOR_CARKEY 2', '#define DOOR_LATER 3', '']
     bblobs, bpals, bdefs = convert_bosses(exp)
@@ -2171,7 +2308,7 @@ def main():
     for i in range(len(maps)):
         a = map_anim.get(i)
         an = f'rcqAnim(&m{i}_ani, {a[0]}, {a[1]});' if a else 'rcqAnim(0, 0, 0);'
-        loader.append(f'    case {i}: rcqUpload(&m{i}_chr, &m{i}_ch1, &m{i}_map, &m{i}_grid, &m{i}_pal, &m{i}_col, &m{i}_wld, &m{i}_och, &m{i}_opl, &m{i}_ene, &m{i}_xtr); {an} break;')
+        loader.append(f'    case {i}: rcqUpload(&m{i}_chr, &m{i}_ch1, &m{i}_map, &m{i}_grid, &m{i}_pal, &m{i}_col, lang ? &m{i}_wle : &m{i}_wld, &m{i}_och, &m{i}_opl, &m{i}_ene, &m{i}_xtr); {an} break;')
     loader += ['    }', '}', '']
     loader += convert_minis(exp, out, asm, hdr, maps)
 
@@ -2187,6 +2324,9 @@ def main():
     open(os.path.join(root, 'maps.asm'), 'w').write('\n'.join(out))
     open(os.path.join(root, 'maps.h'), 'w').write('\n'.join(hdr))
     open(os.path.join(root, 'src', 'maploader.c'), 'w').write('\n'.join(loader))
+    n_ui = ui_tables(root)
+    open(os.path.join(root, 'src', 'lang_es.h'), 'w').write('/* Generated by tools/snesconv.py. Do not edit. */\n' + '\n'.join(LANG_H) + '\n')
+    print(f'Spanish: {n_ui} UI strings')
     print('\n'.join(report))
 
 

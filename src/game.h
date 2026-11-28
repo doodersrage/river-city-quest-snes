@@ -290,6 +290,12 @@ u8 season(void);
 u8 month(void);
 u8 firstFriday(void);
 void dateText(char *d);
+/* stage 15e: Spanish (src/lang.c) */
+const char *uiText(const char *s);
+u8 *langText(u8 *p);
+u8 *shopsBin(void);
+void langLoad(void);
+void langToggle(void);
 void toast(const char *s);
 void toastVB(void);
 void toastVBlank(void);

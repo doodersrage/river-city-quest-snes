@@ -41,7 +41,7 @@ u8 firstFriday(void) { return weekday() == 4 && nightLevel() >= 2; }
 /* "FRI MAY 2" into d (10 bytes) */
 void dateText(char *d)
 {
-    const char *a = dayName[weekday()], *b = monName[month()];
+    const char *a = uiText(dayName[weekday()]), *b = uiText(monName[month()]);
     u8 n = dayNum % 3 + 1;
     d[0] = a[0], d[1] = a[1], d[2] = a[2], d[3] = ' ';
     d[4] = b[0], d[5] = b[1], d[6] = b[2], d[7] = ' ';
@@ -66,7 +66,7 @@ static void toastRow(u8 on)
     {
         while (s[n]) n++;
         c = n < 32 ? (32 - n) >> 1 : 0;
-        while (*s && c < 32) boxMap[TOAST_LINE * 32 + c++] = (FONT_GOLD + *s++ - 32) | 0x2000;
+        while (*s && c < 32) boxMap[TOAST_LINE * 32 + c++] = (FONT_GOLD + (u8)*s++ - 32) | 0x2000;
     }
     boxDirty = 1;
     toastShown = on;
@@ -74,6 +74,7 @@ static void toastRow(u8 on)
 void toast(const char *s)
 {
     u8 i = 0;
+    s = uiText(s);
     while (s[i] && i < 32) toastMsg[i] = s[i], i++;
     toastMsg[i] = 0;
     toastT = 180;
@@ -87,7 +88,11 @@ void toastVB(void)
         toastShown = 0;
         return;
     }
-    if (boxTop != 20) boxTop = 20;
+    if (boxTop != 20)
+    { /* the last window's rows at the top have to be cleared first, or they'd stay on screen */
+        if (boxDirty) return;
+        boxTop = 20;
+    }
     if (!toastShown) toastRow(1);
     if (--toastT == 0) toastRow(0);
 }
@@ -160,9 +165,9 @@ void awardTick(void)
     if ((frameCount & 7) || awardHas(awK) || !awardMet(awK)) return; /* one look every 8 frames */
     awardGot[awK >> 3] |= 1 << (awK & 7);
     sfx(SFX_JING);
-    s = "AWARD: ";
+    s = uiText("AWARD: ");
     for (i = 0; *s; i++) awTxt[i] = *s++;
-    s = awardName[awK];
+    s = uiText(awardName[awK]);
     while (*s && i < 31) awTxt[i++] = *s++;
     awTxt[i++] = '!';
     awTxt[i] = 0;
@@ -366,6 +371,7 @@ void rushStart(u8 slot)
 
 static char *putS(char *d, const char *s)
 {
+    s = uiText(s);
     while (*s) *d++ = *s++;
     return d;
 }

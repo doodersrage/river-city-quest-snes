@@ -207,7 +207,7 @@ void openTextAt(u8 *p)
 {
     sfx(SFX_TALK);
     u8 c;
-    txt = p;
+    txt = langText(p);
     /* Keep the hero visible: box at the top when they stand low on screen. */
     boxTop = (SY(py) > 120) ? 0 : 20;
     boxDrawFrame();
@@ -263,7 +263,7 @@ void closeText(void)
 
 /* ---------- shops (Carytown Goods, the 17th Street Market) ---------- */
 
-void boxText(u8 row, u8 col, u8 *s, u16 font)
+static void boxRaw(u8 row, u8 col, u8 *s, u16 font)
 {
     while (*s && col <= 29)
     {
@@ -273,12 +273,18 @@ void boxText(u8 row, u8 col, u8 *s, u16 font)
     }
 }
 
+void boxText(u8 row, u8 col, u8 *s, u16 font)
+{
+    boxRaw(row, col, (u8 *)uiText((const char *)s), font);
+}
+
 /* text right-aligned so its last letter is at column `right` */
 void boxTextRight(u8 row, u8 right, u8 *s, u16 font)
 {
     u8 n = 0;
+    s = (u8 *)uiText((const char *)s);
     while (s[n]) n++;
-    boxText(row, right + 1 - n, s, font);
+    boxRaw(row, right + 1 - n, s, font);
 }
 
 /* number right-aligned so its last digit is at column `right` */
@@ -343,7 +349,7 @@ void drawShop(void)
 void openShop(u8 id)
 {
     shopId = id;
-    shopBase = (u8 *)&shops_bin + (id ? SHOP_OFS_MARKET : SHOP_OFS_SHOP);
+    shopBase = shopsBin() + (id ? SHOP_OFS_MARKET : SHOP_OFS_SHOP);
     shopCount = shopBase[24];
     shopCur = 0;
     shopTop = 0;
@@ -410,7 +416,7 @@ void shopBuy(void)
     case 16: ingr[3]++; break;
     }
     mo = it[SHOP_NAME + SHOP_LOCK + 4] | (it[SHOP_NAME + SHOP_LOCK + 5] << 8);
-    openTextAt((u8 *)&shops_bin + SHOP_MSGS + mo);
+    openTextAt(shopsBin() + SHOP_MSGS + mo);
 }
 
 void updateShop(u16 pressed)
@@ -1331,6 +1337,7 @@ int main(void)
 
     /* the title screen: continue a saved game, or name a new hero */
     saveInit();
+    langLoad();
     nmiSet(rcqNmi); /* every VBlank: catch taps in long frames */
     padSeen = 0;
     cont = runTitle();
