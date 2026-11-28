@@ -195,6 +195,23 @@ void loadGame(u8 slot)
     saveSlot = slot;
 }
 
+/* stage 15d: the boss rush keeps the slot as it was loaded, and writes it back when the rush is over. (The rush's
+   start, from the title straight into a boss room with the slot not saving, was seen to leave three stray bytes at
+   the start of SRAM, which every other start overwrites at once with its own save; the copy makes the slot safe
+   whatever wrote them.) */
+static u8 slotBack[SLOT_SIZE];
+void slotKeep(void)
+{
+    u16 i;
+    for (i = 0; i < saveLen + 2; i++) slotBack[i] = saveBuf[i];
+}
+void slotPutBack(u8 slot)
+{
+    u16 i;
+    for (i = 0; i < saveLen + 2; i++) saveBuf[i] = slotBack[i];
+    consoleCopySramWithOffset(saveBuf, saveLen + 2, (slot - 1) * SLOT_SIZE);
+}
+
 /* wipe a slot */
 void eraseSlot(u8 slot)
 {

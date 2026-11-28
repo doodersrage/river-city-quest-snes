@@ -327,7 +327,7 @@ void newDay(void)
 /* ---------- the boss rush (web RUSH): every boss in a row, with all your gear, against the clock ---------- */
 u8 rushOn, rushI, rushSlot, rushPend;
 u16 rushSec;
-static u8 rushSub;
+static u8 rushSub, rushFix;
 static const u8 rushMap[7] = {BOSS_MAPS};
 static char rushTxt[120];
 
@@ -341,13 +341,18 @@ static void rushGo(void)
     retMap = 255;
     dentMap = 255;
     enterMap(rushMap[rushI]);
+    rushFix = 1;
 }
 
 /* from the title: slot's progress, then the gear */
+void slotKeep(void);
+void slotPutBack(u8 slot);
 void rushStart(u8 slot)
 {
     u8 k;
     loadGame(slot);
+    slotKeep(); /* the slot as it is, for the end of the rush */
+    rushFix = 1;
     rushSlot = slot;
     saveSlot = 0; /* nothing saves during a rush */
     hasLantern = hasHook = hasPowder = hasBug = hasShield = 1;
@@ -442,6 +447,11 @@ void rushTick(void)
         if (rushSec < 65535) rushSec++;
     }
     if (boxState) return;
+    if (rushFix)
+    { /* the slot written back as it was after each boss room's start (see slotKeep) */
+        rushFix = 0;
+        slotPutBack(rushSlot);
+    }
     if (rushPend == 1)
     {
         rushPend = 0;
@@ -451,6 +461,7 @@ void rushTick(void)
     { /* back to the slot as it was saved */
         rushOn = 0;
         rushPend = 0;
+        slotPutBack(rushSlot);
         loadGame(rushSlot);
         enterMap(curMap);
     }
