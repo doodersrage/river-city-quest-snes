@@ -896,3 +896,51 @@ function mural32(kind, x, y, w, h, k) {
     }
   }
 }
+
+/* ---------- stage 15c: your row house at 32 px ----------
+   The web game draws the bed and the stove over the room at run time (life.js drawHome); here they're part of the
+   room. The furniture you buy (rug, fern, piano, fish tank) is drawn only into the room's "open" render, which the
+   converter cuts into patches the ROM lays down for whatever you own. */
+function home32(furn) {
+  const wd = r7('#6a4428'), q = r7('#3d63c8'), ir = r7('#4a4a58');
+  // the bed, head against the wall
+  { const X = 13 * 32 - 6, Y = 8 * 32 - 14;
+    R(X, Y, 44, 58, OUTL); R(X + 1, Y + 1, 42, 10, wd[3]); R(X + 1, Y + 1, 42, 2, wd[5]); R(X + 1, Y + 9, 42, 2, wd[1]);
+    R(X + 3, Y + 11, 38, 44, '#e8e4dc'); R(X + 3, Y + 11, 38, 2, '#ffffff');
+    R(X + 8, Y + 14, 28, 10, '#ffffff'); R(X + 8, Y + 22, 28, 2, '#c8c4bc'); R(X + 10, Y + 15, 8, 2, '#f4f0ea');
+    R(X + 3, Y + 28, 38, 26, q[3]); R(X + 3, Y + 28, 38, 3, q[5]); R(X + 3, Y + 51, 38, 3, q[1]);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) if ((i + j) & 1) R(X + 6 + i * 9, Y + 33 + j * 6, 6, 4, q[4]);
+    R(X + 1, Y + 54, 42, 4, wd[2]); R(X + 1, Y + 54, 42, 1, wd[4]); }
+  // the stove: black iron, two red burners, the oven door
+  { const X = 320, Y = 34;
+    R(X, Y, 32, 28, OUTL); R(X + 1, Y + 1, 30, 24, ir[3]); R(X + 1, Y + 1, 30, 2, ir[5]); R(X + 29, Y + 1, 2, 24, ir[1]);
+    for (const bx of [X + 4, X + 18]) { R(bx, Y + 4, 10, 4, '#1a1423'); R(bx + 1, Y + 5, 8, 2, '#e83048'); R(bx + 2, Y + 5, 3, 1, '#f8a030'); }
+    R(X + 3, Y + 11, 26, 12, ir[2]); R(X + 4, Y + 12, 24, 10, ir[1]); R(X + 8, Y + 13, 16, 2, '#c8c4bc'); R(X + 8, Y + 13, 16, 1, '#ffffff');
+    R(X + 2, Y + 25, 3, 3, OUTL); R(X + 27, Y + 25, 3, 3, OUTL); }
+  if (!furn) return;
+  // a braided rug: rings of red, tan and blue, the braid showing in each
+  { const X = 176, Y = 140, W = 128, H = 72;
+    const ring = (i, c, d) => { const x = X + i, y = Y + i, w = W - 2 * i, h = H - 2 * i, r = Math.min(14, h >> 1);
+      for (let yy = 0; yy < h; yy++) { const e = yy < r ? r - Math.round(Math.sqrt(r * r - (r - yy) * (r - yy))) : yy >= h - r ? r - Math.round(Math.sqrt(r * r - (yy - (h - r)) * (yy - (h - r)))) : 0;
+        R(x + e, y + yy, w - 2 * e, 1, c); for (let xx = e + ((yy + i) & 3); xx < w - e; xx += 4) R(x + xx, y + yy, 1, 1, d); } };
+    ring(0, '#5a1a2a', '#3a0e1a'); ring(2, '#8a2a3a', '#a84858'); ring(8, '#c8a060', '#e0c088'); ring(16, '#3a5a8a', '#5a7aaa'); ring(24, '#c8a060', '#a88040'); ring(30, '#8a2a3a', '#a84858'); }
+  // a potted fern
+  { const X = 32 + 8, Y = 32 + 4;
+    R(X + 2, Y + 18, 14, 12, OUTL); R(X + 3, Y + 18, 12, 11, '#a85a34'); R(X + 3, Y + 18, 12, 2, '#d8804a'); R(X + 12, Y + 20, 3, 9, '#7a3a20');
+    const gr = ['#1f5a2a', '#3d8a3a', '#68b050'];
+    for (const [a, b, l, d] of [[8, 16, 10, -1], [10, 16, 10, 1], [9, 15, 12, 0], [5, 17, 9, -1], [13, 17, 9, 1]])
+      for (let k = 0; k < l; k++) { const px = X + a + d * k, py = Y + b - k; R(px, py, 1, 1, gr[0]); R(px - 1, py, 1, 1, gr[k & 1 ? 1 : 2]); R(px + 1, py, 1, 1, gr[1]); } }
+  // an upright piano
+  { const X = 416, Y = 126, pw = r7('#3a2418');
+    R(X, Y, 52, 34, OUTL); R(X + 1, Y + 1, 50, 18, pw[3]); R(X + 1, Y + 1, 50, 2, pw[5]); R(X + 4, Y + 5, 44, 10, pw[2]); R(X + 18, Y + 6, 16, 7, '#e8e0c8');
+    for (let i = 0; i < 5; i++) R(X + 20 + i * 3, Y + 7, 1, 5, '#6a5a48');
+    R(X + 1, Y + 19, 50, 7, '#ffffff'); for (let i = 3; i < 50; i += 4) if (i % 28 != 15) R(X + 1 + i, Y + 19, 2, 4, '#1a1423');
+    R(X + 1, Y + 26, 50, 7, pw[2]); R(X + 1, Y + 26, 50, 1, pw[4]); }
+  // a fish tank on its stand
+  { const X = 64, Y = 126;
+    R(X, Y, 52, 30, OUTL); R(X + 2, Y + 2, 48, 20, '#2e6a78'); R(X + 2, Y + 2, 48, 4, '#a8dce0'); R(X + 2, Y + 6, 48, 1, '#5aa0ac');
+    R(X + 2, Y + 18, 48, 4, '#c8a068'); for (let i = 0; i < 48; i += 3) R(X + 2 + i, Y + 18 + (i % 2), 1, 1, '#8a6a3a');
+    for (const [px, h] of [[8, 10], [12, 7], [40, 9]]) for (let k = 0; k < h; k++) R(X + px + (k & 1), Y + 18 - k, 1, 1, '#3d8a3a');
+    for (const [fx, fy, c] of [[18, 10, '#f2c14e'], [30, 13, '#e83048'], [24, 8, '#e8e4dc']]) { R(X + fx, Y + fy, 4, 2, c); R(X + fx + 4, Y + fy, 1, 2, c); R(X + fx - 1, Y + fy, 1, 1, '#1a1423'); }
+    R(X + 2, Y + 3, 2, 16, '#c8ecf0'); R(X, Y + 22, 52, 8, '#3a2418'); R(X, Y + 22, 52, 1, '#6a4428'); }
+}

@@ -58,11 +58,13 @@ vm.runInContext(`var SNES_AREAN={};for(const id in SC){const a=SC[id].area;SNES_
   var PORT_AREAS=${JSON.stringify((process.env.DUNGEONS || 'tredegar,quarry,pyramid,poe,carillon,conserv,tunnel').split(','))};
   function portScene(s){return s.ow||SNES_AREAN[s.area]==1||PORT_AREAS.includes(s.area);}`, sb);
 vm.runInContext('shadow=()=>{};', sb);   // soft shadows don't survive palette reduction
+vm.runInContext('var HOME_HERE=false,HOME_FURN=false;', sb);
 vm.runInContext(`function dumpOne(id,out){
   const PNG=c=>c?c.toBuffer('image/png'):null;   // (encoded as we go: holding every map's canvases ran out of memory)
   {
     if(ONLY_MAPS&&!ONLY_MAPS.includes(id))return;
     const s=SC[id];
+    HOME_HERE=id=='rowhouse:0,0';HOME_FURN=false;   // stage 15c: the row house's bed and stove; its furniture in the open render
     try{ if(typeof applyDyn==='function') applyDyn(s); }catch(e){}
     s.torches=[];
     let c; try{ c=renderMap(s,0); if(!SNES_HIRES){const old=g; g=c.getContext('2d');
@@ -85,14 +87,14 @@ vm.runInContext(`function dumpOne(id,out){
       sprouts.push({cells:[[x,y]],closed:'z',open:'1',flag});if(br.length)sprouts.push({cells:br,closed:'_',open:'|',flag});}));
     const dynAll=s.dyn.concat(sprouts);
     const dynCells=[];for(const d of dynAll)for(const [x,y] of d.cells)dynCells.push([x,y,d.open]);
-    if((s.chests||[]).length||bushes.length||dynCells.length||s.bossT){
+    if((s.chests||[]).length||bushes.length||dynCells.length||s.bossT||HOME_HERE){
       const keep=s.g.map(r=>r.slice());
       const paint=()=>{const c=renderMap(s,0);if(SNES_HIRES)return c;const o2=g;g=c.getContext('2d');try{drawLandmarks(s,0);}catch(e){}try{drawDecor(s);}catch(e){}g=o2;return c;};
       bushes.forEach(([x,y])=>s.g[y][x]=s.base);dynCells.forEach(([x,y,o])=>s.g[y][x]=o);
       if(s.bossT){s.g[8][7]='E';s.g[8][8]='E';}
       (s.braz||[]).forEach(([x,y])=>s.g[y][x]='J');
       (s.chests||[]).forEach(q=>s.g[q.ty][q.tx]='c');closed=paint();
-      (s.chests||[]).forEach(q=>s.g[q.ty][q.tx]='o');opened=paint();
+      (s.chests||[]).forEach(q=>s.g[q.ty][q.tx]='o');HOME_FURN=HOME_HERE;opened=paint();HOME_FURN=false;
       s.g=keep;}
     // Stage 12: the animation frames (water, flames, banners), for the tiles the ROM animates
     const anim=[1,2,3].map(fr=>{try{const a=renderMap(s,fr);if(SNES_HIRES)return a;const o3=g;g=a.getContext('2d');try{drawLandmarks(s,fr);}catch(e){}try{drawDecor(s);}catch(e){}g=o3;return a;}catch(e){return null;}});
@@ -210,7 +212,7 @@ const world = vm.runInContext(`(function(){
       const MG={ballplayer:'bat',hoops:'hoops',tennis:'tennis',racer:'derby',cyclist:'trail',racedir:'race'}[n0.talk]||null;let mtext=null;
       if(MG){const keep=st;st=newState();st.items.bike=st.items.balls=1;st.ammo.balls=st.cap.balls;st.pins.flies=1;const n=Object.assign({},n0);SAID=null;let r=null;
         try{r=TALK[n.talk](n);if(!r)r=SAID;}catch(e){r=null;}st=keep;mtext=r?pages(r):null;}
-      return {tx:n0.tx,ty:n0.ty,who:n0.who||'',wander:!!n0.wander,chal:n0.chal||null,mini:MG,miniText:mtext,talks,gifts,quest,refill,shop:n0.talk=='shop'?'shop':n0.talk=='grocer'?'market':null,spr:[sp.down.r.c,sp.up.r.c,sp.side.r.c],
+      return {tx:n0.tx,ty:n0.ty,who:n0.who||'',talk:n0.talk||null,wander:!!n0.wander,chal:n0.chal||null,mini:MG,miniText:mtext,talks,gifts,quest,refill,shop:n0.talk=='shop'?'shop':n0.talk=='grocer'?'market':null,spr:[sp.down.r.c,sp.up.r.c,sp.side.r.c],
         look:(()=>{let q=0;const key=(n0.who||'')+(n0.hx|0)+','+(n0.hy|0);for(const c of key)q=(q*31+c.charCodeAt(0))>>>0;   // web npcSpr's choices
           return {hat:n0.hat||['#888888','#666666','#aaaaaa'],shirt:n0.shirt||['#888888','#666666','#aaaaaa'],skin:SKINS[q%4],hair:HAIRS[(q>>>3)%HAIRS.length],
             pants:["#3c3c54","#5a4a3a","#2e3a5e","#4a4a4a"][(q>>>6)%4],q};})()};
@@ -227,7 +229,7 @@ for (const id in world) {
     n.spr.forEach((f, i) => x.drawImage(f, i * 16 + Math.floor((16 - f.width) / 2), 16 - f.height));
     const file = 'npcs/' + safe + '_' + k + '.png';
     fs.writeFileSync(path.join(OUT, file), c.toBuffer('image/png'));
-    return { look: n.look, tx: n.tx, ty: n.ty, who: n.who, wander: n.wander, chal: n.chal, mini: n.mini, miniText: n.miniText, talks: n.talks, gifts: n.gifts, quest: n.quest, refill: n.refill, shop: n.shop, file };
+    return { look: n.look, tx: n.tx, ty: n.ty, who: n.who, talk: n.talk, wander: n.wander, chal: n.chal, mini: n.mini, miniText: n.miniText, talks: n.talks, gifts: n.gifts, quest: n.quest, refill: n.refill, shop: n.shop, file };
   }) };
 }
 fs.writeFileSync(path.join(OUT, 'world.json'), JSON.stringify(worldOut, null, 1));

@@ -260,6 +260,33 @@ extern u8 hurtT, partAny;
 void burst(s16 x, s16 y, u8 n, u8 kind);
 void fxTick(void);
 void fxReset(void);
+/* stage 15c (home.c) */
+#define PK_SECRET 18
+#define ASK_DOG 4
+#define ASK_EAT 5
+#define ASK_COOK 6
+#define ASK_BED 7
+#define ASK_SALLY 8
+extern u8 secretGot[], dogName, foodN[], ingr[], gatorSeen, fireflyDone, tipEnc, galleryDone, warmT8, askTextBase;
+extern u16 zoomT;
+extern const char *askOpt[];
+void drawAsk(void);
+void boxDrawFrame(void);
+void boxText(u8 row, u8 col, u8 *s, u16 font);
+u8 secretCount(void);
+u8 hasBasket(void);
+void openBasket(void);
+u8 homeInteract(s16 fx, s16 fy);
+void homeAsk(u8 i);
+void homeLoad(void);
+void homeTick(void);
+void homeReset(void);
+void homeVisual(void);
+void roomVisual(void);
+void gotSecret(u8 ow);
+void tipTick(u16 pad, u16 pressed);
+void tipShow(void);
+u8 specialTalk(u8 *rec);
 u8 goalOwMap(void);
 void checkExits(void);
 void checkCells(void);

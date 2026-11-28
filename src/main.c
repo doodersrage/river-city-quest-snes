@@ -399,6 +399,13 @@ void shopBuy(void)
         hasCamera = 1;
         if (!eqItem) eqItem = ITEM_CAMERA;
         break;
+    case 10: foodN[0]++; break; /* stage 15c: the basket comes with a cupcake */
+    case 11: foodN[0]++; break;
+    case 12: ingr[0]++; break;
+    case 13: ingr[1]++; break;
+    case 14: ingr[2]++; break;
+    case 15: foodN[3]++; break;
+    case 16: ingr[3]++; break;
     }
     mo = it[SHOP_NAME + SHOP_LOCK + 4] | (it[SHOP_NAME + SHOP_LOCK + 5] << 8);
     openTextAt((u8 *)&shops_bin + SHOP_MSGS + mo);
@@ -485,6 +492,8 @@ void updateAsk(u16 pressed)
     }
     else if (pressed & KEY_A)
         askChoose(askCur);
+    else if ((pressed & KEY_B) && askKind >= ASK_DOG)
+        askChoose(255);
     else if ((pressed & KEY_B) && askKind != ASK_QUIZ)
         askChoose(1); /* not now */
 }
@@ -694,6 +703,7 @@ void rcqUpload(u8 *ts0, u8 *ts1, u8 *meta, u8 *grid, u8 *pal, u8 *col, u8 *w, u8
     combatLoad(ene);
     dungeonLoad();
     lifeLoad();
+    homeLoad(); /* stage 15c */
 }
 
 /* solidAt: src/collide.asm (stage 13e) */
@@ -855,6 +865,7 @@ void rcqAnim(u8 *frames, u16 first, u16 count)
 {
     animData = frames;
     animFirst = streamPin(first, count); /* stage 13: the animated tiles' own VRAM slots, at the top */
+    roomVisual();                        /* stage 15c: the room's changes, on the fresh grid */
     bossBgLoad();                        /* stage 13e: a boss's tiles take cache slots too */
     animCount = count;
     animDone = count; /* frame 0 came with the map */
@@ -965,6 +976,7 @@ u8 interact(void)
         fx = px + (fx - px) * 30 / 14;
         fy = py + (fy - py) * 30 / 14;
     }
+    if (homeInteract(fx, fy)) return 1; /* stage 15c: the bed, the stove, the mail, the shelf, the piano */
     for (k = 0; k < npcCount; k++)
         if (ABS(fx - npcX[k]) < 13 && ABS(fy - npcY[k]) < 13)
         {
@@ -975,6 +987,7 @@ u8 interact(void)
                 openShop(rec[5] - 1);
                 return 1;
             }
+            if (rec[8] >= 20 && rec[8] != 255 && specialTalk(rec)) return 1; /* stage 15c */
             /* the bateau: the river historian, once you bring the oar, the pole and the tiller */
             if (rec[8] == 7)
             {
@@ -1376,7 +1389,7 @@ int main(void)
             /* 1.5 px per frame like the web game's walk; slower while charging a spin */
             spd = (frameCount & 1) ? 2 : 1;
             if (charging) spd = (frameCount % 5) ? 1 : 0;
-            if (riding) spd = 2;
+            if (riding || zoomT) spd = 2; /* (stage 15c: a cupcake's spring) */
             updDash();
             updBalls();
             if (!heroBusy() && !dying)
@@ -1418,6 +1431,9 @@ int main(void)
         lightFrame();
         weatherFrame();
         fxTick();
+        homeTick();
+        tipTick(pad, pressed);
+        tipShow();
         WaitForVBlank();
         flushTextVB();
     }

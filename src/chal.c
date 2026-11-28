@@ -14,7 +14,7 @@ u8 goldPaddle;
 u8 loreRead[(LORE_COUNT + 7) / 8];
 
 u8 askKind, askN, askCur, askChal;
-const char *askOpt[3];
+const char *askOpt[4];
 
 /* the quiz */
 u8 quizI, quizScore, quizAns, quizQ[3];
@@ -251,6 +251,11 @@ void miniOffer(u8 k, u8 text)
 void askChoose(u8 i)
 {
     closeText();
+    if (askKind >= ASK_DOG)
+    {
+        homeAsk(i); /* stage 15c */
+        return;
+    }
     if (askKind == ASK_MINI)
     {
         askKind = 0;

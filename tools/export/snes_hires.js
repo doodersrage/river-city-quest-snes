@@ -697,5 +697,6 @@ renderMap = function (s, fr) {
   const O = NOFX.includes('rm') ? scale2xData(obj, W, H) : remaster(scale2xData(obj, W, H), W * 2, H * 2);
   for (let i = 0; i < nd2.length; i += 4) if (O[i + 3]) { nd2[i] = O[i]; nd2[i + 1] = O[i + 1]; nd2[i + 2] = O[i + 2]; }
   ctx.putImageData(N2, 0, 0);
+  if (typeof HOME_HERE != 'undefined' && HOME_HERE && typeof home32 != 'undefined') { const o = g; g = ctx; try { home32(HOME_FURN); } finally { g = o; } }
   return out;
 };

@@ -21,7 +21,7 @@ u16 playMin, playSub; /* time played: minutes, and frames toward the next */
 u8 saveBuf[SLOT_SIZE];
 static u16 sp, saveLen, baseLen;
 static u8 svExt;
-extern u8 medals;
+extern u8 medals, secretGot[], dogName, foodN[], ingr[], gatorSeen, fireflyDone, tipEnc, galleryDone;
 static u8 svMode; /* 0 load, 1 save, 2 only count */
 
 static void sv(u8 *v, u16 n)
@@ -102,6 +102,14 @@ static void saveWalk(void)
     {
         u16 e0 = sp;
         sv(&medals, 1);
+        sv(secretGot, 4);  /* stage 15c */
+        sv(&dogName, 1);
+        sv(foodN, 5);
+        sv(ingr, 4);
+        sv(&gatorSeen, 1);
+        sv(&fireflyDone, 1);
+        sv(&tipEnc, 1);
+        sv(&galleryDone, 1);
         sp = e0 + EXT_SIZE;
     }
 }

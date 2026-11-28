@@ -117,8 +117,8 @@ extern char m56_chr, m56_ch1, m56_map, m56_grid, m56_pal, m56_col, m56_wld, m56_
 extern char m56_ani;  /* 14 animated tiles from tile id 234 */
 extern char m57_chr, m57_ch1, m57_map, m57_grid, m57_pal, m57_col, m57_wld, m57_och, m57_opl, m57_ene, m57_xtr;  /* Flooded Cut: 247 tiles, 55 metatiles */
 extern char m57_ani;  /* 13 animated tiles from tile id 234 */
-extern char m58_chr, m58_ch1, m58_map, m58_grid, m58_pal, m58_col, m58_wld, m58_och, m58_opl, m58_ene, m58_xtr;  /* Your Row House: 198 tiles, 41 metatiles */
-extern char m58_ani;  /* 5 animated tiles from tile id 193 */
+extern char m58_chr, m58_ch1, m58_map, m58_grid, m58_pal, m58_col, m58_wld, m58_och, m58_opl, m58_ene, m58_xtr;  /* Your Row House: 377 tiles, 76 metatiles */
+extern char m58_ani;  /* 5 animated tiles from tile id 372 */
 extern char m59_chr, m59_ch1, m59_map, m59_grid, m59_pal, m59_col, m59_wld, m59_och, m59_opl, m59_ene, m59_xtr;  /* Power Plant Ruins: 264 tiles, 53 metatiles */
 extern char m59_ani;  /* 13 animated tiles from tile id 251 */
 extern char m60_chr, m60_ch1, m60_map, m60_grid, m60_pal, m60_col, m60_wld, m60_och, m60_opl, m60_ene, m60_xtr;  /* Science Museum of Virginia: 171 tiles, 40 metatiles */
@@ -463,6 +463,9 @@ static const u16 pinTxt[14] = {TXT_PIN1, TXT_PIN2, TXT_PIN3, TXT_PIN4, TXT_PIN5,
 static const u8 loreRef[204] = {0, 0, 51, 1, 0, 38, 2, 0, 39, 3, 0, 54, 3, 1, 55, 3, 3, 56, 4, 0, 47, 4, 1, 48, 4, 3, 49, 4, 4, 50, 5, 0, 15, 5, 1, 14, 6, 0, 13, 6, 2, 12, 7, 1, 9, 7, 2, 11, 8, 0, 1, 8, 2, 3, 8, 3, 2, 8, 4, 0, 9, 0, 40, 9, 2, 61, 10, 0, 18, 10, 2, 17, 10, 3, 16, 11, 0, 19, 11, 2, 20, 12, 0, 6, 12, 1, 5, 12, 3, 8, 13, 0, 33, 13, 2, 34, 13, 3, 41, 14, 1, 58, 14, 2, 59, 14, 3, 60, 15, 0, 52, 15, 1, 53, 16, 0, 22, 16, 2, 23, 17, 0, 25, 17, 1, 26, 17, 2, 24, 18, 0, 62, 18, 1, 28, 18, 2, 27, 19, 0, 31, 19, 2, 32, 20, 0, 35, 21, 0, 44, 22, 1, 45, 22, 2, 46, 23, 0, 36, 23, 1, 34, 24, 0, 52, 26, 0, 56, 29, 0, 7, 40, 0, 57, 43, 0, 55, 44, 0, 43, 48, 0, 42, 57, 0, 29, 60, 0, 47, 64, 0, 1, 71, 0, 30, 74, 0, 3, 77, 0, 18, 78, 0, 48};  /* map, text, story */
 static const u16 loreTxt[66] = {TXT_LORE0, TXT_LORE1, TXT_LORE2, TXT_LORE3, TXT_LORE4, TXT_LORE5, TXT_LORE6, TXT_LORE7, TXT_LORE8, TXT_LORE9, TXT_LORE10, TXT_LORE11, TXT_LORE12, TXT_LORE13, TXT_LORE14, TXT_LORE15, TXT_LORE16, TXT_LORE17, TXT_LORE18, TXT_LORE19, TXT_LORE20, TXT_LORE21, TXT_LORE22, TXT_LORE23, TXT_LORE24, TXT_LORE25, TXT_LORE26, TXT_LORE27, TXT_LORE28, TXT_LORE29, TXT_LORE30, TXT_LORE31, TXT_LORE32, TXT_LORE33, TXT_LORE34, TXT_LORE35, TXT_LORE36, TXT_LORE37, TXT_LORE38, TXT_LORE39, TXT_LORE40, TXT_LORE41, TXT_LORE42, TXT_LORE43, TXT_LORE44, TXT_LORE45, TXT_LORE46, TXT_LORE47, TXT_LORE48, TXT_LORE49, TXT_LORE50, TXT_LORE51, TXT_LORE52, TXT_LORE53, TXT_LORE54, TXT_LORE55, TXT_LORE56, TXT_LORE57, TXT_LORE58, TXT_LORE59, TXT_LORE60, TXT_LORE61, TXT_LORE62, TXT_LORE63, TXT_LORE64, TXT_LORE65};
 static const char *const loreTitle[66] = {"Named for a View", "St. John's Church", "Eliza Poe's Grave", "The Church Hill Tunnel", "The Richmond Vampire", "A Temple for a Capitol", "Capital Since 1780", "Houdon's Washington", "Civil Rights Memorial", "Harlem of the South", "St. Luke Penny Savings", "Bojangles' Traffic Light", "First Electric Streetcars", "Department Store Row", "Scott's Addition", "Baseball on the Boulevard", "Carytown", "The Byrd Theatre", "Imperial Easter Eggs", "Why It's Called the Fan", "Arthur Ashe", "Monument Avenue 10K", "The Carillon", "Maymont", "Hollywood Cemetery", "The Granite Pyramid", "The Iron Dog", "The Falls of the James", "Belle Isle", "The Quarry Pond", "Tredegar Iron Works", "Rocketts Landing", "Virginia Capital Trail", "Shockoe Bottom", "The Richmond Slave Trail", "Pony Pasture", "Ancarrow's Landing", "James River Bateaux", "Bryan Park", "Lewis Ginter Botanical Ga..", "Chimborazo", "The Old Stone House", "Poe in Richmond", "The Gold-Bug", "Forest Hill Park", "Manchester", "Mayo's Bridge", "Science Museum of Virginia", "Virginia Museum of Histor..", "Arthur Ashe Boulevard", "The Sauer's Sign", "Richmond Raceway", "Agecroft Hall", "Texas Beach", "VCU and the Rams", "John Marshall House", "Black History Museum", "The Jefferson Hotel", "The Canal Walk", "Brown's Island", "The Pipeline Walk", "The View That Named Richm..", "The Belle Isle Footbridge", "Hanover Tomatoes", "Ukrop's Rainbow Cookies", "Sally Bell's Kitchen"};
+#define MAP_ROWHOUSE 58
+#define FURN_PATCHES 25
+static const u8 furnPatch[275] = {0, 5, 4, 51, 0, 0, 0, 0, 0, 0, 0, 0, 6, 4, 52, 0, 0, 0, 0, 0, 0, 0, 0, 7, 4, 53, 0, 0, 0, 0, 0, 0, 0, 0, 8, 4, 54, 0, 0, 0, 0, 0, 0, 0, 0, 9, 4, 55, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 56, 0, 0, 0, 0, 0, 0, 0, 0, 6, 5, 57, 0, 0, 0, 0, 0, 0, 0, 0, 7, 5, 58, 0, 0, 0, 0, 0, 0, 0, 0, 8, 5, 59, 0, 0, 0, 0, 0, 0, 0, 0, 9, 5, 60, 0, 0, 0, 0, 0, 0, 0, 0, 5, 6, 61, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 62, 0, 0, 0, 0, 0, 0, 0, 0, 7, 6, 63, 0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 64, 0, 0, 0, 0, 0, 0, 0, 0, 9, 6, 65, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 66, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 67, 0, 0, 0, 0, 0, 0, 0, 2, 2, 3, 68, 0, 0, 0, 0, 0, 0, 0, 2, 3, 3, 69, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 70, 0, 0, 0, 0, 0, 0, 0, 2, 3, 4, 71, 0, 0, 0, 0, 0, 0, 0, 3, 13, 3, 72, 0, 0, 0, 0, 0, 0, 0, 3, 14, 3, 73, 0, 0, 0, 0, 0, 0, 0, 3, 13, 4, 74, 0, 0, 0, 0, 0, 0, 0, 3, 14, 4, 75, 0, 0, 0, 0, 0, 0, 0};  /* item (0 rug, 1 fern, 2 tank, 3 piano), tx, ty, 8 bytes of tilemap words */
 #define TXJ_LORE0 0
 #define TXJ_LORE1 237
 #define TXJ_LORE2 458
@@ -545,8 +548,51 @@ static const char *const loreTitle[66] = {"Named for a View", "St. John's Church
 #define TXJ_GOAL13 15015
 #define TXJ_GOAL14 15091
 #define TXJ_GOAL15 15162
-#define TXJ_BUSIN 15255
-#define TXJ_BUSNEW 15300
+#define TXJ_SECRET 15255
+#define TXJ_BASKET0 15294
+#define TXJ_EAT0 15381
+#define TXJ_EAT1 15464
+#define TXJ_EAT2 15513
+#define TXJ_EAT3 15603
+#define TXJ_EAT4 15655
+#define TXJ_STOVE 15725
+#define TXJ_COOK0 15842
+#define TXJ_COOK1 15906
+#define TXJ_COOK2 15973
+#define TXJ_NOBASKET 16042
+#define TXJ_BED 16135
+#define TXJ_RESTED 16172
+#define TXJ_NOMAIL 16214
+#define TXJ_MAIL0 16275
+#define TXJ_MAIL1 16394
+#define TXJ_MAIL2 16500
+#define TXJ_MAIL3 16597
+#define TXJ_MAIL4 16683
+#define TXJ_MAIL5 16789
+#define TXJ_SHELF0 16877
+#define TXJ_SHELF1 16928
+#define TXJ_SHELF2 16987
+#define TXJ_SHELF3 17046
+#define TXJ_SHELF4 17105
+#define TXJ_SHELF5 17164
+#define TXJ_SHELF6 17223
+#define TXJ_SHELF7 17282
+#define TXJ_PIANO 17341
+#define TXJ_FIREFLY 17379
+#define TXJ_TIP0 17425
+#define TXJ_TIP1 17460
+#define TXJ_TIP2 17533
+#define TXJ_TIP3 17619
+#define TXJ_TIP4 17689
+#define TXJ_TIP5 17770
+#define TXJ_BUSIN 17873
+#define TXJ_BUSNEW 17918
+static const u16 eatTxt[5] = {TXJ_EAT0, TXJ_EAT1, TXJ_EAT2, TXJ_EAT3, TXJ_EAT4};
+static const u16 mailTxt[6] = {TXJ_MAIL0, TXJ_MAIL1, TXJ_MAIL2, TXJ_MAIL3, TXJ_MAIL4, TXJ_MAIL5};
+static const u16 shelfTxt[8] = {TXJ_SHELF0, TXJ_SHELF1, TXJ_SHELF2, TXJ_SHELF3, TXJ_SHELF4, TXJ_SHELF5, TXJ_SHELF6, TXJ_SHELF7};
+static const u16 tipTxt[6] = {TXJ_TIP0, TXJ_TIP1, TXJ_TIP2, TXJ_TIP3, TXJ_TIP4, TXJ_TIP5};
+#define TIP_COUNT 6
+static const u16 cookTxt[3] = {TXJ_COOK0, TXJ_COOK1, TXJ_COOK2};
 static const u16 loreStory[66] = {TXJ_LORE0, TXJ_LORE1, TXJ_LORE2, TXJ_LORE3, TXJ_LORE4, TXJ_LORE5, TXJ_LORE6, TXJ_LORE7, TXJ_LORE8, TXJ_LORE9, TXJ_LORE10, TXJ_LORE11, TXJ_LORE12, TXJ_LORE13, TXJ_LORE14, TXJ_LORE15, TXJ_LORE16, TXJ_LORE17, TXJ_LORE18, TXJ_LORE19, TXJ_LORE20, TXJ_LORE21, TXJ_LORE22, TXJ_LORE23, TXJ_LORE24, TXJ_LORE25, TXJ_LORE26, TXJ_LORE27, TXJ_LORE28, TXJ_LORE29, TXJ_LORE30, TXJ_LORE31, TXJ_LORE32, TXJ_LORE33, TXJ_LORE34, TXJ_LORE35, TXJ_LORE36, TXJ_LORE37, TXJ_LORE38, TXJ_LORE39, TXJ_LORE40, TXJ_LORE41, TXJ_LORE42, TXJ_LORE43, TXJ_LORE44, TXJ_LORE45, TXJ_LORE46, TXJ_LORE47, TXJ_LORE48, TXJ_LORE49, TXJ_LORE50, TXJ_LORE51, TXJ_LORE52, TXJ_LORE53, TXJ_LORE54, TXJ_LORE55, TXJ_LORE56, TXJ_LORE57, TXJ_LORE58, TXJ_LORE59, TXJ_LORE60, TXJ_LORE61, TXJ_LORE62, TXJ_LORE63, TXJ_LORE64, TXJ_LORE65};
 static const u16 goalTxt[16] = {TXJ_GOAL0, TXJ_GOAL1, TXJ_GOAL2, TXJ_GOAL3, TXJ_GOAL4, TXJ_GOAL5, TXJ_GOAL6, TXJ_GOAL7, TXJ_GOAL8, TXJ_GOAL9, TXJ_GOAL10, TXJ_GOAL11, TXJ_GOAL12, TXJ_GOAL13, TXJ_GOAL14, TXJ_GOAL15};
 #define OW_COUNT 24
@@ -561,6 +607,18 @@ static const char *const owName[24] = {"Richmond Raceway", "Bryan Park", "Lewis 
 static const u8 goalOw[15] = {12, 18, 17, 13, 16, 21, 11, 10, 18, 10, 8, 17, 2, 23, 16};
 #define MAP_TREDEGAR_BOSS 69
 #define MAP_CONSERV_BOSS 35
+static const u8 owSecX[OW_COUNT] = {29, 26, 3, 27, 13, 21, 15, 3, 21, 4, 4, 25, 4, 4, 2, 19, 4, 23, 20, 255, 3, 2, 3, 19};  /* stage 15c: each neighbourhood's hidden stash */
+static const u8 owSecY[OW_COUNT] = {18, 17, 15, 19, 16, 13, 5, 18, 14, 16, 19, 17, 19, 19, 14, 2, 19, 14, 6, 255, 17, 18, 18, 14};
+#define SECRET_COUNT 23
+#define TALK_DOG 20
+#define TALK_SALLY 21
+#define TALK_GATOR 22
+#define TALK_TOMATO 23
+#define TALK_FEST 24
+#define BOSS_MAPS 56, 53, 46, 31, 69, 35, 73
+#define MAP_JEFFERSON 40
+#define MAP_BELLE 18
+#define MAP_TEXAS 15
 static const u8 mapSong[MAP_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 1, 3, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1, 3, 3, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1, 3, 3, 1, 3, 1, 1, 3, 1, 1, 1, 5, 5, 5, 5, 3, 3, 3, 3, 1, 3};
 static const u8 mapDark[MAP_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 1, 1};
 static const u16 lightOff[80] = {0, 4, 4, 6, 22, 27, 43, 64, 86, 91, 93, 116, 140, 144, 151, 173, 173, 176, 177, 177, 184, 184, 184, 201, 201, 209, 217, 225, 233, 241, 249, 257, 265, 273, 281, 289, 297, 305, 313, 321, 329, 337, 345, 353, 361, 369, 377, 385, 393, 401, 409, 417, 425, 433, 441, 449, 457, 465, 473, 481, 489, 497, 505, 513, 521, 529, 537, 545, 553, 561, 569, 577, 585, 593, 601, 609, 617, 625, 633, 641};
@@ -725,6 +783,9 @@ extern char combat_chr, combat_chrend, combat_pal, enemy_chr, enemy_chrend;
 #define HUD_SLASH 250
 #define HUD_BOBBER 251
 #define OBJ_PART 252
+#define OBJ_DOG 128
+#define OBJ_GATOR 136
+#define OBJ_FLY 142
 #define ENEMY_TYPES 7
 /* 0=rat 1=squirrel 2=goose 3=scooter 4=crab 5=bat 6=ghost */
 static const u8 enemyHp[7] = {1, 1, 2, 2, 2, 1, 2};

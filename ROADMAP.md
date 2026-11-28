@@ -108,4 +108,13 @@ Everything the web game has that the ROM didn't yet, in parts.
   - *Night enemies:* after dark a bat and a ghost come out in every neighbourhood, somewhere open and not near you (web enter()).
   - *Effects:* hit puffs where an enemy dies, leaves from a cut bush, red and white sparks and a red wash of the screen when you're hurt (src/fx.c: up to eight dots in the hook's sprite slots while it's put away, four new 8x8 tiles at OBJ 252-255; the wash is colour math, web hurtT).
   - Already done in earlier stages, the notes were stale: the ending uses your name, the satchel, the arcade, card packs, and talk that changes with gifts, trades and quests (the exporter plays each talker through those states).
+- **15c Everyday Richmond (done).**
+  - *The dog:* the Shelter Volunteer in Manchester offers a pup (BISCUIT, JAMES, PEANUT or ROSIE). It follows a moment behind you, chases and nips small pests near you (not ghosts or bosses), sniffs out a stash nearby with a bark, and now and then digs up a coin or a heart. 16x16, OBJ tiles 128-135, the hook's first sprite slot while the hook's put away (tools/art/critters.py).
+  - *Hidden stashes:* one in 23 of the 24 neighbourhoods (Arthur Ashe Boulevard has no spot that qualifies), by a tree, bush or rock you can reach; it glints when you're close; 25 coins. In the quest log.
+  - *Food:* the picnic basket (the market) and what goes in it: cupcakes, rainbow cookies, Sally Bell's box lunch (VCU; needs the basket, 6 coins). Ham, flour and sugar from the market; cook at your stove (ham biscuit, Brunswick stew, cupcake). Eat from the basket on the START menu: hearts back, the stew halves damage for a while, a cupcake puts a spring in your step.
+  - *Your row house:* the bed (rest until morning or evening, hearts full), the stove, mail on the table (letters from people you've helped), the trophy shelf, and the furniture from Carytown Goods: a braided rug, a fern, a fish tank and an upright piano. The bed and stove are drawn into the room; the furniture is cut from an extra render as patches laid down for what you own.
+  - *Fireflies* on Belle Isle and Texas Beach at night (catch ten). *Old Pompey,* the alligator in the Jefferson Hotel's fountain, and the bellhop's second story.
+  - *Tips* for a new game, one at a time as you learn each thing (web TUT).
+  - Fixed: a room's changes (opened doors and gates, opened chests, lit braziers, boss stairs) were laid on the map's grid in rcqUpload, and the stream engine then copied the grid fresh, so a room you came back to looked as it first did (its collision was right). They're laid on again after the copy (roomVisual).
+  - Waiting for the calendar (15d): the tomato farmer's July, the festival host, First Friday and the curator's paintings.
 

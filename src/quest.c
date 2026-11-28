@@ -72,11 +72,11 @@ u8 medalCount(void)
 }
 
 /* ---------- the quest log ---------- */
-#define Q_COUNT 15
+#define Q_COUNT 17
 static const char *const qName[Q_COUNT] = {
     "Find the keystones", "Unseal the tunnel", "Trade for a kayak", "Find the Carillon key", "Return the race bib",
     "Tredegar Iron Works", "The Conservatory", "Rebuild the bateau", "Count frogs in rain", "Neighborhood pins",
-    "Heart pieces", "Landmark cards", "Photo album", "Mini-game medals", "What next?"};
+    "Heart pieces", "Landmark cards", "Photo album", "Mini-game medals", "Hidden stashes", "Adopt a dog", "What next?"};
 static const char *const tradeName[4] = {"", "Watermelon", "Sheet Music", "River Map"};
 
 /* a quest's count (have/of; of 0 for none) and whether it's done */
@@ -100,6 +100,8 @@ static u8 questState(u8 k)
     case 11: qHave = cardCount(); qOf = CARD_COUNT; return qHave >= CARD_COUNT;
     case 12: qHave = photoCount(); qOf = PHOTO_COUNT; return qHave >= PHOTO_COUNT;
     case 13: qHave = medalCount(); qOf = 4; return qHave >= 4;
+    case 14: qHave = secretCount(); qOf = SECRET_COUNT; return qHave >= SECRET_COUNT;
+    case 15: return dogName != 0;
     }
     return 0;
 }

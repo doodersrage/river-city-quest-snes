@@ -117,6 +117,7 @@ void dungeonInit(void)
     miniOn = 0; /* WRAM isn't cleared at power-on */
     for (i = 0; i < 8; i++) miniBest[i] = 0;
     medals = 0;
+    homeReset();
     chalReset();
     fishReset();
     pins = 0;
@@ -210,6 +211,46 @@ void applyRoomState(u8 now)
         }
     /* something appeared where you stand (a reward chest, a gate): step clear of it */
     if (!now && !hookSt && !dash) settle(); /* (the hook and a dash may carry you over pits) */
+}
+
+/* Stage 15c: after the stream engine has the map's grid (rcqAnim: it copies the grid fresh, after rcqUpload), lay
+   the room's changes on it again: open doors and gates, opened and appeared chests, lit braziers, boss stairs.
+   (Done in rcqUpload they were copied over, so a room came back looking as it first did.) */
+void roomVisual(void)
+{
+    u8 k, c, n;
+    u8 *g;
+    u8 *r;
+    g = dynPtr + 1;
+    for (k = 0; k < dynPtr[0]; k++)
+    {
+        n = g[2];
+        if (groupOpen(g))
+            for (c = 0; c < n; c++)
+            {
+                r = g + 4 + c * 10;
+                queuePatch(r[0], r[1], r + 2, 1);
+            }
+        g += 4 + n * 10;
+    }
+    for (k = 0; k < chests[0]; k++)
+    {
+        r = chestRec(k);
+        if (chestOpen[r[2] >> 3] & (1 << (r[2] & 7))) queuePatch(r[0], r[1], r + 15, 1);
+        else if (r[6] && roomSolved(curMap)) queuePatch(r[0], r[1], r + 7, 1);
+    }
+    for (k = 0; k < brazPtr[0]; k++)
+    {
+        r = brazPtr + 1 + k * 10;
+        if (roomBraz[curMap] & (1 << k)) queuePatch(r[0], r[1], r + 2, 1);
+    }
+    if (roomFlags[curMap] & ROOM_BOSS)
+        for (k = 0; k < stairsPtr[0]; k++)
+        {
+            r = stairsPtr + 1 + k * 10;
+            queuePatch(r[0], r[1], r + 2, 1);
+        }
+    homeVisual();
 }
 
 /* Walking into a locked door with a small key opens it (web tryUnlock). */
@@ -1594,6 +1635,7 @@ void drawHook(void)
         id = (OAM_HOOK + k) * 4;
         if (!hookSt)
         {
+            if (k == 0 && dogName) continue; /* stage 15c: 64 is the dog's */
             if (k < 6 || !partAny) sprHide((id) >> 2); /* stage 15b: 70-77 are the particles' while the hook's away */
             continue;
         }

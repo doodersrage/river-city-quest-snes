@@ -49,6 +49,13 @@ for _ in range(40):
         break
     lab.press('A', 6)
 check(lab.ram('boxState') == 0, 'the opening pages through')
+lab.run(None, 10)
+check(lab.ram('tipEnc') == 1 and lab.ram('tipShown') == 1, 'stage 15c: a new game shows its first tip (paged through with the opening)')
+lab.screenshot(f'{out}/0-tip.png')
+lab.poke('tipEnc', 0)                    # (the rest of the run is scripted: no more tips)
+for _ in range(20):
+    if not lab.ram('boxState'): break
+    lab.press('A', 6)
 
 # Stage 1: boot, walk, change neighborhood.
 lab.run(None, 30)
@@ -876,7 +883,10 @@ talk2((7, 4), 'up')
 check(lab.map == N("Scott's Addition Taproom") and lab.ram('hasBottle') and lab.ram('bottleFull') and lab.ram('hp') == lab.ram('hpMax'),
       'the Brewer pours a bottle of Ginger Beer and tops up your hearts')
 walk((7, 9)); lab.run('DOWN', 30); lab.run(None, 60); close_box()
-lab.press('START', 10)
+for _ in range(5):                       # (not while a rat has just knocked you back)
+    lab.press('START', 10)
+    if lab.ram('boxState') == 5: break
+    close_box(); lab.run(None, 40)
 lab.screenshot(f'{out}/36-item-menu.png')
 check(lab.ram('boxState') == 5 and lab.ram('menuN') >= 7, f"START opens the item menu ({lab.ram('menuN')} items)")
 lab.press('START', 6)
@@ -1297,6 +1307,7 @@ for _ in range(40):
     if not left: lab.run(None, 10); continue
     lab.poke('enHp', 1, left[0])
     lab.fight(left[0], 400)
+    if lab.ram('boxState') and lab.ram('boxState') != 1: lab.press('B', 10); close_box()   # (a swing next to the grocer opens his stall)
 check(lab.ram('pins', 2) & (1 << c), f"clear out eight: a pin ({lab.ram('chalGot')} of {lab.ram('chalNeed')})")
 close_box()
 lab.poke('inv', 0)
@@ -1468,7 +1479,9 @@ for f in range(8000):
         lab.run('B' if x < 128 else 'A', 6); flips += 1
     else: lab.run(None, 1)
 score = lab.ram('pbScore', 2)
-lab.run(None, 60)
+for _w in range(300):                    # (the table fades, then the street and the payout)
+    if _w >= 60 and not lab.ram('miniOn') and lab.ram('boxState'): break
+    lab.run(None, 1)
 check(not lab.ram('miniOn') and lab.ram('pbBalls') == 0 and score > 0, f'three balls: {score} points, {flips} flips')
 check(lab.ram('coins', 2) == coins - 1 + score // 500 and lab.ram('boxState'), f"the machine pays a coin per 500 ({lab.ram('coins', 2)} coins)")
 close_box()
@@ -1562,7 +1575,7 @@ lab.screenshot(f'{out}/73-a-catch.png')
 check(caught >= 1, f"cast into the lake and reel one in ({[lab.ram('fishN', 1, False, k) for k in range(5)]})")
 close_box()
 # Frogs: out near the water when it rains
-lab.poke('wx', 1); lab.poke('wxK', 255); lab.poke('wxNext', 255)
+lab.poke('wx', 1); lab.poke('wxK', 255); lab.poke('wxNext', 255); lab.poke('wxT', 0xFF); lab.poke('wxT', 0x7F, 1)
 got = 0
 frog_map = lab.map
 for t in range(60):
@@ -1576,6 +1589,7 @@ for t in range(60):
             if lab.ram('boxState'):
                 if lab.ram('frogs') == 1: lab.screenshot(f'{out}/74-a-frog.png')
                 close_box()
+    lab.poke('wxT', 0xFF); lab.poke('wxT', 0x7F, 1); lab.poke('wxNext', 255); lab.poke('wx', 1)   # (the weather's own timer doesn't end the rain)
     if lab.ram('frogs') >= 5: break
 check(lab.ram('frogs') >= 5, f"frogs come out in the rain: {lab.ram('frogs')} caught")
 if lab.map != frog_map: travel(lab, frog_map, close_box)
@@ -1634,7 +1648,7 @@ lab.screenshot(f'{out}/93-quest-log.png')
 for _ in range(9): lab.press('DOWN', 4)
 lab.run(None, 30)
 lab.screenshot(f'{out}/93-quest-log-2.png')
-for _ in range(5): lab.press('DOWN', 4)
+for _ in range(7): lab.press('DOWN', 4)
 lab.press('A', 40)
 lab.screenshot(f'{out}/94-what-next.png')
 check(lab.ram('boxState') in (1, 2, 3) and read_back(9), "'What next?' reads the hint and comes back to the log")
@@ -1671,4 +1685,53 @@ lab.press('UP', 6); lab.press('A', 2); lab.run(None, 90)
 night_foes = [lab.enemy(k)['type'] for k in range(8) if lab.enemy(k)['alive']]
 lab.screenshot(f'{out}/98-night-foes.png')
 check(5 in night_foes and 6 in night_foes, f'after dark a bat and a ghost are out (map {lab.map}: {night_foes})')
+
+# Stage 15c: everyday Richmond. Fireflies on Belle Isle at night, then by day: a dog from the shelter in Manchester,
+# a hidden stash, the row house furnished, cooking and the picnic basket, Old Pompey at the Jefferson.
+import re as _re
+_h = open(os.path.join(root, 'maps.h')).read()
+_tab = lambda nm: [int(v) for v in _re.search(nm + r'\[[^\]]*\] = \{([^}]*)\}', _h).group(1).split(',')]
+owIdx, secX, secY = _tab('owIdx'), _tab('owSecX'), _tab('owSecY')
+travel(lab, N('Belle Isle'), close_box)
+lab.run(None, 60)
+lab.screenshot(f'{out}/99-fireflies.png')
+check(lab.ram('flyOn') == 1, 'stage 15c: fireflies over Belle Isle at night')
+set_clock(4500); lab.run(None, 4)
+travel(lab, N('Manchester'), close_box)
+k = next(i for i in range(lab.ram('npcCount')) if lab.ram('npcX', 2, True, i) // 16 == 20 and lab.ram('npcY', 2, True, i) // 16 == 18)
+talk_to(k)
+for _ in range(30):
+    if lab.ram('boxState') in (0, 6): break
+    lab.press('A', 6)
+check(lab.ram('boxState') == 6 and lab.ram('askN') == 4, 'the shelter volunteer offers a pup: four names')
+lab.press('A', 10); close_box()
+check(lab.ram('dogName') == 1, f"you adopt BISCUIT ({lab.ram('dogName')})")
+walk((14, 12)); lab.run(None, 60)
+lab.screenshot(f'{out}/100-the-dog.png')
+check(lab.ram('oamShown', 1, False, 64) != 0, 'the dog follows you')
+o = owIdx[lab.map]
+coins = lab.ram('coins', 2)
+poke16('px', secX[o] * 16 + 8); poke16('py', secY[o] * 16 + 8); lab.run(None, 10)
+check(lab.ram('secretGot', 1, False, o >> 3) >> (o & 7) & 1 and lab.ram('coins', 2) >= min(999, coins + 25),
+      f"a hidden stash by the trees: 25 coins ({coins} -> {lab.ram('coins', 2)})")
+close_box()
+for i in range(1, 5): lab.poke('shopOwned', 1, i)      # (the rug, the fern, the fish tank and the piano, as if bought)
+lab.poke('shopOwned', 1, 16)                            # (and the picnic basket: the market's first item)
+lab.poke('ingr', 1, 0); lab.poke('ingr', 1, 1)          # (a ham and a bag of flour)
+travel(lab, N('The Fan'), close_box)
+lab.walk_to_cell(4, 17); lab.run('UP', 30); lab.run(None, 40)
+check(lab.map == N('Your Row House'), 'home')
+lab.run(None, 30)
+walk((8, 6)); lab.run(None, 30)
+lab.screenshot(f'{out}/101-home.png')
+walk((10, 2)); lab.face('up'); lab.press('A', 20)
+check(lab.ram('boxState') == 6 and lab.ram('askKind') == 6, 'the stove: what to cook')
+lab.press('A', 10); close_box()
+check(lab.ram('foodN', 1, False, 1) == 1 and lab.ram('ingr', 1, False, 0) == 0, 'a ham biscuit, into the basket')
+lab.poke('hp', 2)
+check(menu_open(94) and lab.ram('boxState') == 6, 'START: the picnic basket')
+lab.screenshot(f'{out}/102-basket.png')
+lab.press('DOWN', 6); lab.press('A', 10)
+check(lab.ram('hp') >= 8, f"the biscuit: three hearts back ({lab.ram('hp')})")
+close_box()
 sys.exit(0 if ok else 1)

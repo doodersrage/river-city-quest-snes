@@ -201,9 +201,10 @@ static const char *const itemName[13] = {"", "Grappling Hook", "Blasting Powder"
 #define MENU_QUEST 97 /* stage 15a */
 #define MENU_JOUR 96
 #define MENU_BUS 95
+#define MENU_BASKET 94 /* stage 15c */
 /* the web game's menu order */
 static const u8 menuOrder[11] = {ITEM_LANTERN, ITEM_BALLS, ITEM_POWDER, ITEM_BUG, ITEM_SHOES, ITEM_HOOK, ITEM_CAN, ITEM_BIKE, ITEM_BOTTLE, ITEM_ROD, ITEM_CAMERA};
-u8 menuList[16], menuN, menuCur, menuTop;
+u8 menuList[18], menuN, menuCur, menuTop;
 
 void drawMenu(void)
 {
@@ -232,6 +233,11 @@ void drawMenu(void)
         if (it == MENU_JOUR)
         {
             boxText(2 + r, 3, (u8 *)"Journal", FONT_WHITE);
+            continue;
+        }
+        if (it == MENU_BASKET)
+        {
+            boxText(2 + r, 3, (u8 *)"Picnic Basket", FONT_WHITE);
             continue;
         }
         if (it == MENU_BUS)
@@ -267,6 +273,7 @@ void openMenu(void)
             if (menuOrder[i] == eqItem) menuCur = menuN;
             menuList[menuN++] = menuOrder[i];
         }
+    if (hasBasket()) menuList[menuN++] = MENU_BASKET;
     menuList[menuN++] = MENU_QUEST;
     menuList[menuN++] = MENU_JOUR;
     if (owIdx[curMap] != 255 && !chalOn) menuList[menuN++] = MENU_BUS;
@@ -293,6 +300,8 @@ void updateMenu(u16 pressed)
         if (menuCur >= menuTop + 4) menuTop = menuCur - 3;
         drawMenu();
     }
+    else if ((pressed & KEY_A) && menuList[menuCur] == MENU_BASKET)
+        openBasket();
     else if ((pressed & KEY_A) && menuList[menuCur] == MENU_QUEST)
         openQuests();
     else if ((pressed & KEY_A) && menuList[menuCur] == MENU_JOUR)

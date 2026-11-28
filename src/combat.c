@@ -343,6 +343,12 @@ static u16 partText(u8 gid)
 void collectPickup(u8 k)
 {
     u8 kind = pkKind[k];
+    if (kind == PK_SECRET)
+    {
+        pkKind[k] = 0;
+        gotSecret(pkId[k]);
+        return;
+    }
     pkKind[k] = 0;
     if (kind == PK_FROG)
     {
@@ -425,6 +431,7 @@ void hurtHeroBy(s16 sx, s16 sy, u8 dmg)
     if (inv || hp == 0 || dying || hookSt == 3 || dash) return;
     riding = 0;
     sfx(SFX_HURT);
+    if (warmT8) dmg = (dmg + 1) >> 1; /* stage 15c: Brunswick stew toughens you up */
     burst(px, py - 4, 6, FX_HURT); /* stage 15b: red and white sparks, and the screen washes red */
     hurtT = 12;
     hp = hp > dmg ? hp - dmg : 0;
@@ -742,6 +749,13 @@ void combatDraw(void)
         }
         sx = SX(pkX[k]) - 4;
         sy = SY(pkY[k]) - 5;
+        if (pkKind[k] == PK_SECRET)
+        { /* a stash glints now and then when you're close (web: within 56 px) */
+            if (ABS(pkX[k] - px) + ABS(pkY[k] - py) < 70 && ((frameCount + pkX[k]) % 80) < 14)
+                sprPut((id) >> 2, 0, sx, sy - 6, 3, 0, OBJ_PART + 1, PAL_HUD);
+            else sprHide((id) >> 2);
+            continue;
+        }
         if (!pkKind[k] || (pkKind[k] < 3 && pkLife[k] < 120 && (frameCount & 4)) || sx < -8 || sx > SCREEN_W || sy < -8 || sy > SCREEN_H)
         {
             sprHide((id) >> 2);

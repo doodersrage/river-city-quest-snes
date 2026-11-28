@@ -557,6 +557,23 @@ GOAL_TEXT = ['Talk to the archivist beside the Capitol.',
              "You've done everything the story asks. Explore, find secrets, and collect it all!"]
 
 
+# stage 15c: food (web FOODS: name, hearts), the order of the ROM's foodN[]
+FOOD_TXT = [('Carytown Cupcake', 'One heart back, and a spring in your step.'), ('Ham Biscuit', 'Three hearts back.'),
+            ('Brunswick Stew', 'Every heart back, and it toughens you up for a while.'), ('Rainbow Cookie', 'One heart back.'),
+            ("Sally Bell's Box Lunch", 'Four hearts back.')]
+LETTERS = [('The Archivist', 'The journal you finished is in the Library of Virginia now. Your name is on the first page.'),
+           ('The Historian', 'Heard you quieted Tredegar. The old ironworkers would have bought you a round.'),
+           ('The River Historian', 'The bateau floated on her first try. Come see her on the James!'),
+           ('The Naturalist', 'Final frog count: 112. You found five of them. Thank you!'),
+           ('The Derby Kid', 'Your gold time is still on the chalkboard on Libby Hill. Nobody has beaten it.'),
+           ('The Curator', 'The three paintings you found are hanging in our front window.')]
+TIPS = ['Move with the control pad.', 'Walk up to the archivist beside the Capitol and press A to talk.',
+        'Press A away from people to swing your paddle. Hold it, then let go, to spin.',
+        'Press B to use the item on B. Right now that is your lantern.',
+        'Press START for your items, the quest log, your journal and the bus map.',
+        "In the quest log, 'What next?' tells you where the story goes. On the bus map, the ! marks it."]
+
+
 def travel_texts(lore):
     """jour.txt: the journal's stories, then the quest log's hints. Offsets as TXJ_* defines."""
     blob, defs = bytearray(), []
@@ -565,9 +582,29 @@ def travel_texts(lore):
         blob.extend(encode_text(title, pages))
     for k, l in enumerate(lore): add(f'LORE{k}', l['title'], [ascii_text(l.get('story') or l['quote'])])
     for k, t in enumerate(GOAL_TEXT): add(f'GOAL{k}', 'What next?', [t])
+    # stage 15c: stashes, the basket, cooking, home
+    add('SECRET', 'Hidden Stash', ['A hidden stash! 25 coins.'])
+    add('BASKET0', 'Picnic Basket', ['The basket is empty. Buy food at the 17th Street Market or cook at home.'])
+    for k, (nm, what) in enumerate(FOOD_TXT): add(f'EAT{k}', nm, ['Mmm. ' + nm + '! ' + what])
+    add('STOVE', 'Stove', ['The stove is warm.', 'Recipes: ham + flour = Ham Biscuit. Tomato + ham = Brunswick Stew. Flour + sugar = Cupcake.'])
+    for k, nm in enumerate(['Ham Biscuit', 'Brunswick Stew', 'Carytown Cupcake']): add(f'COOK{k}', 'Stove', [f'You cooked a {nm}! Into the picnic basket it goes.'])
+    add('NOBASKET', 'Stove', ["You'll want a picnic basket to carry what you cook. The 17th Street Market sells them."])
+    add('BED', 'Your Bed', ['Your own bed. Rest until...'])
+    add('RESTED', 'Your Bed', ['You wake up rested. Hearts full.'])
+    add('NOMAIL', 'Mail', ["No mail yet. Help people around town and they'll write."])
+    for k, (who, what) in enumerate(LETTERS): add(f'MAIL{k}', 'Mail', [f'From {who}: "{what}"'])
+    for k in range(8): add(f'SHELF{k}', 'Trophy Shelf', ['Your trophy shelf holds ' + str(k) + ' of 7 boss trophies.' if k else 'An empty shelf, waiting for trophies.'])
+    add('PIANO', 'Upright Piano', ['You play a little tune.'])
+    add('FIREFLY', 'Fireflies', ['Ten fireflies! You let them all go.'])
+    for k, t in enumerate(TIPS): add(f'TIP{k}', f'Tip {k + 1}/{len(TIPS)}', [t])
     add('BUSIN', 'GRTC Pulse', ['Head back outside to catch a bus.'])
     add('BUSNEW', 'GRTC Pulse', ["You haven't been there yet."])
     J = lambda a: ', '.join(map(str, a))
+    defs += [f'static const u16 eatTxt[{len(FOOD_TXT)}] = {{{J(f"TXJ_EAT{k}" for k in range(len(FOOD_TXT)))}}};',
+             f'static const u16 mailTxt[{len(LETTERS)}] = {{{J(f"TXJ_MAIL{k}" for k in range(len(LETTERS)))}}};',
+             f'static const u16 shelfTxt[8] = {{{J(f"TXJ_SHELF{k}" for k in range(8))}}};',
+             f'static const u16 tipTxt[{len(TIPS)}] = {{{J(f"TXJ_TIP{k}" for k in range(len(TIPS)))}}};', f'#define TIP_COUNT {len(TIPS)}',
+             f'static const u16 cookTxt[3] = {{TXJ_COOK0, TXJ_COOK1, TXJ_COOK2}};']
     defs += [f'static const u16 loreStory[{len(lore)}] = {{{J(f"TXJ_LORE{k}" for k in range(len(lore)))}}};',
              f'static const u16 goalTxt[{len(GOAL_TEXT)}] = {{{J(f"TXJ_GOAL{k}" for k in range(len(GOAL_TEXT)))}}};']
     return None, defs, bytes(blob)
@@ -608,6 +645,10 @@ def travel_tables(maps, index_of):
             f'#define MAP_TREDEGAR_BOSS {index_of["tredegar:0,0"]}', f'#define MAP_CONSERV_BOSS {index_of["conserv:0,0"]}']
 
 
+FURN_BOX = [(5, 4, 9, 6), (1, 0, 1, 2), (2, 3, 3, 5), (13, 3, 14, 5)]   # stage 15c: rug, fern, fish tank, piano (the shop's order)
+FURN_PATCH, FURN_MAP = [], []
+
+
 def light_tables(maps):
     """Per map light sources (pixel x/2, y/2, kind 0 torch 1 lamp 2 window) and circle half-widths per radius."""
     import math
@@ -630,6 +671,52 @@ def light_tables(maps):
 LIT_AREAS = {'bank', 'byrd', 'capitol', 'vmfa', 'taproom', 'tearoom', 'hippo', 'stjohn', 'shop', 'rowhouse', 'station',
              'mansion', 'boathouse', 'studio'}   # web maps with lit:true (the Conservatory is lit but plays the dungeon song)
 TRADE = {'none': 0, 'melon': 1, 'music': 2, 'rivermap': 3, 'kayak': 4, 'bib': 5, 'shoes': 6, 'parts': 7, 'bateau': 8, 'frogs': 9, 'maymont': 10}
+
+
+DOGNAMES = ['BISCUIT', 'JAMES', 'PEANUT', 'ROSIE']
+# stage 15c (web life.js / rva.js TALK): code, then the texts the ROM picks from
+SPECIAL_TALK = {
+    'shelter': (20, [[f'{d} is yours! {d} will follow you, sniff out hidden stashes, chase small pests and dig up treats now and then.'] for d in DOGNAMES] +
+                [['How is your dog doing?', 'Dogs love the parks along the river.']]),
+    'sallybell': (21, [['Box lunches, made fresh every morning since the 1920s. One is 6 coins. Want one?'],
+                       ['Tied up with string, right into the basket.'], ["You'll need 6 coins for a box lunch."]]),
+    'bellhop': (22, [["Old Pompey, we call him. He seems happy. He doesn't eat guests.", 'Mostly he just likes the warm marble.']]),
+    'tomato': (23, [["It's tomato festival month! Hanover tomatoes, the best in the world.", 'Take three, on the house. Brunswick stew needs a tomato.'],
+                    ['Enjoy those tomatoes!', "Salt, pepper, white bread and mayo. That's all a Hanover tomato needs."]]),
+    'festival': (24, [['Welcome to the Richmond Folk Festival!', "Bands from all over the world, right here on Brown's Island. And it's free!", 'Here, festival money. 30 coins. Go get a funnel cake.'],
+                      ['Welcome to Dominion Riverrock!', 'Climbing, kayaking, dogs leaping into pools, and bands at night.', 'Here, festival money. 30 coins. Go get a funnel cake.'],
+                      ['Enjoy the Folk Festival!', 'The stage runs till late. Listen for it all over downtown.'],
+                      ['Enjoy Riverrock!', 'The stage runs till late. Listen for it all over downtown.']]),
+}
+
+
+def secret_cells(maps, world):
+    """Stage 15c (web placeSecrets): one hidden stash per neighbourhood, on an open cell you can walk to from the
+    edges or a door, next to a tree, bush or rock, away from people and pickups."""
+    out = []
+    for m in maps:
+        if not m['ow']: continue
+        g, w, h = m['grid'], m['w'], m['h']
+        ok = lambda x, y: 0 <= x < w and 0 <= y < h and g[y][x] not in SOLID_WEB and g[y][x] not in 'DE~#'
+        seen, q = set(), []
+        for y in range(h):
+            for x in range(w):
+                if (y == 0 or x == 0 or y == h - 1 or x == w - 1) and ok(x, y): seen.add((x, y)); q.append((x, y))
+        for d in m.get('doors') or []:
+            r = tuple(d['ret'])
+            if ok(*r): seen.add(r); q.append(r)
+        while q:
+            x, y = q.pop()
+            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if (x + a, y + b) not in seen and ok(x + a, y + b): seen.add((x + a, y + b)); q.append((x + a, y + b))
+        busy = {(n['tx'], n['ty']) for n in world[m['id']].get('npcs', [])} | {tuple(sp) for sp in m.get('spots') or []}
+        busy |= {(pk['x'] // 16, pk['y'] // 16) for pk in m.get('pickups') or []}
+        cands = sorted(c for c in seen if c not in busy and 1 < c[0] < w - 2 and 1 < c[1] < h - 2 and
+                       any(g[c[1] + b][c[0] + a] in 'Tbr' for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))))
+        if not cands: out.append((255, 255)); continue
+        k = sum(ord(ch) * (i + 7) for i, ch in enumerate(m['id'])) % len(cands)
+        out.append(cands[k])
+    return out
 
 
 def build_world(w, extra_texts=()):
@@ -671,6 +758,10 @@ def build_world(w, extra_texts=()):
             texts.append(encode_text(n['who'], q['pages']))
             if q.get('after'):   # the historian afterwards: the next text
                 texts.append(encode_text(n['who'], q['after']))
+        # stage 15c: people with something of their own to do (q_need 20 and up; their texts from q_text on)
+        if n.get('talk') in SPECIAL_TALK:
+            q_need, q_text = SPECIAL_TALK[n['talk']][0], len(texts)
+            for pg in SPECIAL_TALK[n['talk']][1]: texts.append(encode_text(n['who'], pg))
         # coming back with the bottle empty or the balls low (the Brewer, the Ballplayer)
         refill = 255
         if n.get('refill'):
@@ -917,6 +1008,15 @@ def convert_combat(exp):
     sheet[OBJ_HUD - 128 + 29] = dot(p7i('#f8f8f8'))
     sheet[OBJ_HUD - 128 + 30] = dot(p7i('#686878') if len(p7) < 15 else p7i('#584868'), p7i('#f8f8f8'))
     sheet[OBJ_HUD - 128 + 31] = dot(8, 3)   # palette 6 (convert_combat's order): #68b850 round a #287838 centre
+    # stage 15c: the dog, Old Pompey and a firefly (tools/art/critters.py) in the empty tiles 128-159
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'art'))
+    import critters
+    cr = critters.sheet()
+    for c in range(8):
+        pal_ = epals[1] if 4 <= c <= 6 else p7          # the alligator in the cool enemy palette (6), the rest in 7
+        idx = [(nearest(c15(q), pal_) + 1 if q[3] > 96 else 0) for q in
+               (cr.getpixel((c * 16 + x, y)) for y in range(16) for x in range(16))]
+        put16(128 + c * 2, idx)
     # spark shot x2, hook head, chain link (nearest palette-7 colours)
     sm = Image.open(os.path.join(d, 'small.png')).convert('RGBA')
     for i in range(11):
@@ -942,7 +1042,7 @@ def convert_combat(exp):
               f'#define HUD_EMPTY {OBJ_HUD + HUD_EMPTY}', f'#define HUD_COIN {OBJ_HUD + HUD_COIN}',
               f'#define HUD_DIGIT {OBJ_HUD + HUD_DIGIT}', '#define PAL_HUD 7',
               f'#define OBJ_SPARK {OBJ_HUD + 15}', f'#define OBJ_HOOK {OBJ_HUD + 17}', f'#define OBJ_CHAIN {OBJ_HUD + 18}',
-              f'#define OBJ_ORB {OBJ_HUD + 19}', f'#define OBJ_REFL {OBJ_HUD + 20}', f'#define OBJ_FEATHER {OBJ_HUD + 21}', f'#define OBJ_RING {OBJ_HUD + 22}', f'#define OBJ_SEED {OBJ_HUD + 23}', f'#define OBJ_RAIN {OBJ_HUD + 24}', f'#define OBJ_SNOW {OBJ_HUD + 25}', f'#define HUD_SLASH {OBJ_HUD + 26}', f'#define HUD_BOBBER {OBJ_HUD + 27}', f'#define OBJ_PART {OBJ_HUD + 28}',
+              f'#define OBJ_ORB {OBJ_HUD + 19}', f'#define OBJ_REFL {OBJ_HUD + 20}', f'#define OBJ_FEATHER {OBJ_HUD + 21}', f'#define OBJ_RING {OBJ_HUD + 22}', f'#define OBJ_SEED {OBJ_HUD + 23}', f'#define OBJ_RAIN {OBJ_HUD + 24}', f'#define OBJ_SNOW {OBJ_HUD + 25}', f'#define HUD_SLASH {OBJ_HUD + 26}', f'#define HUD_BOBBER {OBJ_HUD + 27}', f'#define OBJ_PART {OBJ_HUD + 28}', '#define OBJ_DOG 128', '#define OBJ_GATOR 136', '#define OBJ_FLY 142',
               f'#define ENEMY_TYPES {len(ENEMY_TYPES)}',
               '/* ' + ' '.join(f'{i}={t}' for i, t in enumerate(ENEMY_TYPES)) + ' */',
               f'static const u8 enemyHp[{len(ENEMY_TYPES)}] = {{{", ".join(map(str, ENEMY_HP))}}};',
@@ -1457,14 +1557,16 @@ def convert_shops(extra):
             needs = {'10 Baseballs': (7, EFFECT_BALLS), '4 Powder Kegs': (2, EFFECT_KEGS), 'Ginger Beer': (10, EFFECT_GINGER)}
             if it['name'] in needs:
                 kind, req, lock = NEEDS, needs[it['name']][0], why    # lock text until you have the item
-            if it['name'] == 'Cupcake':
+            if it['name'] in ('Cupcake', 'Rainbow Cookie'):
                 kind, req, lock = REPEAT, names.index('Picnic Basket'), '???'
             elif why and kind != NEEDS:
                 kind, lock = LOCKED, why           # needs something from a later stage
             msg = it['msg']
             if it['name'] == 'Heart Charm': msg = 'A heart charm! Your hearts grew by one.'
             if it['name'] == 'Landmark Card Pack': msg = 'You got a landmark card!'
-            effect = {'Heart Charm': EFFECT_HEART, 'Big Satchel': EFFECT_SATCHEL, 'Fishing Rod': 6, 'Landmark Card Pack': 7, 'Camera': 8}.get(it['name'], EFFECT_NONE)
+            effect = {'Heart Charm': EFFECT_HEART, 'Big Satchel': EFFECT_SATCHEL, 'Fishing Rod': 6, 'Landmark Card Pack': 7, 'Camera': 8,
+                      # stage 15c: the picnic basket and what goes in it, and what you cook with
+                      'Picnic Basket': 10, 'Cupcake': 11, 'Virginia Ham': 12, 'Bag of Flour': 13, 'Bag of Sugar': 14, 'Rainbow Cookie': 15, 'Hanover Tomato': 16}.get(it['name'], EFFECT_NONE)
             if kind == NEEDS: effect = needs[it['name']][1]
             if not msg: msg = {EFFECT_BALLS: 'Ten baseballs.', EFFECT_KEGS: 'Four powder kegs.', EFFECT_GINGER: 'Your bottle is full of ginger beer.',
                                EFFECT_SATCHEL: 'A big satchel. You can carry more baseballs and kegs now.'}.get(effect, '')
@@ -1529,6 +1631,16 @@ def main():
             for c in d['cells']: swaps.append(('alt', c[0], c[1]))
         for c in stairs: swaps.append(('alt', c[0], c[1]))
         for c in braz: swaps.append(('alt', c[0], c[1]))
+        # stage 15c: the row house's furniture, cells where the open render (everything bought) differs
+        furn_swaps = []
+        if m['id'] == 'rowhouse:0,0' and m.get('openFile'):
+            b_ = Image.open(os.path.join(exp, m['file'])).convert('RGB'); o_ = Image.open(os.path.join(exp, m['openFile'])).convert('RGB')
+            for item, (x0, y0, x1, y1) in enumerate(FURN_BOX):
+                for cy in range(y0, y1 + 1):
+                    for cx in range(x0, x1 + 1):
+                        box = (cx * 32, cy * 32, cx * 32 + 32, cy * 32 + 32)
+                        if b_.crop(box).tobytes() != o_.crop(box).tobytes():
+                            furn_swaps.append((item, cx, cy, len(swaps))); swaps.append(('open', cx, cy))
         # Stage 13: the map at double size as metatiles; each swap is a cell's other metatile (8 bytes kept per
         # swap in the records below, so their layout stays: the metatile number, then six zeros)
         mfile = os.path.join(exp, m['file'])
@@ -1542,6 +1654,9 @@ def main():
             v = mp['swap_meta'][k]
             return bytes((v & 0xFF, v >> 8)) + bytes(6)
         chr_, pal, nt = mp['tiles'], mp['pal'], mp['ntiles']
+        for item, cx, cy, k in furn_swaps:
+            FURN_PATCH.extend([item, cx, cy] + list(words(k)))
+        if m['id'] == 'rowhouse:0,0': FURN_MAP.append(i)
         tm = mp['meta']
         anim = mp['anim']
         def cell(ch):
@@ -1830,12 +1945,20 @@ def main():
              f'static const u16 loreTxt[{len(lore)}] = {{{J(f"TXT_LORE{k}" for k in range(len(lore)))}}};',
              'static const char *const loreTitle[%d] = {%s};' % (len(lore), ', '.join('"%s"' % title(l['title']).replace('"', "'") for l in lore))]
     asm += ['.section ".systext" superfree', 'sys_txt:', '.incbin "data/sys.txt"', '.ends', '']
+    defs += [f'#define MAP_ROWHOUSE {FURN_MAP[0] if FURN_MAP else 255}', f'#define FURN_PATCHES {len(FURN_PATCH) // 11}',
+             f'static const u8 furnPatch[{max(11, len(FURN_PATCH))}] = {{{", ".join(map(str, FURN_PATCH or [0] * 11))}}};  /* item (0 rug, 1 fern, 2 tank, 3 piano), tx, ty, 8 bytes of tilemap words */']
     # stage 15a: the quest log, the journal and the bus map (web extras.js), text in a second bank (jour.txt)
     jt, jdefs, jblob = travel_texts(lore)
     open(os.path.join(out, 'jour.txt'), 'wb').write(jblob)
     if len(jblob) > 0x8000: raise SystemExit(f'jour.txt is {len(jblob)} bytes, over one bank')
     asm += ['.section ".jourtext" superfree', 'jour_txt:', '.incbin "data/jour.txt"', '.db 0', '.ends', '']
     defs += jdefs + travel_tables(maps, index_of)
+    sec = secret_cells(maps, world)
+    defs += [f'static const u8 owSecX[OW_COUNT] = {{{", ".join(str(c[0]) for c in sec)}}};  /* stage 15c: each neighbourhood\'s hidden stash */',
+             f'static const u8 owSecY[OW_COUNT] = {{{", ".join(str(c[1]) for c in sec)}}};',
+             f'#define SECRET_COUNT {sum(1 for c in sec if c[0] != 255)}', '#define TALK_DOG 20', '#define TALK_SALLY 21', '#define TALK_GATOR 22', '#define TALK_TOMATO 23', '#define TALK_FEST 24',
+             '#define BOSS_MAPS ' + ', '.join(str(index_of[b]) for b in ['quarry:1,0', 'pyramid:1,1', 'poe:1,0', 'carillon:1,0', 'tredegar:0,0', 'conserv:0,0', 'tunnel:0,0']),
+             f'#define MAP_JEFFERSON {index_of["jefferson:0,0"]}', f'#define MAP_BELLE {index_of["ow:2,2"]}', f'#define MAP_TEXAS {index_of["ow:-1,2"]}']
     # The ending (web startRelight and CREDITS): five neighbourhoods, then pages of credits.
     relight = boss_text['relight']
     relight_maps = [index_of[r[0]] for r in relight]
