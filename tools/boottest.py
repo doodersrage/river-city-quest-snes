@@ -1740,9 +1740,16 @@ close_box()
 check(9 <= lab.ram('dayNum', 2) < 400, f"stage 15d: the calendar runs (day {lab.ram('dayNum', 2)})")
 def npc_at(tx, ty):
     return next((i for i in range(lab.ram('npcCount')) if lab.ram('npcX', 2, True, i) // 16 == tx and lab.ram('npcY', 2, True, i) // 16 == ty), None)
-_w = json.load(open(os.path.join(root, 'build', 'export', 'world.json')))
-host = next(n for n in _w['ow:4,1']['npcs'] if n.get('talk') == 'festival')
-cur_n = next(n for n in _w['ow:1,0']['npcs'] if n.get('talk') == 'curator')
+def npc_by_talk(name, code):
+    # a person's cell from the map's own data (data/m*.wld, the record's q_need: tools/snesconv.py SPECIAL_TALK)
+    h = open(os.path.join(root, 'maps.h')).read()
+    d = lambda k: int(h.split(f'#define {k} ')[1].split()[0])
+    w = open(os.path.join(root, 'data', f'm{lab.map_named(name)}.wld'), 'rb').read()
+    for k in range(w[d('WLD_NNPC')]):
+        r = w[d('WLD_NPCS') + k * d('NPC_REC'):]
+        if r[8] == code: return {'tx': r[0], 'ty': r[1]}
+host = npc_by_talk("Canal Walk & Brown's Island", 24)
+cur_n = npc_by_talk('Broad Street', 25)
 lab.walk_to_cell(7, 8); lab.run('DOWN', 40); lab.run(None, 40); close_box()   # (out of the row house)
 lab.poke('dayNum', 27); lab.poke('dayNum', 0, 1)         # October 1st
 set_clock(4500); lab.run(None, 4)
