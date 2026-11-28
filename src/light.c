@@ -64,6 +64,9 @@ void lightInit(void)
     u16 a;
     u8 k;
     dayClock = 4500; /* 9 in the morning */
+    hdmaLight = 0; /* (WRAM isn't cleared at power-on: an HDMAEN built from garbage turns on channels nobody set up) */
+    hdmaText = 0;
+    REG_HDMAEN = 0;
     darkLevel = 0;
     lightR1 = lightR2 = 255;
     lightDirty = 1;

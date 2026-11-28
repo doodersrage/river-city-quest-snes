@@ -195,10 +195,9 @@ void loadGame(u8 slot)
     saveSlot = slot;
 }
 
-/* stage 15d: the boss rush keeps the slot as it was loaded, and writes it back when the rush is over. (The rush's
-   start, from the title straight into a boss room with the slot not saving, was seen to leave three stray bytes at
-   the start of SRAM, which every other start overwrites at once with its own save; the copy makes the slot safe
-   whatever wrote them.) */
+/* stage 15d: the boss rush keeps the slot as it was loaded, and writes it back as each boss room starts and when the
+   rush is over (the rush itself never saves). A second guard: the stray SRAM bytes first seen here came from an
+   HDMA enable mask built from uninitialised WRAM, fixed in lightInit. */
 static u8 slotBack[SLOT_SIZE];
 void slotKeep(void)
 {
