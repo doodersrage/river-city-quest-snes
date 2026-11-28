@@ -110,6 +110,8 @@ vm.runInContext(`function dumpOne(id,out){
   }
 }`, sb);
 vm.runInContext('st=newState();p=newPlayer();', sb);   // a fresh game: chests closed, rubble in place
+// stage 15d: the First Friday curator stands on Broad Street in the ROM (it shows her only on Friday nights)
+vm.runInContext("addNpc('ow:1,0',{who:'Curator',hat:FOLKC[3][0],shirt:FOLKC[3][1],talk:'curator'},16,12);", sb);
 const dump = [];
 const mapIds = vm.runInContext('Object.keys(SC)', sb);
 (async () => {

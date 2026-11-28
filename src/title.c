@@ -27,6 +27,8 @@ static u8 used[3];
 static char slotName[3][9];
 static u8 slotHearts[3];
 static u16 slotMins[3];
+static u8 slotWon[3]; /* stage 15d */
+extern u16 wonOfs;
 static u16 lastPad;
 
 static void tFrame(void)
@@ -137,6 +139,7 @@ static void readSlots(void)
         slotName[s][8] = 0;
         slotMins[s] = saveBuf[11] | (saveBuf[12] << 8);
         slotHearts[s] = saveBuf[13] / 2;
+        slotWon[s] = saveBuf[wonOfs];
     }
 }
 
@@ -190,6 +193,9 @@ static void drawChoices(u8 r, const char *lead, const char *const *opt, u8 n, u8
 }
 
 static const char *const slotOpt[3] = {"CONTINUE", "ERASE", "BACK"};
+static const char *const wonOpt[4] = {"CONTINUE", "NG+", "RUSH", "ERASE"}; /* stage 15d (B backs out) */
+void newGamePlus(u8 slot);
+void rushStart(u8 slot);
 static const char *const yesNo[2] = {"NO", "YES"};
 
 /* pick from a row of choices: the choice, or 255 for B */
@@ -361,7 +367,23 @@ u8 runTitle(void)
             fade(1);
             continue;
         }
-        k = choose(ROW_HINT, "", slotOpt, 3, 0);
+        if (slotWon[cur])
+        { /* stage 15d: a slot that beat the game can start New Game+ or a boss rush */
+            k = choose(ROW_HINT, "", wonOpt, 4, 0);
+            if (k == 1)
+            {
+                newGamePlus(cur + 1);
+                break; /* a new game, with the hero's name */
+            }
+            if (k == 2)
+            {
+                rushStart(cur + 1);
+                fade(0);
+                return 1;
+            }
+            if (k == 3) k = 1; /* erase */
+        }
+        else k = choose(ROW_HINT, "", slotOpt, 3, 0);
         if (k == 0)
         {
             loadGame(cur + 1);

@@ -22,11 +22,15 @@ u8 saveBuf[SLOT_SIZE];
 static u16 sp, saveLen, baseLen;
 static u8 svExt;
 extern u8 medals, secretGot[], dogName, foodN[], ingr[], gatorSeen, fireflyDone, tipEnc, galleryDone;
+extern u8 festRockY, festFolkY, tomatoY, galleryAsk, paintGot, nightKills, cookedBits, ngLevel, awardGot[];
+extern u16 dayNum;
+u16 wonOfs; /* where gameWon sits in a slot (the title shows New Game+ for a won one) */
 static u8 svMode; /* 0 load, 1 save, 2 only count */
 
 static void sv(u8 *v, u16 n)
 {
     u16 i;
+    if (v == &gameWon) wonOfs = sp;
     if (svMode == 1)
         for (i = 0; i < n; i++) saveBuf[sp + i] = v[i];
     else if (svMode == 0)
@@ -110,6 +114,16 @@ static void saveWalk(void)
         sv(&fireflyDone, 1);
         sv(&tipEnc, 1);
         sv(&galleryDone, 1);
+        sv((u8 *)&dayNum, 2); /* stage 15d */
+        sv(&festRockY, 1);
+        sv(&festFolkY, 1);
+        sv(&tomatoY, 1);
+        sv(&galleryAsk, 1);
+        sv(&paintGot, 1);
+        sv(&nightKills, 1);
+        sv(&cookedBits, 1);
+        sv(&ngLevel, 1);
+        sv(awardGot, 4);
         sp = e0 + EXT_SIZE;
     }
 }

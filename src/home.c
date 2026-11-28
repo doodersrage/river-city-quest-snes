@@ -401,6 +401,7 @@ void homeAsk(u8 i)
         else if (k == 2) ingr[3]--, ingr[0]--;
         else ingr[1]--, ingr[2]--;
         foodN[k == 0 ? 0 : k]++;
+        cookedBits |= 1 << k; /* stage 15d: Home Cook */
         sfx(SFX_JING);
         openTextAt((u8 *)&jour_txt + cookTxt[k == 0 ? 2 : k - 1]);
         return;
@@ -408,6 +409,7 @@ void homeAsk(u8 i)
     if (k == ASK_BED)
     {
         if (i == 2) return;
+        if (i == 0 || dayClock >= 14 * HOUR) newDay(); /* sleeping past midnight */
         dayClock = i == 0 ? HOUR : 14 * HOUR; /* 7am or 8pm */
         lightDirty = 1;
         hp = hpMax;
@@ -460,7 +462,7 @@ u8 specialTalk(u8 *rec)
         openText(t);
         return 1;
     }
-    return 0; /* the tomato farmer and the festival host: the calendar (stage 15d) */
+    return calendarTalk(rec); /* the festival host, the tomato farmer, the curator */
 }
 
 /* ---------- tips for a new game (web TUT): each shows once its turn comes ---------- */

@@ -115,7 +115,11 @@ void lightFrame(void)
     u16 d;
     s16 hx, hy, x, y, bx, by;
     u8 *b;
-    if (boxState != BOX_MENU && ++dayClock >= DAY) dayClock = 0;
+    if (boxState != BOX_MENU && ++dayClock >= DAY)
+    {
+        dayClock = 0;
+        newDay(); /* stage 15d: the calendar */
+    }
     darkLevel = kind == 1 ? 0 : kind >= 2 ? 4 : nightLevel();
     r1 = r2 = 0;
     hx = SX(px);

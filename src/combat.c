@@ -349,6 +349,12 @@ void collectPickup(u8 k)
         gotSecret(pkId[k]);
         return;
     }
+    if (kind == PK_PAINT)
+    {
+        pkKind[k] = 0;
+        gotPainting(pkId[k]);
+        return;
+    }
     pkKind[k] = 0;
     if (kind == PK_FROG)
     {
@@ -410,6 +416,7 @@ void hitEnemy(u8 k, u8 dmg, s16 kdx, s16 kdy)
         enAlive[k] = 0;
         sfx(SFX_KILL);
         burst(enX[k] >> 4, (enY[k] >> 4) - 4, 8, FX_PUFF); /* stage 15b: a puff where it was */
+        if (mapW == 32 && isNight() && nightKills < 255) nightKills++; /* stage 15d: Night Watch */
         dropAt(enX[k] >> 4, enY[k] >> 4);
         if (enChal[k]) chalKill(k);
     }
@@ -431,6 +438,7 @@ void hurtHeroBy(s16 sx, s16 sy, u8 dmg)
     if (inv || hp == 0 || dying || hookSt == 3 || dash) return;
     riding = 0;
     sfx(SFX_HURT);
+    if (ngLevel) dmg++;                /* stage 15d: New Game+ (web st.ng) */
     if (warmT8) dmg = (dmg + 1) >> 1; /* stage 15c: Brunswick stew toughens you up */
     burst(px, py - 4, 6, FX_HURT); /* stage 15b: red and white sparks, and the screen washes red */
     hurtT = 12;
@@ -749,6 +757,11 @@ void combatDraw(void)
         }
         sx = SX(pkX[k]) - 4;
         sy = SY(pkY[k]) - 5;
+        if (pkKind[k] == PK_PAINT)
+        {
+            sprPut((id) >> 2, 0, sx, sy - 2, 2, 0, OBJ_PAINT, PAL_ITEM);
+            continue;
+        }
         if (pkKind[k] == PK_SECRET)
         { /* a stash glints now and then when you're close (web: within 56 px) */
             if (ABS(pkX[k] - px) + ABS(pkY[k] - py) < 70 && ((frameCount + pkX[k]) % 80) < 14)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Play the ROM in the snes9x core and check each stage still works. Saves screenshots.
 Usage: boottest.py RiverCityQuest.sfc RiverCityQuest.sym <out-dir>"""
-import os, sys
+import os, sys, json
 import numpy as np
 from sneslab import Lab, travel, _neighbours
 
@@ -812,7 +812,19 @@ lab.walk_to_cell(5, 8); lab.face('up'); lab.press('B', 10); close_box(); lab.run
 check(clear_room() and lab.ram('roomFlags', 1, False, lab.map) & 16, 'a second vine, and Fern Gully is cleared')
 lab.walk_to_cell(12, 3); lab.face('up'); lab.press('A', 60); close_box()
 lab.screenshot(f'{out}/32-fern-gully.png')
-lab.walk_to_cell(7, 1); lab.run('UP', 40); lab.run(None, 60)
+lab.walk_to_cell(7, 1)
+for _f in range(100):
+    lab.run('UP' if _f < 40 else None, 1)
+    if _f == 90:
+        lab.data.update_ram(); w = bytes(lab.data.memory.blocks[0x7E0000][0x1C00:0x2000])
+        syms = sorted((v, k) for k, v in lab.sym.items() if 0x800000 <= v < 0xC00000)
+        import bisect
+        for i in range(len(w) - 2):
+            a = (w[i + 2] << 16) | (w[i + 1] << 8) | w[i]
+            a1 = a + 1
+            if 0x808000 <= a1 < 0xC00000 and (a1 & 0x8000):
+                j = bisect.bisect_right(syms, (a1, 'zzzz')) - 1
+                if j >= 0 and a1 - syms[j][0] < 0x400: print('DBG stack', hex(0x1C00 + i), hex(a1), syms[j][1], hex(a1 - syms[j][0]))
 check(lab.map == lab.map_named('Under the Dome') and lab.ram('boxState'), 'the gate opens Under the Dome')
 lab.screenshot(f'{out}/33-titan-arum.png'); close_box()
 shot = False
@@ -1518,12 +1530,12 @@ for _ in range(6):                       # (a message may still be closing: try 
     if lab.ram('boxState') == 5: break
     close_box(); lab.run(None, 10)
 items = [lab.ram('menuList', 1, False, i) for i in range(lab.ram('menuN'))]
-for _ in range(14):
-    if lab.ram('menuCur') >= len(items) - 1: break
+for _ in range(16):
+    if lab.ram('menuCur') >= items.index(98): break
     lab.press('DOWN', 4)
 lab.press('A', 60)
 lab.screenshot(f'{out}/76-photo-album.png')
-check(lab.ram('miniOn') and items[-1] == 98, 'START, then Photo Album: every landmark, the ones you have taken in colour')
+check(lab.ram('miniOn') and 98 in items, 'START, then Photo Album: every landmark, the ones you have taken in colour')
 lab.press('B', 60); close_box()
 check(not lab.ram('miniOn') and lab.map == N('Carytown'), 'B closes the album')
 # the cards in the START menu
@@ -1734,4 +1746,63 @@ lab.screenshot(f'{out}/102-basket.png')
 lab.press('DOWN', 6); lab.press('A', 10)
 check(lab.ram('hp') >= 8, f"the biscuit: three hearts back ({lab.ram('hp')})")
 close_box()
+# Stage 15d: the calendar. October brings the Folk Festival; Friday nights, the curator on Broad Street; awards.
+check(9 <= lab.ram('dayNum', 2) < 400, f"stage 15d: the calendar runs (day {lab.ram('dayNum', 2)})")
+def npc_at(tx, ty):
+    return next((i for i in range(lab.ram('npcCount')) if lab.ram('npcX', 2, True, i) // 16 == tx and lab.ram('npcY', 2, True, i) // 16 == ty), None)
+_w = json.load(open(os.path.join(root, 'build', 'export', 'world.json')))
+host = next(n for n in _w['ow:4,1']['npcs'] if n.get('talk') == 'festival')
+cur_n = next(n for n in _w['ow:1,0']['npcs'] if n.get('talk') == 'curator')
+lab.walk_to_cell(7, 8); lab.run('DOWN', 40); lab.run(None, 40); close_box()   # (out of the row house)
+lab.poke('dayNum', 27); lab.poke('dayNum', 0, 1)         # October 1st
+set_clock(4500); lab.run(None, 4)
+travel(lab, N("Canal Walk & Brown's Island"), close_box)
+coins = lab.ram('coins', 2)
+talk_to(npc_at(host['tx'], host['ty'])); 
+for _ in range(20):
+    if not lab.ram('boxState'): break
+    lab.press('A', 6)
+check(lab.ram('coins', 2) == min(999, coins + 30), f"the Folk Festival host hands out 30 coins ({coins} -> {lab.ram('coins', 2)})")
+lab.poke('dayNum', 32)                                   # a Friday
+set_clock(15 * 1500); lab.run(None, 4)
+travel(lab, N('Broad Street'), close_box)
+k = npc_at(cur_n['tx'], cur_n['ty'])
+check(k is not None, 'First Friday night: the curator is out on Broad Street')
+lab.screenshot(f'{out}/104-first-friday.png')
+talk_to(k); close_box()
+check(lab.ram('galleryAsk') == 1, 'she asks you to find three paintings')
+lab.poke('paintGot', 7); coins = lab.ram('coins', 2)
+talk_to(k); close_box()
+check(lab.ram('galleryDone') == 1 and lab.ram('coins', 2) == min(999, coins + 50), 'all three found: 50 coins and the show goes up')
+set_clock(4500); lab.run(None, 30)
+lab.run(None, 300)
+check(sum(bin(lab.ram('awardGot', 1, False, i)).count('1') for i in range(4)) >= 10, f"awards come in ({[lab.ram('awardGot', 1, False, i) for i in range(4)]})")
+check(menu_open(93) and lab.ram('boxState') == 12, 'START: the awards')
+lab.screenshot(f'{out}/105-awards.png')
+close_box()
+travel(lab, N('Broad Street'), close_box); close_box(); lab.run(None, 30)
+# the boss rush and New Game+, from the title
+lab.power_cycle(); lab.run(None, 150)
+lab.press('A', 30)
+lab.screenshot(f'{out}/106-won-slot.png')
+lab.press('RIGHT', 6); lab.press('RIGHT', 6); lab.press('A', 120)
+check(lab.ram('rushOn') == 1 and lab.ram('hpMax') == 20, f"RUSH: every boss in a row, with all your gear (map {lab.map})")
+lab.run(None, 60); close_box(); lab.run(None, 30)
+lab.screenshot(f'{out}/107-boss-rush.png')
+lab.poke('inv', 0); lab.poke('hp', 1)
+for _ in range(600):
+    if lab.ram('boxState'): break
+    lab.run(None, 1)
+for _ in range(30):
+    if not lab.ram('boxState'): break
+    lab.press('A', 6)
+lab.run(None, 120)
+check(lab.ram('rushOn') == 0 and lab.ram('saveSlot') == 1, f"when it's over, back to your own game (map {lab.map})")
+lab.power_cycle(); lab.run(None, 150)
+c0 = lab.ram('cards', 2)
+lab.press('A', 30); lab.press('RIGHT', 6); lab.press('A', 60)
+for _ in range(40):
+    if lab.map == 11 and not lab.ram('boxState'): break
+    lab.press('A', 6)
+check(lab.ram('ngLevel') == 1 and not lab.ram('hasLantern') and lab.ram('gameWon') == 0, 'NG+: a new game, foes hit harder')
 sys.exit(0 if ok else 1)

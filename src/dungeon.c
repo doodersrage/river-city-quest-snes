@@ -118,6 +118,7 @@ void dungeonInit(void)
     for (i = 0; i < 8; i++) miniBest[i] = 0;
     medals = 0;
     homeReset();
+    calendarReset();
     chalReset();
     fishReset();
     pins = 0;
@@ -499,6 +500,11 @@ void bossDefeated(void)
     sfx(SFX_FANFARE);
     for (i = 0; i < MAX_SHOT; i++) shotOn[i] = 0;
     for (i = 0; i < enCount; i++) enAlive[i] = 0;
+    if (rushOn)
+    {
+        rushBoss(); /* stage 15d: on to the next one, no prizes */
+        return;
+    }
     if (bossType == BOSS_VAMPIRE)
     {
         gameWon = 1;

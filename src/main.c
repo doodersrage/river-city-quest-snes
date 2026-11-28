@@ -245,6 +245,7 @@ void closeText(void)
         if (r == 2) drawJournal();
         else if (r == 3) drawQuests();
         else if (r == 4) drawBus();
+        else if (r == 5) drawAwards();
         else drawCards();
         return;
     }
@@ -302,6 +303,7 @@ u8 shopStatus(u8 j)
     u8 *it = shopItem(j);
     u8 kind = it[SHOP_NAME + SHOP_LOCK + 1], req = it[SHOP_NAME + SHOP_LOCK + 2], e;
     if (kind == SHOP_LOCKED) return 2;
+    if (kind == SHOP_SEASON) return season() == 2 ? 0 : 2; /* stage 15d: summer only */
     if (kind == SHOP_NEEDS)
     {
         if (!hasItem(req)) return 2;
@@ -540,6 +542,11 @@ void updateText(u16 pressed)
         updateBus(pressed);
         return;
     }
+    if (boxState == 12) /* stage 15d */
+    {
+        updateAwards(pressed);
+        return;
+    }
     if (boxState == BOX_TYPING)
     {
         typeChars((pressed & KEY_A) ? 255 : 1); /* A finishes the page at once */
@@ -704,6 +711,7 @@ void rcqUpload(u8 *ts0, u8 *ts1, u8 *meta, u8 *grid, u8 *pal, u8 *col, u8 *w, u8
     dungeonLoad();
     lifeLoad();
     homeLoad(); /* stage 15c */
+    calendarLoad(); /* stage 15d */
 }
 
 /* solidAt: src/collide.asm (stage 13e) */
@@ -1208,8 +1216,32 @@ void checkCells(void)
 }
 
 /* After "The fog takes you...": wake by the fountain in Capitol Square (web: 7,8 facing left). */
+/* stage 15d: everything that's progress back to a new game's (New Game+), as at power-on */
+void resetProgress(void)
+{
+    u8 i;
+    retMap = 255;
+    for (i = 0; i < sizeof(chestOpen); i++) chestOpen[i] = 0;
+    for (i = 0; i < MAX_SHOP_ITEMS; i++)
+    {
+        shopOwned[0][i] = 0;
+        shopOwned[1][i] = 0;
+    }
+    lightInit();
+    weatherInit();
+    combatInit();
+    dungeonInit();
+    gearInit();
+    playMin = 0;
+}
+
 void respawn(void)
 {
+    if (rushOn)
+    {
+        rushDied(); /* stage 15d */
+        return;
+    }
     dying = 0;
     hp = hpMax;
     inv = 60;
@@ -1434,6 +1466,9 @@ int main(void)
         homeTick();
         tipTick(pad, pressed);
         tipShow();
+        rushTick();
+        awardTick();
+        toastVB();
         WaitForVBlank();
         flushTextVB();
     }

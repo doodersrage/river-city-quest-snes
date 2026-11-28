@@ -202,15 +202,20 @@ static const char *const itemName[13] = {"", "Grappling Hook", "Blasting Powder"
 #define MENU_JOUR 96
 #define MENU_BUS 95
 #define MENU_BASKET 94 /* stage 15c */
+#define MENU_AWARDS 93 /* stage 15d */
 /* the web game's menu order */
 static const u8 menuOrder[11] = {ITEM_LANTERN, ITEM_BALLS, ITEM_POWDER, ITEM_BUG, ITEM_SHOES, ITEM_HOOK, ITEM_CAN, ITEM_BIKE, ITEM_BOTTLE, ITEM_ROD, ITEM_CAMERA};
-u8 menuList[18], menuN, menuCur, menuTop;
+u8 menuList[19], menuN, menuCur, menuTop;
+static char dateBuf[12];
+void boxTextRight(u8 row, u8 right, u8 *s, u16 font);
 
 void drawMenu(void)
 {
     u8 r, j, it;
     boxDrawFrame();
     boxText(1, 2, (u8 *)"ITEMS", FONT_GOLD);
+    dateText(dateBuf); /* stage 15d: the day on the calendar */
+    boxTextRight(1, 29, (u8 *)dateBuf, FONT_WHITE);
     for (r = 0; r < 4; r++)
     {
         j = menuTop + r;
@@ -233,6 +238,14 @@ void drawMenu(void)
         if (it == MENU_JOUR)
         {
             boxText(2 + r, 3, (u8 *)"Journal", FONT_WHITE);
+            continue;
+        }
+        if (it == MENU_AWARDS)
+        {
+            boxText(2 + r, 3, (u8 *)"Awards", FONT_WHITE);
+            boxNum(2 + r, 29, AWARD_COUNT);
+            boxPut(2 + r, 27, FONT_GOLD + '/' - 32);
+            boxNum(2 + r, 26, awardCount());
             continue;
         }
         if (it == MENU_BASKET)
@@ -279,6 +292,7 @@ void openMenu(void)
     if (owIdx[curMap] != 255 && !chalOn) menuList[menuN++] = MENU_BUS;
     menuList[menuN++] = MENU_CARDS;
     if (hasCamera) menuList[menuN++] = MENU_ALBUM;
+    menuList[menuN++] = MENU_AWARDS;
     menuTop = menuCur > 3 ? menuCur - 3 : 0;
     boxTop = (SY(py) > 120) ? 0 : 20;
     drawMenu();
@@ -300,6 +314,8 @@ void updateMenu(u16 pressed)
         if (menuCur >= menuTop + 4) menuTop = menuCur - 3;
         drawMenu();
     }
+    else if ((pressed & KEY_A) && menuList[menuCur] == MENU_AWARDS)
+        openAwards();
     else if ((pressed & KEY_A) && menuList[menuCur] == MENU_BASKET)
         openBasket();
     else if ((pressed & KEY_A) && menuList[menuCur] == MENU_QUEST)

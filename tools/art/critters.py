@@ -97,6 +97,9 @@ GATOR_ROWS = [
     "................................................",
 ]
 FLY_ROWS = ["........", "...oo...", "..oyyo..", ".oywwyo.", ".oywwyo.", "..oyyo..", "...oo...", "........"]
+# stage 15d: one of the curator's paintings, a little framed landscape (8x8, next to the firefly)
+PAINT = {'k': (40, 24, 40), 'f': (240, 192, 72), 'F': (168, 104, 24), 's': (104, 104, 120), 'g': (88, 72, 104), 'r': (232, 48, 72), 'w': (248, 240, 168)}
+PAINT_ROWS = ["kkkkkkkk", "kffffffk", "kfwwswfk", "kfssssFk", "kfgrggFk", "kfggggFk", "kFFFFFFk", "kkkkkkkk"]
 
 
 def paint(rows, pal, w, h):
@@ -113,6 +116,7 @@ def sheet():
         out.paste(paint(f, DOG, 16, 16), (i * 16, 0))
     out.paste(paint(GATOR_ROWS, GATOR, 48, 16), (64, 0))
     out.paste(paint(FLY_ROWS, FLY, 8, 8), (112, 0))
+    out.paste(paint(PAINT_ROWS, PAINT, 8, 8), (120, 0))
     return out
 
 
