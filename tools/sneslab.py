@@ -161,7 +161,7 @@ class Lab:
         """Walk about, let the map finish loading after each leg, and return the worst stream_errors()."""
         worst = (0, 0, 0)
         for d, n in legs:
-            self.run(d, n)
+            self.run_safe(d, n)   # (not off the map)
             self.run(None, 60)
             for _ in range(300):
                 if not (self.ram('opK') if 'opK' in self.sym else 0): break

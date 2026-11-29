@@ -188,3 +188,12 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 - **Mosaic:** going through a door, or after a faint, the map breaks into bigger blocks as it fades and comes back the same way. `mosWant` goes to the register at the start of VBlank (rcqVBlank). From one neighbourhood to the next it's the plain fade.
 - **Fixed (older than this stage):** after the photo album the hearts, the coin and the item icon were gone until one of them changed (it hides all 128 sprites; the minigames do too, and come back the same way). enterMap now has the whole HUD drawn again.
 - **Play test:** camera lag is measured from the PPU's scroll (`shown_scroll`), not camX, which can be read half worked out (before it's kept on the map: 84 px "behind" for a frame that was never shown; some of stage 17's one-frame peaks may have been this too). The dog must be on the screen and near you, with no pests about for it to chase. The hero lines up with the Byrd Theatre's door first.
+
+## Stage 19: the bus ride in Mode 7 (branch stage19, a first version: waiting for the console)
+
+- Pick a stop on the bus map and the view lifts off over Richmond, tilts back, follows the streets to the stop (across, then up or down, over the James by a bridge where the way crosses it) and comes down there. Any button skips it. src/ride.c, src/ridedata.asm.
+- **The art** is drawn by tools/mode7map.py (`python3 tools/mode7map.py data [preview.png]`): a 1024x1024 map of the bus map's 6x5 grid (147 of Mode 7's 256 tiles; it stops if there are too many), the bus, and the perspective. Its colours stay in CGRAM 0-127, so the sprites keep theirs.
+- **The tilt is HDMA from ROM:** each of 24 steps of the zoom has a table of every scanline's scale, z / (1 + q (line - 150)), that goes to both M7A and M7D (channels 2 and 3). The CPU only moves the centre, first thing in VBlank (rideVBlank).
+- **VRAM:** Mode 7 takes the first 32 KB (the neighbourhood's tiles), loaded with the screen off. The screen stays in Mode 7 until enterMap has faded it out; rideEnd then puts mode 1 back before the map loads. The night's and weather's registers are cleared for the ride and set again after (lightDirty).
+- Still to do once it's been seen on the console: place names (there's no text layer in Mode 7, so as sprites), a bigger bus, landmarks, the night.
+- **Play test:** the ride, the map after it, and skipping it. Market Rats backs out of the grocer's stall and steps away (A beside it talks to him instead of swinging at the rat); the Rocketts Landing walk stays on the map.

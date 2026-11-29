@@ -90,6 +90,7 @@ static u8 mosShown;
 void rcqVBlank(void)
 {
     WaitForVBlank();
+    if (m7On) rideVBlank();
     if (mosWant != mosShown)
     {
         mosShown = mosWant;

@@ -325,6 +325,7 @@ void updateBus(u16 pressed)
         }
         closeText();
         sfx(SFX_JING);
+        if (owIdx[curMap] != 255) rideTo(owIdx[curMap], busCur); /* stage 19 */
         px = owArrX[busCur] * 16 + 8;
         py = owArrY[busCur] * 16 + 8;
         heroDir = 0;

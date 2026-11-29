@@ -1350,7 +1350,11 @@ for _ in range(160):
     if not left: lab.run(None, 10); continue
     lab.poke('enHp', 1, left[0])
     lab.fight(left[0], 100)   # (short: the clock is only topped up between fights)
-    if lab.ram('boxState') and lab.ram('boxState') != 1: lab.press('B', 10); close_box()   # (a swing next to the grocer opens his stall)
+    if lab.ram('boxState') and lab.ram('chalOn'):   # (a swing next to the grocer opens his stall: B out of it, and away)
+        for _ in range(40):
+            if not lab.ram('boxState'): break
+            lab.press('B', 6)
+        lab.run_safe('DOWN' if lab.pos[1] < 200 else 'UP', 24)
 check(lab.ram('pins', 2) & (1 << c), f"clear out eight: a pin ({lab.ram('chalGot')} of {lab.ram('chalNeed')})")
 close_box()
 lab.poke('inv', 0)
@@ -1737,8 +1741,19 @@ check(menu_open(95) and lab.ram('boxState') == 11, 'outdoors, the bus map')
 lab.run(None, 16)
 lab.screenshot(f'{out}/96-bus-map.png')
 lab.press('DOWN', 6)
+def ride(limit=900):
+    """Wait out stage 19's Mode 7 ride: frames it was on the screen."""
+    n = 0
+    for _ in range(limit):
+        lab.run(None, 1)
+        if lab.ram('m7On'): n += 1
+        elif n: break
+    lab.run(None, 90)
+    return n
 lab.press('A', 2)
-lab.run(None, 90)
+_n = ride()
+check(120 < _n < 800 and not lab.ram('m7On') and not lab.ram('miniOn'), f'stage 19: the bus ride in Mode 7 ({_n} frames), then back to the game')
+check(lab.stream_errors(True) == (0, 0), 'stage 19: and the map is right again')
 check(lab.map == N('The Fan') and not lab.ram('boxState'), f'the Pulse takes you to the Fan (map {lab.map} at {lab.pos})')
 lab.screenshot(f'{out}/97-bus-arrived.png')
 x, y = lab.pos
@@ -1754,7 +1769,10 @@ set_clock(16 * 1500)
 lab.press('START', 10); lab.press('START', 10)
 close_box()
 check(menu_open(95), 'the bus map at night')
-lab.press('UP', 6); lab.press('A', 2); lab.run(None, 90)
+lab.press('UP', 6); lab.press('A', 2); lab.run(None, 60)
+lab.press('A', 2)
+_n = ride()
+check(_n < 120 and not lab.ram('m7On'), f'stage 19: any button skips the ride ({_n} frames more)')
 night_foes = [lab.enemy(k)['type'] for k in range(8) if lab.enemy(k)['alive']]
 lab.screenshot(f'{out}/98-night-foes.png')
 check(5 in night_foes and 6 in night_foes, f'after dark a bat and a ghost are out (map {lab.map}: {night_foes})')

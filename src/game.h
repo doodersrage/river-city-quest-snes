@@ -259,6 +259,10 @@ void drawBus(void);
 void openQuests(void);
 void openJournal(void);
 void openBus(void);
+void rideTo(u8 a, u8 b);  /* stage 19: the Mode 7 ride (src/ride.c) */
+void rideVBlank(void);
+void rideEnd(void);
+extern u8 m7On;
 u8 busKey(void);          /* X: the bus map, where the menu has it */
 void prevItem(void);
 void useItemY(void);

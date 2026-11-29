@@ -816,6 +816,7 @@ void enterMap(u8 i)
         WaitForVBlank();
     }
     setBrightness(0); /* forced blank: safe to DMA into VRAM */
+    if (m7On) rideEnd();
     kt = 0;           /* a hit taken at the edge doesn't carry you back across it */
     lastCell = 0xFFFF;
     dash = 0;
