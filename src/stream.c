@@ -58,42 +58,10 @@ static void queueUp(u16 id, u16 slot)
     upN = n + 1;
 }
 
-/* from rcqVBlank: as much of the queue as VBlank has room for (a tile copy costs about a third of a scanline, a
-   tilemap word a sixth), the rest moved up for the next one. The scroll always goes. */
-extern u16 wrAddr[], wrVal[];
+/* from rcqVBlank (src/streamvb.asm checks the beam before each copy itself now, and keeps what doesn't fit) */
 void streamVBlankBudget(void)
 {
-    u16 l, lines, nu, nw, ru, rw, i;
-    l = vlineNow();
-    lines = l >= 225 && l < 252 ? 252 - l : 0;   /* (what's left after this goes to the hero, the people, the text) */
-    nu = upN;
-    nw = wrN;
-    ru = lines * 3;
-    if (ru > nu) ru = nu;
-    lines -= (ru + 2) / 3;
-    rw = lines * 6;
-    if (rw > nw) rw = nw;
-    if (ru == nu && rw == nw)
-    {
-        streamVBlank();
-        return;
-    }
-    upN = ru;
-    wrN = rw;
-    streamVBlank();   /* (sets both back to 0) */
-    for (i = ru; i < nu; i++)
-    {
-        upAddr[i - ru] = upAddr[i];
-        upBank[i - ru] = upBank[i];
-        upDst[i - ru] = upDst[i];
-    }
-    for (i = rw; i < nw; i++)
-    {
-        wrAddr[i - rw] = wrAddr[i];
-        wrVal[i - rw] = wrVal[i];
-    }
-    upN = nu - ru;
-    wrN = nw - rw;
+    streamVBlank();
 }
 
 /* ---- from the map loader ---- */

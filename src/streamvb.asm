@@ -42,6 +42,9 @@ sIdOf    DSB 1024*2      ; the tile (times 2) each slot holds
 .RAMSECTION ".streamdp" BANK 0 SLOT 1
 stDP     DSB 48          ; stLine's working state, on the direct page while it runs (see D_* below)
 .ENDS
+.RAMSECTION ".streamvbtmp" BANK $7E SLOT 2
+stBankTmp DSB 2   ; (a byte for the queues' compaction in streamVBlank)
+.ENDS
 
 .ENUM 0
 D_TX     DW
@@ -472,6 +475,9 @@ streamSetTs:
 ;---------------------------------------------------------------------------------
 ; void streamVBlank(void)  -- from rcqVBlank, right after WaitForVBlank
 streamVBlank:
+    ; stage 16: with the screen on, each copy first checks the beam is still in VBlank with room for it
+    ; (scanline 225-257); what doesn't fit moves to the front of its queue for the next VBlank. A real PPU drops
+    ; VRAM writes after VBlank; a tile slot whose copy was dropped showed as a blue or black square for good.
     php
     phb
     sep #$20
@@ -481,8 +487,9 @@ streamVBlank:
     rep #$30
     ; ---- tiles: one 32-byte DMA each, on channel 0 ----
     lda.l upN
-    beq stTilesDone
-    asl a
+    bne +
+    brl stTilesDone
++   asl a
     sta.l upN               ; (now the end, counted in words)
     ldx.w #0
     sep #$20
@@ -494,7 +501,10 @@ streamVBlank:
     sta.w $4301
     rep #$20
 stTile:
-    lda.l upDst,x
+    jsr stRoom
+    bcs +
+    brl stTilesLeft
++   lda.l upDst,x
     sta.w $2116
     lda.l upAddr,x
     sta.w $4302
@@ -519,11 +529,57 @@ stTile:
     bcc stTile
     lda.w #0
     sta.l upN
+    bra stTilesDone
+stTilesLeft:
+    ; the rest (entries X/2 to the end) to the front; upN = how many
+    ldy.w #0
+-   txa
+    cmp.l upN
+    bcs +
+    lda.l upDst,x
+    phx
+    tyx
+    sta.l upDst,x
+    plx
+    lda.l upAddr,x
+    phx
+    tyx
+    sta.l upAddr,x
+    plx
+    phx
+    phy
+    txa
+    lsr a
+    tax                     ; (the byte-wide bank table: entry number)
+    sep #$20
+    lda.l upBank,x
+    sta.l stBankTmp
+    rep #$20
+    tya
+    lsr a
+    tax
+    sep #$20
+    lda.l stBankTmp
+    sta.l upBank,x
+    rep #$20
+    ply
+    plx
+    inx
+    inx
+    iny
+    iny
+    bra -
++   tya
+    lsr a
+    sta.l upN
+    ; (no words either: they may name tiles still waiting)
+    brl stWordsDone
 stTilesDone:
     ; ---- tilemap words ----
     lda.l wrN
-    beq stWordsDone
-    asl a
+    bne +
+    brl stWordsDone
++   asl a
     sta.l wrN
     ldx.w #0
     sep #$20
@@ -531,7 +587,12 @@ stTilesDone:
     sta.w $2115
     rep #$20
 stWord:
-    lda.l wrAddr,x
+    txa
+    and.w #7                ; (a look at the beam every fourth word)
+    bne +
+    jsr stRoom
+    bcc stWordsLeft
++   lda.l wrAddr,x
     sta.w $2116
     lda.l wrVal,x
     sta.w $2118
@@ -541,6 +602,30 @@ stWord:
     cmp.l wrN
     bcc stWord
     lda.w #0
+    sta.l wrN
+    bra stWordsDone
+stWordsLeft:
+    ldy.w #0
+-   txa
+    cmp.l wrN
+    bcs +
+    lda.l wrAddr,x
+    phx
+    tyx
+    sta.l wrAddr,x
+    plx
+    lda.l wrVal,x
+    phx
+    tyx
+    sta.l wrVal,x
+    plx
+    inx
+    inx
+    iny
+    iny
+    bra -
++   tya
+    lsr a
     sta.l wrN
 stWordsDone:
     ; ---- BG1 scroll (each register takes the low byte, then the high) ----
@@ -556,5 +641,33 @@ stWordsDone:
     plb
     plp
     rtl
+
+; carry set if a copy may go now: the screen is off (forced blank), or the beam is on scanline 225-257
+; (16-bit A and X/Y on entry and exit; X and Y kept)
+stRoom:
+    sep #$20
+    lda.l mirrorINIDISP
+    bmi stRoomYes
+    lda.w $213F             ; (resets the counter's read flip-flop)
+    lda.w $2137             ; latch the beam's position
+    lda.w $213D
+    xba
+    lda.w $213D
+    and #$01
+    xba
+    rep #$20
+    cmp.w #225
+    bcc stRoomNo
+    cmp.w #258
+    bcs stRoomNo
+    sec
+    rts
+stRoomNo:
+    clc
+    rts
+stRoomYes:
+    rep #$20
+    sec
+    rts
 
 .ENDS
