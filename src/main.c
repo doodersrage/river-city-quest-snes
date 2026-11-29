@@ -705,10 +705,7 @@ void rcqUpload(u8 *ts0, u8 *ts1, u8 *meta, u8 *grid, u8 *pal, u8 *col, u8 *w, u8
 u8 blocked(s16 x, s16 y)
 {
     u8 k;
-    if (solidAt(x - HALF, y - HALF)) return 1;
-    if (solidAt(x + HALF, y - HALF)) return 1;
-    if (solidAt(x - HALF, y + HALF)) return 1;
-    if (solidAt(x + HALF, y + HALF)) return 1;
+    if (boxSolid(x, y)) return 1;
     /* push blocks */
     if (blkN && (blockAtCell((x - HALF) >> 4, (y - HALF) >> 4) != 255 || blockAtCell((x + HALF) >> 4, (y - HALF) >> 4) != 255 ||
         blockAtCell((x - HALF) >> 4, (y + HALF) >> 4) != 255 || blockAtCell((x + HALF) >> 4, (y + HALF) >> 4) != 255))
@@ -1264,6 +1261,7 @@ int main(void)
 {
     static u16 lastVbc;
     static u8 reps, rep, repMap;
+    static u8 slowN, fastN, slowTry; /* (see the main loop) */
     u16 pad, pressed, i;
     s16 dx, dy, spd;
     u8 b, cont;
@@ -1372,6 +1370,8 @@ int main(void)
     else dungeonEntered();
     padSeen = 0;
     lastPad = 0xFFFF; /* nothing held at the start counts as a press */
+    slowN = fastN = 0;
+    slowTry = 8;
     while (1)
     {
         frameCount++;
@@ -1388,6 +1388,29 @@ int main(void)
         if (reps > 2) reps = 2;
         playTick();
         if (reps > 1) playTick();
+        /* stage 17: two steps in one picture can be more work than a frame when one step isn't, and then the game
+           would stay at 30 pictures a second after a single slow frame. So after a run of slow ones, one picture
+           does a single step (the game loses a frame): if that fits, it's back to 60. If not, the next try comes
+           twice as late, up to 64 pictures, so a street that's really too busy loses under 1% of its speed. */
+        if (reps < 2)
+        {
+            slowN = 0;
+            if (++fastN >= 8)
+            {
+                fastN = 8;
+                slowTry = 8;
+            }
+        }
+        else
+        {
+            fastN = 0;
+            if (++slowN >= slowTry)
+            {
+                slowN = 0;
+                reps = 1;
+                if (slowTry < 64) slowTry <<= 1;
+            }
+        }
         animTick();
         gradTick();
         /* new presses since our last look (not padsDown, which only holds a press for one frame:

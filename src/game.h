@@ -175,6 +175,7 @@ u8 solidAt(s16 x, s16 y);
 extern u8 oamShown[];
 u8 sprHideF(u8 slot);
 #define sprHide(s) (oamShown[s] && sprHideF(s))
+u8 sprAny(u8 first, u8 n);   /* any of these slots shown? (src/sprput.asm) */
 void sprPut(u8 slot, u8 large, s16 x, s16 y, u8 prio, u8 flip, u16 tile, u8 pal);
 u8 *chestRec(u8 k);
 void queuePatch(u8 tx, u8 ty, u8 *w, u8 now);
@@ -210,6 +211,7 @@ void collectPickup(u8 k);
 u8 bugStunsEnemy(s16 x, s16 y);
 void gotKeystone(u8 id);
 u8 enBlocked(s16 x, s16 y);
+u8 boxSolid(s16 x, s16 y);
 u8 riverAt(s16 x, s16 y);
 u8 enemiesAlive(void);
 u8 hookHitsEnemy(s16 x, s16 y, s16 kx, s16 ky);

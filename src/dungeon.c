@@ -1097,6 +1097,11 @@ void drawBombs(void)
     for (i = 0; i < MAX_BOMB; i++)
     {
         id = (OAM_BOMBS + i) * 4;
+        if (!bombOn[i])
+        {
+            sprHide((id) >> 2);
+            continue;
+        }
         sx = SX(bombX[i]) - 8;
         sy = SY(bombY[i]) - 10;
         if (!bombOn[i] || (bombT[i] < 24 && (frameCount & 2)))
@@ -1641,6 +1646,8 @@ void drawHook(void)
     u8 k;
     u16 id;
     s16 d, sx, sy;
+    if (!hookSt)
+        if (!sprAny(OAM_HOOK, 14)) return;   /* (nothing there to hide) */
     for (k = 0; k < 14; k++)
     {
         id = (OAM_HOOK + k) * 4;

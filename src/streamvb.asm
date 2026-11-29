@@ -27,7 +27,6 @@ rnLen    DSB WRQ*2       ; its bytes,
 rnDX     DSB WRQ*2       ; and 1 for a row, 0 for a column
 rnN      DSB 2
 rnHead   DSB 2           ; the first run not sent yet (times 2)
-rnNext   DSB 2           ; the address that would carry on the last run
 stRnEnd  DSB 2
 upN      DSB 2
 upHead   DSB 2           ; the first tile not sent yet (times 2)
@@ -78,6 +77,7 @@ D_FT     DW
 D_UN     DW
 D_WN     DW
 D_RI     DW              ; the tile's place in ringSlot (bytes)
+D_RUN    DW              ; the run this line's words are going into (times 2), or $FFFF: none yet
 .ENDE
 
 .ifdef FASTROM
@@ -208,6 +208,8 @@ stLine:
     sta.b D_UN
     lda.l wrN
     sta.b D_WN
+    lda.w #$FFFF
+    sta.b D_RUN
     sep #$20
     lda.l stMetaBank
     pha
@@ -454,8 +456,30 @@ stQueueWr:
     cmp.w #WRQ
     bcc +
     rts                     ; (full)
-+    asl a
++   ; the next word of this line's run, unless the line has just crossed into the ring's next 32 tiles
+    ldx.b D_RUN
+    bmi stQWFind            ; (the line's first word)
+    lda.b D_DX
+    beq stQWCol
+    lda.b D_TX
+    bra stQWTest
+stQWCol:
+    lda.b D_TY
+stQWTest:
+    and.w #31
+    beq stQWFind
+    lda.l rnLen,x
+    inc a
+    inc a
+    sta.l rnLen,x
+    lda.b D_WN
+    asl a
     tax
+    lda.b D_T
+    sta.l wrVal,x
+    inc.b D_WN
+    rts
+stQWFind:
     lda.b D_TY
     and.w #32
     asl a
@@ -483,19 +507,35 @@ stQueueWr:
     ora.b D_T2
     ora.w #$4000
     sta.b D_T2              ; its VRAM address
-    ; does it carry on the last run? (the same direction, and the next address)
+    ; an edge is loaded a piece at a time: does this piece carry on the last run? (the same direction, and the
+    ; address after its last word) Without this each piece was a run of its own, and the runs ran out
     lda.b D_WN
     beq stQWNew
-    lda.l rnNext
-    cmp.b D_T2
-    bne stQWNew
     lda.l rnN
+    beq stQWNew
     dec a
     asl a
     tax
     lda.l rnDX,x
     cmp.b D_DX
     bne stQWNew
+    lda.b D_DX
+    beq stQWCarryCol
+    lda.l rnLen,x
+    lsr a                   ; (a row: one word on for each word)
+    bra stQWCarry
+stQWCarryCol:
+    lda.l rnLen,x
+    asl a
+    asl a
+    asl a
+    asl a                   ; (a column: 32 for each word)
+stQWCarry:
+    clc
+    adc.l rnAddr,x
+    cmp.b D_T2
+    bne stQWNew
+    stx.b D_RUN
     lda.l rnLen,x
     inc a
     inc a
@@ -505,6 +545,7 @@ stQWNew:
     lda.l rnN
     asl a
     tax
+    stx.b D_RUN
     lda.b D_T2
     sta.l rnAddr,x
     lda.b D_DX
@@ -520,16 +561,6 @@ stQWNew:
     inc a
     sta.l rnN
 stQWVal:
-    lda.b D_DX
-    bne +
-    lda.w #31               ; (a column: 32 words on)
-+   inc a
-    cmp.w #2
-    bne +
-    dec a                   ; (a row: one word on)
-+   clc
-    adc.b D_T2
-    sta.l rnNext
     lda.b D_WN
     asl a
     tax

@@ -736,6 +736,11 @@ void combatDraw(void)
     for (k = 0; k < MAX_EN; k++)
     {
         id = (OAM_ENEMIES + k) * 4;
+        if (!enAlive[k])
+        {
+            sprHide((id) >> 2);
+            continue;
+        }
         sx = SX(enX[k] >> 4) - 8;
         sy = SY(enY[k] >> 4) - 9;
         if (!enAlive[k] || (enFlash[k] & 2) || sx < -16 || sx > SCREEN_W || sy < -16 || sy > SCREEN_H)

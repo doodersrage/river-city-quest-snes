@@ -66,7 +66,6 @@ Super Nintendo ROM, built in stages. Each stage ends with a ROM that boots and p
 
 - **Palette quality:** stage 12's palette clustering replaced the old greedy packing and global colour cut for busy maps; a little colour is still shared between neighbouring materials on the busiest maps.
 - **Variety:** 4 speckle variants per tile type loses a little variety (fewer red-berry trees). 6 to 8 variants may still fit.
-- **Animated tiles:** water and flame frames from the web game are not exported yet (frames 1 to 3).
 
 ## Performance notes
 
@@ -163,4 +162,22 @@ First run on a real SNES (FXPak Pro Rev. Z): it boots and plays, with three prob
 - **Cut bushes and opened chests never changed on screen** (since 771c19e, stage16 only): a changed cell waited for room for 16 tiles under a cap of 10. The grid now changes at once, and the cell is drawn a row at a time. The play test checks it.
 - The play test's script waits until the hero can act (`wait_ready`: START and B are ignored during a swing or a knockback, and a new song stops the game while it loads), so a frame's difference no longer fails it: five runs with different start delays all pass.
 - Not done yet: the on-screen VBlank scanline readout, and wider `vbFits` margins for the other jobs.
-- Broad Street still needs more than a frame (the game keeps its speed by catching up; the picture runs at 30 fps there).
+- Broad Street's speed: see stage 17.
+
+## Stage 17: busy streets at close to 60 pictures a second (branch stage17)
+
+Emulator, 240 frames each, the same spots (frames on which a picture was finished):
+
+| | before | now |
+|---|---|---|
+| Broad Street, standing | 30 fps | 60 |
+| Broad Street, walking | 30 | 54 |
+| The Fan, standing | 51 | 55 |
+| The Fan, walking | 36 | 52 |
+
+- **One slow frame could keep the game at 30.** After a frame that ran long, the next picture does two game steps; on a busy street two steps are more than a frame when one isn't, so it stayed there. After 8 slow pictures in a row the main loop now does a single step once (the game loses one frame); if that doesn't help, the next try comes after 16, 32, then 64 pictures. Eight quick pictures in a row start it over at 8. In the timed walks the hero still does 1.5 px a frame.
+- **Collision:** enBlocked, and the new boxSolid (the hero and the townspeople), look at each cell under the box once, not once a corner. Checked in the game against the old four-corner rules: none different in over 27,000 hero and 59,000 enemy checks, with and without the kayak.
+- **The stream:** within a line a word just joins its run; the address is worked out once a run. A piece of an edge must still join the run before it: without that there were too many runs, and the camera fell behind on the bike. Over six bike routes on each of two maps the camera keeps up as well as in stage 16, and no frame has a wrong tile.
+- **Sprites:** one assembly call (sprAny) tells if any of a range of slots needs hiding (the hook, the cars); a vehicle's tiles are copied in assembly (carTiles); dead enemies and unused kegs are skipped first.
+- Tried and dropped: our own hardware division. PVSnesLib's % and / already use the divider (behind a lock), so it gained nothing.
+- The profiler needs `-DPROFILE -DPROFSET=0xFFFFFFFFUL`; marks 24 to 28 are used both in main.c (moving) and in life.c (drawing the cars), so their times are added together.
