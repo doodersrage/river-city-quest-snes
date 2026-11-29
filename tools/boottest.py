@@ -1555,14 +1555,19 @@ spots = [(x, y, d) for y in range(1, 21) for x in range(1, 31) for d, (dx, dy) i
 px0, py0 = lab.pos
 spots.sort(key=lambda q: abs(q[0] * 16 + 8 - px0) + abs(q[1] * 16 + 8 - py0))
 caught = 0
+set_clock(4500)   # (by day: a night's bats and ghosts nearby mean 'too much commotion to fish'; the game keeps its
+                  #  speed now, so the clock has got further by here)
+for k in range(6): lab.poke('enAlive', 0, k)   # (MAX_EN)
 for x, y, d in spots[:6]:
     try: walk((x, y))
     except RuntimeError: continue
     lab.face(d)
-    for _ in range(3):   # a few casts: clear the bait-stealers
+    for _ in range(4):   # a few casts: clear the bait-stealers (and any message that turns up meanwhile)
         close_box()
         lab.press('B', 4)
-        if lab.ram('boxState') != 7: break
+        if lab.ram('boxState') != 7:
+            print('  (cast: box', lab.ram('boxState'), ''.join(chr(((lab.ram('boxMap', 2, False, 2 * 32 + c) & 0x3FF) or 1) + 31) for c in range(32)).strip(), ')', flush=True)
+            continue
         for f in range(900):
             ph = lab.ram('fishPh')
             if lab.ram('boxState') != 7: break

@@ -10,8 +10,10 @@
    hero and townsfolk (sprite palettes 0-3) stay bright, as do the HUD rows. */
 #include "game.h"
 
-extern u8 lightTab1[], lightTab2[];
-extern u16 lightPrev[4];
+extern u8 lightTab1[], lightTab2[], lightTab3[], lightTab4[];
+extern u16 lightPrev[8];
+static u8 lightBack, lightBR1[2], lightBR2[2];
+static s16 lightBX1[2], lightBY1[2], lightBX2[2], lightBY2[2];
 void lightCircle(const u8 *hw, u16 which, s16 cx, s16 cy, u16 r);
 extern u8 *brazPtr;
 extern u8 roomBraz[];
@@ -84,14 +86,20 @@ void lightInit(void)
     REG_A1TL(5) = a & 255;
     REG_A1TH(5) = a >> 8;
     REG_A1B(5) = 0x7E;
-    lightPrev[0] = lightPrev[1] = lightPrev[2] = lightPrev[3] = 112; /* first call clears every line */
+    for (k = 0; k < 8; k++) lightPrev[k] = 112; /* first call clears every line */
     for (k = 0; k < 24; k++)
     { /* the HUD rows of window 1 are always lit: left 0, right 255 */
         lightTab1[1 + k * 2] = 0;
         lightTab1[2 + k * 2] = 255;
+        lightTab3[1 + k * 2] = 0;
+        lightTab3[2 + k * 2] = 255;
     }
     lightCircle(hw30, 0, 0, 0, 0);
     lightCircle(hw30, 1, 0, 0, 0);
+    lightCircle(hw30, 2, 0, 0, 0);
+    lightCircle(hw30, 3, 0, 0, 0);
+    lightBack = 1; /* (set A shown, B drawn next) */
+    lightBR1[0] = lightBR1[1] = lightBR2[0] = lightBR2[1] = 0;
     srcMap = 255;
 }
 
@@ -192,21 +200,55 @@ void lightFrame(void)
             by = SY(srcY);
         }
     }
-    if (r1 != lightR1 || (r1 && (hx != lightX1 || hy != lightY1)))
+    /* stage 16: two sets of tables. HDMA reads the shown one all frame while the CPU draws the other (drawn
+       straight into the one being read, a moving circle tore into lines on a real SNES), then the HDMA
+       addresses swap; they take effect at the next frame's start. Each set remembers what's on it. */
     {
-        lightR1 = r1;
-        lightX1 = hx;
-        lightY1 = hy;
-        lightCircle(hwFor(r1), 0, hx, hy, r1);
+        u8 lf = lightBack ^ 1, lb = lightBack, m1, m2;  /* (not f, b: b is a pointer out there) */
+        u16 a;
+        /* (plain ifs: 816-tcc's value of an && expression came out wrong here) */
+        m1 = 1;
+        if (lightBR1[lf] != r1) m1 = 0;
+        else if (r1)
+        {
+            if (lightBX1[lf] != hx) m1 = 0;
+            if (lightBY1[lf] != hy) m1 = 0;
+        }
+        /* (the second light follows the camera every other frame: a full redraw costs a lot of a frame) */
+        m2 = 1;
+        if (lightBR2[lf] != r2) m2 = 0;
+        else if (r2 && (frameCount & 1))
+        {
+            if (lightBX2[lf] != bx) m2 = 0;
+            if (lightBY2[lf] != by) m2 = 0;
+        }
+        if (m1 + m2 < 2)   /* ("!m1 || !m2" compiled to never true: 816-tcc and two negations) */
+        {
+            if (lightBR1[lb] != r1 || (r1 && (lightBX1[lb] != hx || lightBY1[lb] != hy)))
+            {
+                lightBR1[lb] = r1;
+                lightBX1[lb] = hx;
+                lightBY1[lb] = hy;
+                lightCircle(hwFor(r1), lb << 1, hx, hy, r1);
+            }
+            if (lightBR2[lb] != r2 || (r2 && (lightBX2[lb] != bx || lightBY2[lb] != by)))
+            {
+                lightBR2[lb] = r2;
+                lightBX2[lb] = bx;
+                lightBY2[lb] = by;
+                lightCircle(hwFor(r2), (lb << 1) + 1, bx, by, r2);
+            }
+            a = lb ? (u16)lightTab3 : (u16)lightTab1;
+            REG_A1TL(4) = a & 255;
+            REG_A1TH(4) = a >> 8;
+            a = lb ? (u16)lightTab4 : (u16)lightTab2;
+            REG_A1TL(5) = a & 255;
+            REG_A1TH(5) = a >> 8;
+            lightBack = lf;
+        }
     }
-    /* the second light follows the camera every other frame (a full redraw costs a lot of a frame) */
-    if (r2 != lightR2 || (r2 && (frameCount & 1) && (bx != lightX2 || by != lightY2)))
-    {
-        lightR2 = r2;
-        lightX2 = bx;
-        lightY2 = by;
-        lightCircle(hwFor(r2), 1, bx, by, r2);
-    }
+    lightR1 = r1; /* (the radii in force, for the play test) */
+    lightR2 = r2;
     lightDirty = 1;
 }
 
