@@ -591,7 +591,9 @@ static void pinSeg(s16 x1, s16 y1, s8 ux, s8 uy, u8 L, s8 boost, s8 side)
     ey = ry - uy * along;
     if (ABS(ex) >= 3 * 64 || ABS(ey) >= 3 * 64) return;
     d = isqrt((u16)((ex >> 3) * (ex >> 3) + (ey >> 3) * (ey >> 3)));
-    if (d >= 24 || !d) return;
+    /* (It was "d >= 24 || !d", which 816-tcc compiled as just this. Put right, the ball can get stuck and the game
+       never ends: the table is tuned to it, and a ball a little further out than 3 px is brought in to it.) */
+    if (d == 0) return;
     nx = ((ex >> 3) << 6) / d;
     ny = ((ey >> 3) << 6) / d;
     pbX = (x1 << 6) + ux * along + nx * 3;

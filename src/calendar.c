@@ -211,9 +211,12 @@ void awardTick(void)
 {
     const char *s;
     u8 i;
-    if (rushOn || (frameCount & 7)) return;
+    if (rushOn) return;
+    if (frameCount & 7) return;   /* one look every 8 frames */
     awK = awK + 1 >= AWARD_COUNT ? 0 : awK + 1;
-    if ((frameCount & 7) || awardHas(awK) || !awardMet(awK)) return; /* one look every 8 frames */
+    /* (one test a line: as one with ||, 816-tcc's code gave every award you have again each time round) */
+    if (awardHas(awK)) return;
+    if (!awardMet(awK)) return;
     awardGot[awK >> 3] |= 1 << (awK & 7);
     sfx(SFX_JING);
     s = uiText("AWARD: ");
@@ -338,7 +341,9 @@ u8 calendarTalk(u8 *rec)
 void paintSpawn(void)
 {
     u8 k;
-    if (!galleryAsk || galleryDone || !firstFriday()) return;
+    if (!galleryAsk) return;
+    if (galleryDone) return;
+    if (!firstFriday()) return;
     for (k = 0; k < 3; k++)
         if (!(paintGot & (1 << k)) && curMap == (k < 2 ? MAP_BROAD : MAP_JWARD))
             dropPickup(paintSpot[k * 2] * 16 + 8, paintSpot[k * 2 + 1] * 16 + 8, PK_PAINT, k);
