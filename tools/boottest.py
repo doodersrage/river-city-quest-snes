@@ -121,10 +121,16 @@ def close_box():
         # a question (stage 10's challenge offers): B says "not now"
         lab.press('B' if lab.ram('boxState') in (6, 8) else 'A', 6)   # a question or the card list: B backs out
 
+def grid_cell(x, y):
+    r, o = lab.vram_wram()[1], lab.sym['sGrid'] - 0x7E0000 + 2 * (y * lab.ram('mapW') + x)
+    return r[o] | r[o + 1] << 8
+
 lab.walk_to_cell(3, 20)
 lab.face('left')
+_g = grid_cell(2, 20)
 lab.press('A', 20)
 check(lab.ram('colRam', 1, False, 20 * 32 + 2) == 0, 'the paddle cuts a bush')
+check(grid_cell(2, 20) != _g and lab.stream_errors(True) == (0, 0), 'stage 16: and it goes from the screen too')
 lab.run('LEFT', 12)
 lab.run(None, 2)
 lab.face('left')
@@ -262,6 +268,9 @@ lab.press('B', 50)
 lab.walk_to_cell(7, 1)
 lab.run('UP', 40)
 lab.run(None, 60)
+for _ in range(60):   # (his words open as the fade ends, about now)
+    if lab.ram('boxState'): break
+    lab.run(None, 1)
 check(lab.map == lab.map_named('Furnace Hall') and lab.ram('boxState'), 'the Iron Foreman wakes up')
 check(song() == 'boss', f'the boss theme ({song()})')
 close_box()
@@ -312,6 +321,7 @@ check(not lab.ram('bossOn') and lab.ram('roomFlags', 1, False, lab.map) & 2, 'th
 close_box()
 lab.run(None, 10)
 check(song() == 'forge', f'and back to the forge theme once its last words are read ({song()})')
+lab.wait_ready()   # (the forge theme loads first)
 hpmax = hpmax_before_foreman   # (the fight may already have walked over the container)
 try:
     lab.walk_to_cell(9, 3)      # the container is at (144, 80); walking past it picks it up
@@ -320,6 +330,7 @@ except RuntimeError:
 close_box()
 if lab.ram('hpMax') == hpmax:
     lab.walk_to_cell(9, 3)
+    lab.wait_ready()
     for _ in range(40):
         if lab.ram('boxState'):
             break
@@ -701,7 +712,9 @@ walk((22, 17))
 for k in range(6):   # (a rat in the doorway knocks you back: this checks the trade, not the bot's fighting)
     e = lab.enemy(k)
     if e['alive'] and abs(e['x'] - lab.pos[0]) + abs(e['y'] - lab.pos[1]) < 64: lab.fight(k)
-walk((22, 17)); lab.run('UP', 20); lab.run(None, 60)
+for _ in range(5):   # (or a hit on the doorstep turns you back)
+    walk((22, 17)); lab.wait_ready(); lab.run('UP', 20); lab.run(None, 60); close_box()
+    if lab.map == N('The Byrd Theatre'): break
 talk_until((10, 3), 'up', lambda: lab.ram('tradeItem') == 3)
 check(lab.map == N('The Byrd Theatre') and lab.ram('tradeItem') == 3, 'the Byrd organist trades a river map')
 walk((7, 8)); lab.run('DOWN', 30); lab.run(None, 60)
@@ -813,8 +826,9 @@ check(clear_room() and lab.ram('roomFlags', 1, False, lab.map) & 16, 'a second v
 lab.walk_to_cell(12, 3); lab.face('up'); lab.press('A', 60); close_box()
 lab.screenshot(f'{out}/32-fern-gully.png')
 lab.walk_to_cell(7, 1)
-for _f in range(100):
+for _f in range(300):   # (the boss's song takes a moment to load: stage 16's has echo and more samples)
     lab.run('UP' if _f < 40 else None, 1)
+    if _f > 40 and lab.map == lab.map_named('Under the Dome') and lab.ram('boxState'): break
 check(lab.map == lab.map_named('Under the Dome') and lab.ram('boxState'), 'the gate opens Under the Dome')
 lab.screenshot(f'{out}/33-titan-arum.png'); close_box()
 shot = False
@@ -866,11 +880,19 @@ def walk(cell):
     lab.walk_to_cell(*cell)
 def talk2(cell, d):
     walk(cell); lab.face(d); lab.press('A', 60); close_box()
+def open_start():
+    for _ in range(4):   # (a hit in between knocks the hero back, and START waits for that)
+        lab.wait_ready()
+        lab.press('START', 10)
+        if lab.ram('boxState') == 5: return True
+    return False
 def menu_pick(item):
-    lab.press('START', 10)
+    if not open_start(): return False
     items = [lab.ram('menuList', 1, False, i) for i in range(lab.ram('menuN'))]
-    while lab.ram('menuCur') < items.index(item): lab.press('DOWN', 4)
-    while lab.ram('menuCur') > items.index(item): lab.press('UP', 4)
+    if item not in items: return False
+    for _ in range(40):
+        if lab.ram('menuCur') == items.index(item): break
+        lab.press('DOWN' if lab.ram('menuCur') < items.index(item) else 'UP', 4)
     lab.press('A', 6)
     return lab.ram('eqItem') == item and not lab.ram('boxState')
 N = lab.map_named
@@ -916,11 +938,25 @@ walk((10, 12)); lab.face('right'); x0 = lab.pos[0]; lab.press('B', 1); lab.run(N
 lab.screenshot(f'{out}/38-dash.png'); lab.run(None, 20)
 check(lab.pos[0] - x0 > 40, f'B dashes ({lab.pos[0] - x0} px)')
 travel(lab, N('Rocketts Landing'), close_box)
+_st = lab.emu.get_state()
+lab.run(None, 30)
+_e = lab.stream_walk()
+check(lab.map == N('Rocketts Landing') and _e == (0, 0, 0), f"stage 16: walking Rocketts Landing, the streamed map's slot counts, words and tiles stay right (wrong: {_e})")
+for _bike in (False, True):
+    lab.emu.set_state(_st)
+    lab.run(None, 30)
+    _b, _lag, _n = lab.stream_run((('DOWN', 60), ('UP', 120), ('DOWN', 60), ('RIGHT', 60), ('DOWN', 40), ('UP', 40)), _bike)
+    check(_n > 100 and _b == 0 and _lag <= 48, f"stage 16: up and down fast {'on the bike' if _bike else 'on foot'}, every frame's map is right and the camera keeps up ({_b} of {_n} frames wrong, {_lag} px behind)")
+lab.emu.set_state(_st)
+lab.run(None, 1)
 for _ in range(4):
     talk2((20, 11), 'up')
     if lab.ram('hasBike'): break
 check(lab.ram('hasBike'), 'the Trail Cyclist at Rocketts Landing hands over a bicycle')
-walk((6, 12)); lab.press('B', 2)
+walk((6, 12))
+for k in range(6): lab.poke('enAlive', 0, k)   # (a crab in the way bumps you back, or off B)
+lab.wait_ready()
+lab.press('B', 2)
 moved = frames = 0
 for _ in range(60):
     x0 = lab.pos[0]; lab.run('RIGHT', 1)
@@ -1133,6 +1169,7 @@ if not 40 < cx + d * 24 < 470:   # (too near the edge to get ahead of it: wait t
     cy = lab.ram('carY', 2, True, 1)
 poke16('px', cx + d * 24); poke16('py', cy)
 lab.run(None, 30)
+close_box(); lab.run(None, 30)   # (one of the paintings may be lying there: its text stops the cars too)
 xs = lab.ram('carX', 2, True, 1); lab.run(None, 60)
 check(lab.ram('carStop', 1, False, 1) == 1 and lab.ram('carX', 2, True, 1) == xs, 'a car stops for you')
 lab.screenshot(f'{out}/53-car-stops.png')
@@ -1302,13 +1339,13 @@ c = CH.index('rats')
 spawned = sum(lab.ram('enChal', 1, False, k) for k in range(6))
 check(lab.ram('chalOn') == c + 1 and spawned >= 2, f'Market Rats: rats come out ({spawned} at once, more as you beat them)')
 lab.poke('inv', 255)
-for _ in range(40):
+for _ in range(160):
     if not lab.ram('chalOn'): break
     poke16('chalT', 3000)
     left = [k for k in range(6) if lab.ram('enChal', 1, False, k) and lab.ram('enAlive', 1, False, k)]
     if not left: lab.run(None, 10); continue
     lab.poke('enHp', 1, left[0])
-    lab.fight(left[0], 400)
+    lab.fight(left[0], 100)   # (short: the clock is only topped up between fights)
     if lab.ram('boxState') and lab.ram('boxState') != 1: lab.press('B', 10); close_box()   # (a swing next to the grocer opens his stall)
 check(lab.ram('pins', 2) & (1 << c), f"clear out eight: a pin ({lab.ram('chalGot')} of {lab.ram('chalNeed')})")
 close_box()
@@ -1555,14 +1592,19 @@ spots = [(x, y, d) for y in range(1, 21) for x in range(1, 31) for d, (dx, dy) i
 px0, py0 = lab.pos
 spots.sort(key=lambda q: abs(q[0] * 16 + 8 - px0) + abs(q[1] * 16 + 8 - py0))
 caught = 0
+set_clock(4500)   # (by day: a night's bats and ghosts nearby mean 'too much commotion to fish'; the game keeps its
+                  #  speed now, so the clock has got further by here)
+for k in range(6): lab.poke('enAlive', 0, k)   # (MAX_EN)
 for x, y, d in spots[:6]:
     try: walk((x, y))
     except RuntimeError: continue
     lab.face(d)
-    for _ in range(3):   # a few casts: clear the bait-stealers
+    for _ in range(4):   # a few casts: clear the bait-stealers (and any message that turns up meanwhile)
         close_box()
         lab.press('B', 4)
-        if lab.ram('boxState') != 7: break
+        if lab.ram('boxState') != 7:
+            print('  (cast: box', lab.ram('boxState'), ''.join(chr(((lab.ram('boxMap', 2, False, 2 * 32 + c) & 0x3FF) or 1) + 31) for c in range(32)).strip(), ')', flush=True)
+            continue
         for f in range(900):
             ph = lab.ram('fishPh')
             if lab.ram('boxState') != 7: break
@@ -1633,7 +1675,8 @@ lab.screenshot(f'{out}/92-continued.png')
 
 # Stage 15a: the quest log, the journal and the bus map, from the START menu.
 def menu_open(code):
-    close_box(); lab.press('START', 10)
+    close_box()
+    if not open_start(): return False
     lst = [lab.ram('menuList', 1, False, i) for i in range(lab.ram('menuN'))]
     if code not in lst: return False
     for _ in range(lst.index(code) - lab.ram('menuCur')): lab.press('DOWN', 4)

@@ -53,35 +53,15 @@ u8 npcDir[MAX_NPCS], npcTalk[MAX_NPCS];
 /* ---------- sprites: only touch OAM entries that change ---------- */
 u8 oamShown[128]; /* 0 hidden, 1 shown small, 2 shown large */
 
-void sprHide(u8 slot)
+/* (sprHide is a macro in game.h: a slot that's already hidden costs no call) */
+u8 sprHideF(u8 slot)
 {
-    if (!oamShown[slot]) return;
     oamSetEx(slot * 4, OBJ_SMALL, OBJ_HIDE);
     oamShown[slot] = 0;
+    return 0;
 }
 
-/* what each shown slot was last set to: a sprite that hasn't moved or changed costs no oamSet (stage 12, when the
-   characters went to two sprites each) */
-u16 oamKx[128], oamKt[128];
-u8 oamKy[128], oamKa[128];
-
-void sprPut(u8 slot, u8 large, s16 x, s16 y, u8 prio, u8 flip, u16 tile, u8 pal)
-{
-    u16 xx = x & 0x1FF;
-    u8 yy = y & 0xFF, a = prio | (flip << 2) | (pal << 4);
-    if (oamShown[slot] != large + 1)
-    {
-        oamSetEx(slot * 4, large ? OBJ_LARGE : OBJ_SMALL, OBJ_SHOW);
-        oamShown[slot] = large + 1;
-    }
-    else if (oamKx[slot] == xx && oamKy[slot] == yy && oamKt[slot] == tile && oamKa[slot] == a)
-        return;
-    oamKx[slot] = xx;
-    oamKy[slot] = yy;
-    oamKt[slot] = tile;
-    oamKa[slot] = a;
-    oamSet(slot * 4, xx, yy, prio, flip, 0, tile, pal);
-}
+/* sprPut: src/sprput.asm (stage 16: as C it cost more than a scanline a sprite) */
 
 /* ---------- the text box ---------- */
 #define BOX_CLOSED 0
@@ -597,9 +577,9 @@ void flushTextVB(void)
 {
     if (!boxDirty)
         return;
-    if (!(REG_HVBJOY & 0x80)) return;
+    if (!vbFits(BOX_ROWS * 16 * 2)) return;
     dmaCopyVram((u8 *)boxMap, VRAM_BG3_MAP + boxTop * 32, BOX_ROWS * 16 * 2);
-    if (!(REG_HVBJOY & 0x80)) return; /* the second half next frame (boxDirty stays set: the first goes again too) */
+    if (!vbFits(BOX_ROWS * 16 * 2)) return; /* the second half next frame (boxDirty stays set: the first goes again too) */
     dmaCopyVram((u8 *)boxMap + BOX_ROWS * 16 * 2, VRAM_BG3_MAP + boxTop * 32 + BOX_ROWS * 16, BOX_ROWS * 16 * 2);
     boxDirty = 0;
 }
@@ -758,7 +738,8 @@ void settle(void)
 }
 
 /* Stage 13: the screen shows the map at double size, so the camera (in the game's 16 px-cell pixels) spans
-   half the screen: 128 x 112. The stream loads its edges, and sets the scroll in VBlank. */
+   half the screen: 128 x 112. The main loop's streamUpdate, once a picture, loads the edges, keeps the camera
+   inside what's loaded, and sets the scroll for the next VBlank. */
 void updateCamera(void)
 {
     camX = px - SCREEN_W / 4;
@@ -768,7 +749,6 @@ void updateCamera(void)
     if (camX < 0) camX = 0;
     if (camY < 0) camY = 0;
     if (!sLive) streamFull();
-    else streamUpdate();
 }
 
 static const u8 walkFrame[4] = {0, 1, 0, 2}; /* stand, step, stand, the other step */
@@ -778,6 +758,7 @@ static const u8 walkFrame[4] = {0, 1, 0, 2}; /* stand, step, stand, the other st
 void npcVBlank(void)
 {
     if (!npcPend) return;
+    if (!vbFits(256)) return;
     dmaCopyVram(npcSrc, npcDst, 128);
     dmaCopyVram(npcSrc + 128, npcDst + 16 * 16, 128);
     npcPend = 0;
@@ -917,6 +898,7 @@ void animTick(void)
 void animVBlank(void)
 {
     if (!animPend) return;
+    if (!vbFits(animLen)) return; /* (next VBlank) */
     dmaCopyVram(animSrc, animDst, animLen);
     animPend = 0;
 }
@@ -925,6 +907,7 @@ void animVBlank(void)
 void heroVBlank(void)
 {
     if (!heroPend) return;
+    if (!vbFits(256)) return;
     dmaCopyVram(heroSrc, VRAM_OBJ_CHR, 128);
     dmaCopyVram(heroSrc + 128, VRAM_OBJ_CHR + 16 * 16, 128);
     heroPend = 0;
@@ -1269,8 +1252,18 @@ void respawn(void)
 
 void rcqClearRam(void);
 extern u8 snes_mouse, snes_sscope;
+#ifdef PROFILE
+void profMarkA(u8 k);
+void profMark(u8 k) { profMarkA(k); }
+#define PROF(k) { if (PROFSET & (1UL << (k))) profMarkA(k); }
+#else
+#define PROF(k)
+#endif
+extern u16 dayClock;
 int main(void)
 {
+    static u16 lastVbc;
+    static u8 reps, rep, repMap;
     u16 pad, pressed, i;
     s16 dx, dy, spd;
     u8 b, cont;
@@ -1382,7 +1375,19 @@ int main(void)
     while (1)
     {
         frameCount++;
+#ifdef VRAMCHK
+        { extern u16 snes_vblank_count; static u16 lastVb; extern u16 lagN, lagMax, loopN; u16 d = snes_vblank_count - lastVb; lastVb = snes_vblank_count; loopN++; if (d > 1) { lagN += d - 1; if (d > lagMax) lagMax = d; } }
+#endif
+        PROF(0);
+        /* stage 16: how many frames this loop stands for. A busy frame runs past 1/60 s and the next starts a
+           frame late; the game's own clock (walking, enemies, cars, timers) then steps once more, so it keeps its
+           speed and only the picture drops a frame. (At most two: a long stop, a map load, isn't caught up.) */
+        reps = (u8)(snes_vblank_count - lastVbc);
+        lastVbc = snes_vblank_count;
+        if (reps < 1) reps = 1;
+        if (reps > 2) reps = 2;
         playTick();
+        if (reps > 1) playTick();
         animTick();
         gradTick();
         /* new presses since our last look (not padsDown, which only holds a press for one frame:
@@ -1422,16 +1427,30 @@ int main(void)
             openMenu();
             step = 0;
         }
-        else
+        else for (rep = 0; rep < reps; rep++)
         {
+            if (rep)
+            { /* the frame that was missed: no new presses, the clock one on */
+                if (boxState != BOX_CLOSED || dying || curMap != repMap) break;
+                pressed = 0;
+                frameCount++;
+                if (boxState != BOX_MENU) dayClock++;
+                rushTick();
+            }
+            repMap = curMap;
+        PROF(1);
             combatUpdate(pad, pressed);
+        PROF(2);
             dungeonUpdate();
+        PROF(3);
             lifeUpdate();
+        PROF(4);
             chalUpdate();
             frogTick();
             dx = 0;
             dy = 0;
             /* 1.5 px per frame like the web game's walk; slower while charging a spin */
+        PROF(5);
             spd = (frameCount & 1) ? 2 : 1;
             if (charging) spd = (frameCount % 5) ? 1 : 0;
             if (riding || zoomT) spd = 2; /* (stage 15c: a cupcake's spring) */
@@ -1449,40 +1468,64 @@ int main(void)
             {
                 step++;
                 b = 0;
+        PROF(24);
                 if (dx && !blocked(px + dx, py)) { px += dx; b = 1; }
                 else if (dx) tryUnlock(px + dx * 8, py);
                 if (dy && !blocked(px, py + dy)) { py += dy; b = 1; }
                 else if (dy) tryUnlock(px, py + dy * 8);
                 /* leaning on a block in one direction pushes it (web tryPush) */
+        PROF(25);
                 if (!b && (!dx || !dy)) tryPush();
                 else notPushing();
+        PROF(26);
                 checkExits();
+        PROF(27);
                 checkCells();
+        PROF(28);
             }
             else if (!charging)
                 step = 0;
+        PROF(6);
             updateCamera();
         }
+        streamUpdate();   /* (with a window open too: an opened chest shows behind it) */
 
+        PROF(7);
         drawHero();
+        PROF(8);
         drawNpcs();
+        PROF(9);
         lifeDraw();
+        PROF(10);
         chalDraw();
+        PROF(11);
         combatDraw();
+        PROF(12);
         dungeonDraw();
+        PROF(13);
         drawBalls();
         drawBike();
+        PROF(14);
         hudDraw();
+        PROF(15);
         lightFrame();
+        PROF(16);
         weatherFrame();
+        PROF(17);
         fxTick();
+        PROF(18);
         homeTick();
+        PROF(19);
         tipTick(pad, pressed);
         tipShow();
+        PROF(20);
         rushTick();
         awardTick();
+        PROF(21);
         toastVB();
+        PROF(22);
         WaitForVBlank();
+        PROF(23);
         flushTextVB();
     }
     return 0;

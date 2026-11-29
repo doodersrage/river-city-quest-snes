@@ -5,8 +5,9 @@
    it can change as chests open and bushes go), a table of metatiles (ROM, 16 tilemap words each) and its tiles
    (ROM: up to 2,048, more than BG1's 1,024 slots). So only what's on screen is in VRAM: the tilemap is a 64x64
    ring that holds the 33x29 tiles around the camera, and each slot of the tile cache counts the loaded tiles using
-   it. Moving a tile's width loads a column (or row) and drops the one leaving; a tile that isn't cached takes a
-   free slot and is copied in at the next VBlank (src/streamvb.asm). 33x29 tiles can use at most 957 different
+   it. Moving a tile's width loads a column (or row) and drops the one leaving; a tile nobody uses any more keeps
+   its slot until it's needed (never-used slots go first, then the longest unused). A tile that isn't cached takes a
+   slot and is copied in at the next VBlank (src/streamvb.asm). 33x29 tiles can use at most 957 different
    tiles, so the cache can't run out, short of a map pinning many animated tiles (then a blank tile is drawn).
 
    Map words: bits 0-10 the tile, 11-13 the palette, 14-15 the flips. */
@@ -19,10 +20,19 @@
 #define CHUNK 16 /* tiles of an edge loaded a frame (walking: an edge every 2.7 frames; the bike: every 2) */
 #define WRQ 96
 #define UPQ 96
+/* stage 16: with the screen on, a frame's queue is kept small enough to go in one VBlank on a real SNES (a tile
+   copy with its setup is 0.65 of a scanline; tilemap words go by DMA, 0.6 a run and 1 for each 60 words; 2.5 to
+   start (measured, -DSTREAMPROF). It starts at line 232; the budget counts 0.75 a tile and 1 a run).
+   streamVBlankBudget sends the whole queue or none of it, so a word never goes before its tile. */
+#define FRAME_UP 16
+#define FRAME_WR 90
+#define FRAME_RN 5   /* no more words once there are this many runs (an edge is three at most) */
 
 extern u16 sGrid[], sSlotOf[], sRef[], sFree[], gridRow[];
 extern u16 upAddr[], upDst[], tsAddr[];
-extern u8 upBank[], tsBank[];
+extern u8 tsBank[];
+extern u16 upBank[], upHead;
+extern u16 rnN, rnHead;   /* the runs the queued words make */
 extern u16 upN, wrN, scrX, scrY, stFreeTop, stTW, stTH;
 void streamSetTs(u8 k, u8 *chunk);
 void streamSetMeta(u8 *meta);
@@ -37,6 +47,12 @@ u8 sCW;         /* the map's width in cells */
 u16 sL, sT;     /* the loaded area's top-left tile */
 u8 sLive;       /* the ring holds the loaded area (off between maps and in the minigames) */
 u8 sBlank;      /* forced blank */
+/* changed cells waiting for room in the queues, and how many rows of the first are done */
+static void cellsPending(void);
+#define PENDQ 32
+static u8 pcX[PENDQ], pcY[PENDQ], pcN, pcR;
+static void opFinish(void);
+
 
 static void queueUp(u16 id, u16 slot)
 {
@@ -50,6 +66,36 @@ static void queueUp(u16 id, u16 slot)
     upBank[n] = tsBank[id >> 10];
     upDst[n] = VRAM_BG1_CHR + (slot << 4);
     upN = n + 1;
+}
+
+/* from rcqVBlank: the whole queue if it fits what's left of VBlank, else none of it this time, nor the scroll. Split, a tilemap word could go before the tile it shows. (src/streamvb.asm still checks the beam before
+   each copy, as a last guard.) */
+#ifdef STREAMPROF
+u16 spU[32], spW[32], spL[32], spR[32], spS[32];
+#endif
+extern u8 mirrorINIDISP;
+static u8 skipN;
+void streamVBlankBudget(void)
+{
+    u16 l, need, u;
+    if (!(mirrorINIDISP & 0x80))
+    {
+        l = vlineNow();
+        u = upN - (upHead >> 1);
+        need = (u >> 1) + (u >> 2) + 1 + (rnN - (rnHead >> 1)) + (wrN >> 6) + 3;   /* (more than the measured cost) */
+        if ((l < 225 || l + need > 257) && skipN < 3)
+        {
+            skipN++;
+            return;   /* (the scroll waits too: moved on its own it would show the edge not loaded yet) */
+        }
+        /* (after three frames waiting it goes anyway: the assembly checks the beam before each copy, sends the words
+           only after all the tiles and the scroll only after all the words) */
+    }
+    skipN = 0;
+#ifdef STREAMPROF
+    { extern u16 spU[32], spW[32], spL[32]; static u8 spK; u16 a = vlineNow(), uu = upN, ww = wrN; spS[spK] = a; spR[spK] = rnN; streamVBlank(); spU[spK] = uu; spW[spK] = ww; spL[spK] = vlineNow() - a; spK = (spK + 1) & 31; return; }
+#endif
+    streamVBlank();
 }
 
 /* ---- from the map loader ---- */
@@ -68,7 +114,8 @@ void streamInit(u8 *ts0, u8 *ts1, u8 *meta, u8 *grid, u8 w, u8 h)
     sGridSrc = grid;
     sCells = (u16)w * h;
     for (i = 0, r = 0; i < 64; i++, r += (u16)w * 2) gridRow[i] = r;
-    upN = wrN = 0;
+    upN = upHead = wrN = rnN = rnHead = 0;
+    pcN = pcR = 0;
 }
 
 /* the animated tiles (ids first.. first+count-1) live in the top slots for good; the rest are the cache.
@@ -90,8 +137,8 @@ u16 streamPin(u16 first, u16 count)
 
 /* forced blank: the whole loaded area, from the camera */
 static u16 tgtL, tgtT;   /* where the loaded area should be: one tile up and left of the camera's */
-static u8 opK;           /* the edge being loaded: 0 none, 1 east (sL goes up), 2 west, 3 south, 4 north */
-static u16 opI;          /* how much of it is done */
+u8 opK;                  /* the edge being loaded: 0 none, 1 east (sL goes up), 2 west, 3 south, 4 north */
+u16 opI;                 /* how much of it is done */
 
 static void target(void)
 {
@@ -123,8 +170,11 @@ void streamFull(void)
    returns how many */
 static u16 opStep(u16 n)
 {
-    u16 len = opK <= 2 ? LH : LW, m = len - opI, room = WRQ - wrN;
-    if (UPQ - upN < room) room = UPQ - upN;
+    u16 len = opK <= 2 ? LH : LW, m = len - opI, room, cu = sBlank ? UPQ : FRAME_UP, cw = sBlank ? WRQ : FRAME_WR;
+    room = wrN < cw ? cw - wrN : 0;
+    if (!sBlank && rnN >= FRAME_RN) room = 0;
+    if (upN >= cu) room = 0;
+    else if (cu - upN < room) room = cu - upN;
     if (n > m) n = m;
     if (n > room) n = room;
     if (!n) return 0;
@@ -165,12 +215,40 @@ static u8 urgent(void)
     return sL + 1 < tgtL || tgtL + 1 < sL || sT + 1 < tgtT || tgtT + 1 < sT;
 }
 
-/* each frame: CHUNK tiles of edge, more if the screen is about to show something not loaded */
+/* keep the camera inside what's loaded (an edge under way counts as not loaded, on both sides). The sprites are
+   drawn from the same camera, so when the stream falls behind the view waits for it, hero and all. */
+static void camInside(void)
+{
+    u16 lo = sL, hi = sL + LW - 33, c;
+    if (opK == 1) lo++;
+    if (opK == 2) hi--;
+    c = camX >> 2;
+    if (c < lo) camX = lo << 2;
+    else if (c > hi) camX = (hi << 2) + 3;
+    lo = sT;
+    hi = sT + LH - 29;
+    if (opK == 3) lo++;
+    if (opK == 4) hi--;
+    c = camY >> 2;
+    if (c < lo) camY = lo << 2;
+    else if (c > hi) camY = (hi << 2) + 3;
+}
+
+/* once a picture (not once a game step: the queue goes once a picture), after camX and camY are where the game
+   wants them: CHUNK tiles of edge, more if the camera would leave what's loaded; then the camera is kept inside */
 void streamUpdate(void)
 {
     u16 budget = CHUNK, used;
     u8 hurry;
+    if (!sLive) return;
     sBlank = 0;
+    if (upN + wrN)
+    { /* the last lot hasn't gone yet: stay where it will put us, and add nothing */
+        camX = scrX >> 1;
+        camY = scrY >> 1;
+        return;
+    }
+    cellsPending();   /* changed cells go first */
     target();
     for (;;)
     {
@@ -192,6 +270,7 @@ void streamUpdate(void)
             budget -= used;
         }
     }
+    camInside();
     scrX = camX << 1;
     scrY = camY << 1;
 }
@@ -207,37 +286,65 @@ static void opFinish(void)
         }
 }
 
-/* a cell changes (a chest opens, a bush is cut, a door unlocks): its metatile, and its tiles if loaded */
-static void cellRows(u16 x0, u16 y0, u8 put)
+/* a cell changed (a chest opens, a bush is cut, a door unlocks): a row of its tiles, where it's loaded */
+static void cellRow(u16 x0, u16 y, u8 put)
 {
-    u16 a = x0, b = x0 + 4, y;
+    u16 a = x0, b = x0 + 4;
+    if (y < sT || y >= sT + LH) return;
     if (a < sL) a = sL;
     if (b > sL + LW) b = sL + LW;
     if (a >= b) return;
-    for (y = y0; y < y0 + 4; y++)
-        if (y >= sT && y < sT + LH) stLine(a, y, 1, 0, b - a, put);
+    stLine(a, y, 1, 0, b - a, put);
 }
 
+/* changed cells waiting to be drawn, a row of four tiles at a time (a whole cell's 16 tiles are more than one
+   VBlank takes). The loaded area must be one rectangle, so an edge under way is finished first. */
+static void cellsPending(void)
+{
+    u8 i;
+    u16 x0, y;
+    while (pcN)
+    {
+        if (opK) opFinish();
+        if (opK) return;
+        if (mirrorINIDISP & 0x80) streamVBlank();
+        else if (upN + 4 > FRAME_UP) return;
+        else if (wrN + 4 > FRAME_WR) return;
+        else if (rnN >= FRAME_RN) return;
+        x0 = (u16)pcX[0] << 2;
+        y = ((u16)pcY[0] << 2) + pcR;
+        cellRow(x0, y, 0);
+        cellRow(x0, y, 1);
+        pcR++;
+        if (pcR < 4) continue;
+        pcR = 0;
+        pcN--;
+        for (i = 0; i < pcN; i++)
+        {
+            pcX[i] = pcX[i + 1];
+            pcY[i] = pcY[i + 1];
+        }
+    }
+    if (mirrorINIDISP & 0x80) streamVBlank();
+}
+
+/* The grid changes at once (an edge loaded from now on shows the new cell); what's on screen when there's room. */
 void streamCell(u8 cx, u8 cy, u16 meta)
 {
-    u16 x0 = (u16)cx << 2, y0 = (u16)cy << 2;
-    u8 live = sLive;
-    if (live)
-    {
-        opFinish();
-        cellRows(x0, y0, 0);
-    }
     sGrid[cy * sCW + cx] = meta;
-    if (live)
+    if (!sLive) return;
+    if (pcN < PENDQ)
     {
-        cellRows(x0, y0, 1);
-        if (sBlank) streamVBlank();
+        pcX[pcN] = cx;
+        pcY[pcN] = cy;
+        pcN++;
     }
+    if (mirrorINIDISP & 0x80) cellsPending();
 }
 
 /* the minigames, album and title use BG1 their own way */
 void streamStop(void)
 {
     sLive = 0;
-    upN = wrN = 0;
+    upN = upHead = wrN = rnN = rnHead = 0;
 }

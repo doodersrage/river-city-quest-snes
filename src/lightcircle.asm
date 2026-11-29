@@ -16,9 +16,11 @@
 ; RAM lives in bank $7E whatever the ROM speed (FastROM moves code and data to banks $80 up)
 .BASE $00
 .RAMSECTION ".lightram" BANK $7E SLOT 2
-lightTab1 DSB 451
-lightTab2 DSB 451
-lightPrev DSB 8       ; cy, r of the circle on each table
+lightTab1 DSB 451     ; stage 16: two sets, so HDMA reads one while the CPU draws the other
+lightTab2 DSB 451     ;   (set A: tables 0 and 1 below; set B: 2 and 3)
+lightTab3 DSB 451
+lightTab4 DSB 451
+lightPrev DSB 16      ; cy, r of the circle on each table
 .ENDS
 
 .ifdef FASTROM
@@ -31,7 +33,8 @@ lightPrev DSB 8       ; cy, r of the circle on each table
 
 ;---------------------------------------------------------------------------------
 ; void lightCircle(u8 *hw, u16 which, s16 cx, s16 cy, u16 r)
-;   hw: half-widths of the circle, hw[0..r]; which: 0 table 1, 1 table 2;
+;   hw: half-widths of the circle, hw[0..r]; which: 0 table 1, 1 table 2, 2 table 3, 3 table 4
+;   (even: a hero's table, its HUD rows kept lit);
 ;   cx, cy: screen centre; r: radius (0 = no circle)
 ; With php, phd and 16 bytes of locals, and the direct page set to the stack:
 ;   locals  1 base  3 first  5 last  7 w  9 cx8  11 count  13 split  15 lo
@@ -49,15 +52,23 @@ lightCircle:
     ; base offset of this table, where its second block starts, the first line it may change
     stz 15                  ; lo = 0
     lda 27
+    and #1
     beq lcT1
-    lda #451
     bra lcT2
 lcT1:
-    lda #24                 ; table 1 keeps the HUD rows (0-23) lit
+    lda #24                 ; tables 1 and 3 keep the HUD rows (0-23) lit
     sta 15
-    lda #0
 lcT2:
-    sta 1
+    lda 27                  ; base = which * 451
+    tax
+    lda.w #0
+-   cpx #0
+    beq +
+    clc
+    adc #451
+    dex
+    bra -
++   sta 1
     clc
     adc #225
     sta 13                  ; split: X of line 112 before skipping its header byte

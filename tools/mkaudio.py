@@ -41,21 +41,69 @@ def triangle_cycle():
     return out
 
 
+# ---- stage 16: SNES-style instruments (the web's square/triangle chip sound, made richer). One cycle each,
+# looped; their shape over time comes from IT volume envelopes (SNESMOD plays those), and the leads go through
+# the DSP's echo.
+
+def additive(n, harmonics):
+    """one cycle of n samples from [(harmonic, amplitude, phase)], scaled to +-112"""
+    out = [sum(a * math.sin(2 * math.pi * h * i / n + ph) for h, a, ph in harmonics) for i in range(n)]
+    peak = max(abs(v) for v in out) or 1
+    return [round(v / peak * 112) for v in out]
+
+
+def lead_cycle():
+    # a soft brass/string: a sawtooth's harmonics rolled off (the bright edge of the square, without its buzz)
+    return additive(64, [(h, (1 / h) * (0.86 ** (h - 1)), 0) for h in range(1, 13)])
+
+
+def flute_cycle():
+    # the night song's lead: nearly a sine, a little breath of 2nd and 3rd
+    return additive(64, [(1, 1, 0), (2, .18, .3), (3, .06, 1.1)])
+
+
+def pad_cycle():
+    # strings for the held chords: odd and even harmonics, softer than the lead
+    return additive(64, [(1, 1, 0), (2, .45, .5), (3, .3, 1.0), (4, .18, 1.7), (5, .1, .2), (6, .06, 2.4)])
+
+
+def bass_cycle():
+    # a round electric bass: fundamental, some 2nd and 3rd
+    return additive(32, [(1, 1, 0), (2, .38, 0), (3, .16, 0), (4, .05, 0)])
+
+
 def noise(n, seed):
     r = random.Random(seed)
     return [r.uniform(-1, 1) for _ in range(n)]
 
 
 def kick(rate):
-    """web drum('k'): a sine falling 130 -> 40 Hz over .12 s, decaying over .14 s"""
-    n = int(rate * .15)
+    """a punchier kick than the web's: a sine falling 160 -> 45 Hz, a click on top, decaying over .2 s"""
+    n = int(rate * .22)
     out, ph = [], 0.0
+    r = random.Random(7)
     for i in range(n):
         t = i / rate
-        f = 130 * (40 / 130) ** min(1, t / .12)
+        f = 160 * (45 / 160) ** min(1, t / .1)
         ph += 2 * math.pi * f / rate
-        out.append(math.sin(ph) * (.001 / 1) ** min(1, t / .14))
-    return [round(v * 120) for v in out]
+        click = r.uniform(-1, 1) * max(0, 1 - t / .006) * .5
+        out.append((math.sin(ph) + click) * (.002) ** (t / .22))
+    peak = max(abs(v) for v in out)
+    return [round(v / peak * 124) for v in out]
+
+
+def snare(rate):
+    """a snare: a 190 Hz body under band-limited noise, the noise lasting longer"""
+    n = int(rate * .18)
+    r = random.Random(1)
+    out, lp, ph = [], 0.0, 0.0
+    for i in range(n):
+        t = i / rate
+        lp = lp * .55 + r.uniform(-1, 1) * .45
+        ph += 2 * math.pi * 190 / rate
+        out.append(lp * (.003) ** (t / .18) * .9 + math.sin(ph) * (.001) ** (t / .07) * .6)
+    peak = max(abs(v) for v in out)
+    return [round(v / peak * 116) for v in out]
 
 
 def filtered_noise(rate, dur, hp, bp, seed):
@@ -172,20 +220,25 @@ def toks(s):
 
 
 class Sample:
-    def __init__(self, name, data, c5speed, vol, loop=False):
+    def __init__(self, name, data, c5speed, vol, loop=False, env=None, sus=None):
+        """env: [(tick, volume 0-64)] for the instrument's volume envelope; sus: the node it holds on until the
+        note's released (a note off), then it plays on to the end"""
         self.name, self.data, self.c5, self.vol, self.loop = name, data, c5speed, vol, loop
+        self.env, self.sus = env, sus
 
 
-def write_it(path, title, samples, patterns, speed, tempo, channels):
-    """samples: [Sample]; patterns: list of rows, each a list of per-channel (note, inst, vol) or None"""
+def write_it(path, title, samples, patterns, speed, tempo, channels, pans=None, message=None):
+    """samples: [Sample]; patterns: list of rows, each a list of per-channel (note, inst, vol) or None;
+    pans: each channel's pan 0-64; message: the song message (SNESMOD reads its echo settings there)"""
     n_ord = len(patterns) + 1
     n_ins = n_smp = len(samples)
     n_pat = len(patterns)
     hdr = bytearray()
     hdr += b'IMPM' + title.encode()[:25].ljust(26, b'\0')
-    hdr += struct.pack('<HHHHHHHHH', 0x0410, n_ord, n_ins, n_smp, n_pat, 0x0214, 0x0214, 1 | 4 | 8, 0)
-    hdr += struct.pack('<BBBBBBHII', 128, 48, speed, tempo, 128, 0, 0, 0, 0)
-    hdr += bytes([32 if i < channels else 32 | 128 for i in range(64)])
+    msg = (message.replace('\n', '\r') + '\0').encode() if message else b''
+    hdr += struct.pack('<HHHHHHHHH', 0x0410, n_ord, n_ins, n_smp, n_pat, 0x0214, 0x0214, 1 | 4 | 8, 1 if msg else 0)
+    hdr += struct.pack('<BBBBBBHII', 128, 48, speed, tempo, 128, 0, len(msg), 0, 0)   # (the message's offset: below)
+    hdr += bytes([(pans[i] if pans and i < len(pans) else 32) if i < channels else 32 | 128 for i in range(64)])
     hdr += bytes([64] * 64)
     assert len(hdr) == 0xC0
     orders = bytes(list(range(n_pat)) + [255])
@@ -194,11 +247,20 @@ def write_it(path, title, samples, patterns, speed, tempo, channels):
     ins_blobs, smp_hdrs, smp_data, pat_blobs = [], [], [], []
     for i, s in enumerate(samples):
         b = bytearray(b'IMPI' + b'\0' * 12 + b'\0')
-        b += bytes([0, 0, 0]) + struct.pack('<H', 0) + bytes([0, 0, 128, 32 | 128, 0, 0])
+        b += bytes([0, 0, 0]) + struct.pack('<H', 0) + bytes([0, 0, 128, 32, 0, 0])   # (no instrument pan: the channel's)
         b += struct.pack('<H', 0x0214) + bytes([1, 0]) + b'\0' * 26 + bytes([0, 0, 0, 0]) + struct.pack('<H', 0)
         for n in range(120):
             b += bytes([n, i + 1])
-        b += b'\0' * (82 * 3)
+        env = bytearray(82)
+        if s.env:
+            env[0] = 1 | (4 if s.sus is not None else 0)
+            env[1] = len(s.env)
+            if s.sus is not None:
+                env[4] = env[5] = s.sus
+            for k, (tick, v) in enumerate(s.env):
+                env[6 + 3 * k] = v
+                env[7 + 3 * k:9 + 3 * k] = struct.pack('<H', tick)
+        b += bytes(env) + b'\0' * (82 * 2)
         b += b'\0' * (554 - len(b))
         ins_blobs.append(bytes(b))
     for p in patterns:
@@ -250,40 +312,68 @@ def write_it(path, title, samples, patterns, speed, tempo, channels):
     for b in pat_blobs:
         out += b
     assert len(out) == off
+    if msg:
+        out[0x38:0x3C] = struct.pack('<I', len(out))
+        out += msg
     open(path, 'wb').write(out)
 
 
+ECHO = """[[SNESMOD]]
+edl 4
+efb 44
+evol 30 30
+efir 80 40 8 0 0 0 0 0
+eon 1 2 5
+"""
+
+NOTE_OFF = 255
+
+
 def song_module(name, song, path):
+    """stage 16: five channels: the lead and a detuned copy of it (left and right: a wider, chorused sound), the
+    bass, the drums, and held string chords on each bar's bass note; echo on the leads and the strings"""
     L, B, D = toks(song['lead']), toks(song['bass']), toks(song['drum'])
     n = max(len(L), len(B))
     rate = 16000
     lead_tri = song['lt'] == 'triangle'
-    # web gains: square lead .022, triangle lead (night) .05, bass .07, kick .12, snare .05, hat .018
-    lead_vol = 34 if lead_tri else 22
+    c4 = round(64 * C4)
+    if lead_tri:   # the night song: a breathy flute
+        lead = Sample('flute', flute_cycle(), c4, 40, True, [(0, 0), (4, 60), (20, 52), (34, 0)], 2)
+        chorus = Sample('flute2', flute_cycle(), round(c4 * 1.005), 16, True, [(0, 0), (6, 50), (20, 44), (34, 0)], 2)
+    else:
+        lead = Sample('lead', lead_cycle(), c4, 30, True, [(0, 0), (2, 64), (10, 50), (30, 44), (42, 0)], 3)
+        chorus = Sample('lead2', lead_cycle(), round(c4 * 1.006), 14, True, [(0, 0), (3, 56), (12, 44), (30, 40), (42, 0)], 3)
     samples = [
-        Sample('lead', (triangle_cycle() if lead_tri else square_cycle()), round(CYCLE * C4), lead_vol, loop=True),
-        Sample('bass', triangle_cycle(), round(CYCLE * C4), 48, loop=True),
+        lead, chorus,
+        Sample('bass', bass_cycle(), round(32 * C4), 50, True, [(0, 64), (6, 46), (30, 30), (36, 0)], 2),
         Sample('kick', pad16(kick(rate)), rate, 64),
-        Sample('snare', pad16(filtered_noise(rate, .12, False, 1800, 1)), rate, 30),
-        Sample('hat', pad16(filtered_noise(rate, .04, True, 7000, 2)), rate, 14),
+        Sample('snare', pad16(snare(rate)), rate, 34),
+        Sample('hat', pad16(filtered_noise(rate, .035, True, 7000, 2)), rate, 12),
+        Sample('strings', pad_cycle(), c4, 15, True, [(0, 0), (24, 40), (40, 36), (64, 0)], 2),
     ]
     rows = []
     for i in range(n):
-        row = [None, None, None]
-        for ch, line, inst in ((0, L, 1), (1, B, 2)):
+        row = [None] * 5
+        for ch, line, inst in ((0, L, 1), (2, B, 3)):
             t = line[i % len(line)] if line else '.'
             if t == '.':
                 prev = line[(i - 1) % len(line)] if line else '.'
-                row[ch] = (NOTE_CUT, 0, None) if prev != '.' else None
+                row[ch] = (NOTE_OFF, 0, None) if prev != '.' else None
             elif t != '-':
                 row[ch] = (parse_note(t), inst, None)
+        if row[0]:   # the chorus copy follows the lead
+            row[1] = (row[0][0], 2 if row[0][1] else 0, None)
         if D:
             d = D[i % len(D)]
             if d in 'ksh':
-                row[2] = (60, {'k': 3, 's': 4, 'h': 5}[d], None)
+                row[3] = (60, {'k': 4, 's': 5, 'h': 6}[d], None)
+        if i % 8 == 0 and B:   # a held chord note for the bar: its first bass note, an octave up
+            bar = [B[(i + k) % len(B)] for k in range(8)]
+            root = next((t for t in bar if t not in '.-'), None)
+            row[4] = (parse_note(root) + 12, 7, None) if root else (NOTE_OFF, 0, None)
         rows.append(row)
     patterns = [rows[i:i + 64] for i in range(0, len(rows), 64)]
-    write_it(path, name, samples, patterns, 12, song['bpm'], 3)
+    write_it(path, name, samples, patterns, 12, song['bpm'], 5, pans=[18, 46, 32, 32, 32], message=ECHO)
 
 
 def main():
