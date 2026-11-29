@@ -97,6 +97,7 @@ void rcqVBlank(void)
         *(vuint8 *)0x2106 = mosWant;
     }
     if (sLive) streamVBlankBudget(); /* the map's new edge and its scroll first (as much as fits) */
+    pumpVBlank(); /* stage 23: the water, with that scroll */
     heroVBlank();
     paddleVBlank();
     bossBgVBlank();

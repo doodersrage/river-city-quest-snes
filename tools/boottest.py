@@ -1978,6 +1978,53 @@ check(any(w in row for w in (' el ', 'la ', ' de ', ' en ', ' que ')), f'reading
 lab.screenshot(f'{out}/110-que-sigue.png')
 close_box()
 
+# Stage 23: the Pump House. (In English again, outdoors, by the menu's way in for now.)
+lab.poke('lang', 0)
+close_box()
+def cell_at(x, y): return lab.ram('colRam', 1, False, y * 32 + x)
+def way(x, y):
+    try: lab.path((x, y))
+    except RuntimeError: return False
+    return True
+def valve():
+    walk((2, 12)); lab.steer_to(2 * 16 + 8, 12 * 16 + 8, 60); lab.face('up'); lab.wait_ready(); lab.press('A', 2)
+    b = lab.ram('waterBusy')
+    for _ in range(400):
+        if not lab.ram('waterBusy'): break
+        lab.run(None, 1)
+    lab.run(None, 30)
+    return b
+def view(x, y):   # (from the middle of a cell, so the scroll is the same each time)
+    walk((x, y)); lab.steer_to(x * 16 + 8, y * 16 + 8, 60); lab.face('up'); lab.run(None, 240 if lab.banner() else 40)
+    for _ in range(150):   # (a banner would be in both pictures: up to four can be due, three seconds each)
+        if not lab.banner(): break
+        lab.run(None, 30)
+    return screen(), lab.shown_scroll()
+_from = lab.map
+check(menu_open(92), 'stage 23: the Pump House from the menu')
+lab.run(None, 150); close_box()
+check(lab.map == N('Pump Hall') and lab.ram('waterOn') and not lab.ram('waterN') and lab.stream_errors() == (0, 0, 0), f'stage 23: the Pump Hall, the water low (map {lab.map})')
+check(way(11, 4) and not way(5, 2) and cell_at(8, 3) == 1, 'stage 23: low, the basin floor can be walked, and not the north ledge')
+_low, _s0 = view(13, 11)
+check(valve() == 1 and lab.ram('waterN') == 20, 'stage 23: the valve fills the basin')
+check(way(5, 2) and not way(6, 6) and cell_at(6, 6) == 12 and cell_at(8, 3) == 0, 'stage 23: high, the raft is a way to the north ledge, and the basin is water')
+_high, _s1 = view(13, 11)
+_y = 288 + 32 - _s0[1] - 1   # (the first line below the basin's rail)
+check(_s0 == _s1 and 0 < _y < 200 and abs(_high[_y:] - _low[_y:]).max() <= 8, "stage 23: and nothing south of it looks any different (BG2 repeats: the water used to be on the wall too)")
+check((abs(_high[16:_y - 40, :120] - _low[16:_y - 40, :120]).max(axis=2) > 24).mean() > .2, 'stage 23: but the basin does')
+walk((8, 6)); lab.run(None, 20)
+lab.screenshot(f'{out}/112-pump-hall.png')
+_v = lab.vram_wram()[0]
+check(all(bool(_v[(0x5C00 + r * 32 + c) * 2] | _v[(0x5C00 + r * 32 + c) * 2 + 1]) == (r < 20 and not 16 <= c < 20) for r in range(32) for c in range(32)),
+      'stage 23: the water is all over the basin but for the raft')
+walk((8, 12)); lab.run('DOWN', 40); lab.run(None, 150); close_box()
+check(lab.map == _from and not lab.ram('waterOn') and not lab.ram('hdmaWater') and lab.stream_errors(True) == (0, 0), f'stage 23: back outside, with no water (map {lab.map})')
+check(menu_open(92), 'stage 23: in again')
+lab.run(None, 150); close_box()
+check(lab.ram('waterN') == 20 and cell_at(8, 3) == 0 and cell_at(6, 6) == 12, 'stage 23: the water is as it was left')
+check(valve() == 2 and not lab.ram('waterN') and way(11, 4) and not way(5, 2) and cell_at(10, 6) == 1, 'stage 23: the valve drains it')
+walk((8, 12)); lab.run('DOWN', 40); lab.run(None, 150); close_box()
+
 # Stage 22: a save from each released ROM (tools/savefixture.py makes them) still loads, every field in its place,
 # and what the rooms added since save comes back too. Last: it puts another game's save in the cartridge.
 import glob

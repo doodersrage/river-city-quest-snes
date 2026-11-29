@@ -270,7 +270,7 @@ void lightVBlank(void)
     if (!darkLevel)
     {
         hdmaLight = 0;
-        REG_HDMAEN = hdmaText;
+        REG_HDMAEN = hdmaText | hdmaWater;
         kind = weatherTint();
         if (kind == 1)
         { /* rain: a darker, bluer sky (web rgba(28,36,64,.2)) */
@@ -290,6 +290,7 @@ void lightVBlank(void)
         }
         else
             REG_CGADSUB = 0;
+        if (waterOn) waterRegs(); /* stage 23 */
         return;
     }
     kind = mapDark[curMap];
@@ -324,5 +325,5 @@ void lightVBlank(void)
         REG_COLDATA = 0x80 | darkLevel;
     }
     hdmaLight = 0x30;
-    REG_HDMAEN = 0x30 | hdmaText;
+    REG_HDMAEN = 0x30 | hdmaText | hdmaWater;
 }

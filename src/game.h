@@ -275,6 +275,15 @@ void drawBus(void);
 void openQuests(void);
 void openJournal(void);
 void openBus(void);
+/* stage 23: the Pump House (src/pump.c) */
+extern u8 waterOn, waterBusy, hdmaWater;
+void pumpLoad(void);
+u8 pumpInteract(s16 x, s16 y);
+void pumpTick(void);
+void pumpRows(void);
+void pumpVBlank(void);
+void waterRegs(void);
+void pumpEnter(void);
 void toastNow(const char *s);
 #define OAM_P2 91         /* stage 21: the 2 over player 2's dog */
 void dogStep(void);       /* stage 20: player 2's dog, once a game step (src/home.c) */

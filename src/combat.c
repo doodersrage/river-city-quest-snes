@@ -552,6 +552,7 @@ void updEnemy(u8 k)
 /* Is the hero mid-swing, spinning, knocked back or on the hook (so they can't walk)? */
 u8 heroBusy(void)
 {
+    if (waterBusy) return 1; /* stage 23: watching the basin fill */
     return atk || spin || kt || hookSt || dash;
 }
 
