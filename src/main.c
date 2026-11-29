@@ -1484,6 +1484,7 @@ int main(void)
             dungeonUpdate();
         PROF(3);
             lifeUpdate();
+            dogStep();
         PROF(4);
             chalUpdate();
             frogTick();

@@ -119,7 +119,7 @@ def close_box():
         if not lab.ram('boxState'):
             return
         # a question (stage 10's challenge offers): B says "not now"
-        lab.press('B' if lab.ram('boxState') in (6, 8) else 'A', 6)   # a question or the card list: B backs out
+        lab.press('B' if lab.ram('boxState') in (6, 8, 9, 10, 11, 12) else 'A', 6)   # a question, or a list (A opens what's on it): B backs out
 
 def grid_cell(x, y):
     r, o = lab.vram_wram()[1], lab.sym['sGrid'] - 0x7E0000 + 2 * (y * lab.ram('mapW') + x)
@@ -435,6 +435,7 @@ check(lab.map == 17, 'west again to Hollywood Cemetery')
 
 # Stage 6: the Gas Lantern from the Archivist in Capitol Square.
 def equip(item):
+    lab.wait_ready()   # (a map or its song may still be loading)
     for _ in range(4):
         if lab.ram('eqItem') == item:
             return True
@@ -993,6 +994,7 @@ check(lab.map == N('Carytown'), 'back out to Carytown')
 
 # Stage 6: the finale. The four keystones open the Church Hill Tunnel; the Richmond Vampire; the ending.
 def equip(item):
+    lab.wait_ready()   # (a map or its song may still be loading)
     for _ in range(12):
         if lab.ram('eqItem') == item: return True
         lab.press('SELECT', 2)
@@ -1180,8 +1182,10 @@ lab.screenshot(f'{out}/53-car-stops.png')
 lab.run('RIGHT', 30)
 edge = (lab.ram('carX', 2, True, 1) >> 4) - 13
 check(lab.pos[0] < edge, f"and you can't walk through it (you {lab.pos[0]}, its back bumper {edge})")
+close_box()   # (a painting picked up on the way: its text stops everything)
 lab.run('DOWN', 30)
 for i in range(12):
+    close_box()
     if lab.ram('carX', 2, True, 1) != xs: break
     lab.run('UP' if i >= 4 else 'DOWN', 12); lab.run(None, 20)   # out of its lane, whichever way is open
 check(lab.ram('carX', 2, True, 1) != xs, 'it drives on once you are out of the way')
@@ -1803,6 +1807,29 @@ lab.run(None, 120)
 lab.screenshot(f'{out}/100-the-dog.png')
 _d = abs((lab.ram('dogX', 2, True) >> 4) - lab.pos[0]) + abs((lab.ram('dogY', 2, True) >> 4) - lab.pos[1])
 check(lab.ram('oamShown', 1, False, 64) != 0 and _d < 48, f'the dog follows you ({_d} px away)')
+# Stage 20: player 2 is the dog
+_h = lab.pos
+lab.run2('START', 3); lab.run(None, 5)
+check(lab.ram('dogP2') == 1 and not lab.ram('boxState'), 'stage 20: START on the second pad takes the dog')
+for k in range(6): lab.poke('enAlive', 0, k)
+_x = lab.ram('dogX', 2, True) >> 4
+lab.run2('LEFT', 15)
+_x1 = lab.ram('dogX', 2, True) >> 4
+check(_x1 < _x - 10 and lab.pos == _h, f'stage 20: the second pad moves the dog ({_x} -> {_x1}) and not the hero')
+for _b in ('LEFT', 'DOWN'):
+    lab.run2(_b, 90)
+check(0 <= (lab.ram('dogX', 2, True) >> 4) - lab.ram('camX', 2, True) < 128 and 0 <= (lab.ram('dogY', 2, True) >> 4) - lab.ram('camY', 2, True) < 112
+      and lab.ram('oamShown', 1, False, 64) != 0, 'stage 20: the dog stays on the screen')
+_x, _y = lab.ram('dogX', 2, True), lab.ram('dogY', 2, True)
+for _n, _v in (('enX', _x + 128), ('enY', _y)):
+    lab.poke(_n, _v & 0xFF, 0); lab.poke(_n, (_v >> 8) & 0xFF, 1)
+for _n, _v in (('enType', 0), ('enHp', 1), ('enFlash', 0), ('enKt', 0), ('enStun', 200), ('enAlive', 1)): lab.poke(_n, _v, 0)
+lab.run2('B', 3); lab.run(None, 2)
+check(not lab.ram('enAlive'), 'stage 20: and bites')
+for k in range(10):
+    if lab.ram('pkKind', 1, False, k) in (1, 2): lab.poke('pkKind', 0, k)   # (what it dropped: the next check counts coins)
+lab.run2('START', 3); lab.run(None, 5)
+check(lab.ram('dogP2') == 0, 'stage 20: START again and it follows you')
 o = owIdx[lab.map]
 coins = lab.ram('coins', 2)
 poke16('px', secX[o] * 16 + 8); poke16('py', secY[o] * 16 + 8); lab.run(None, 10)
@@ -1853,6 +1880,7 @@ for _ in range(20):
     lab.press('A', 6)
 check(lab.ram('coins', 2) == min(999, coins + 30), f"the Folk Festival host hands out 30 coins ({coins} -> {lab.ram('coins', 2)})")
 lab.poke('dayNum', 32)                                   # a Friday
+lab.poke('hp', lab.ram('hpMax'))                         # (into the night with full hearts: this is about the calendar)
 set_clock(15 * 1500); lab.run(None, 4)
 travel(lab, N('Broad Street'), close_box)
 k = npc_at(cur_n['tx'], cur_n['ty'])

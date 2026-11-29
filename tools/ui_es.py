@@ -14,6 +14,7 @@ UI_ES = {
     'A: CHOOSE A SLOT': 'A: ELIGE UNA RANURA', 'A: SLOT   SELECT: ESPANOL': 'A: RANURA   SELECT: ENGLISH', 'A: READ   B: BACK': 'A: LEER   B: VOLVER',
     'A: SET ON B   Y: SET ON Y': 'A: PONER EN B  Y: EN Y', 'A: shoot   START: quit': 'A: tirar   START: salir',
     'A: swing   START: quit': 'A: batear   START: salir', 'AWARD: ': 'LOGRO: ', 'AWARDS': 'LOGROS', 'Awards': 'Logros',
+    'PLAYER 2 IS THE DOG!': 'EL JUGADOR 2 ES EL PERRO!', 'THE DOG FOLLOWS YOU AGAIN.': 'EL PERRO TE SIGUE OTRA VEZ.',
     'Ada and the Fog': 'Ada y la Niebla', 'All seven, in ': 'Las siete, en ', 'B: left flipper  A: right': 'B: aleta izq.  A: derecha',
     'B: stop': 'B: parar', 'BACK': 'VOLVER', 'BISCUIT': 'GALLETA', 'BISCUIT is yours! ...': 'GALLETA es tuyo! ...',
     'BITE! Press A!': '¡PICA! ¡Pulsa A!', 'BOX LUNCH': 'ALMUERZO', 'BRUNSWICK STEW': 'GUISO BRUNSWICK', 'Ball ': 'Bola ',

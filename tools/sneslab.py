@@ -17,6 +17,8 @@ MAP_W, MAP_H, HALF = 32, 22, 5
 
 
 class Lab:
+    pad2, pad2_used = '', False   # the second pad (run2)
+
     def __init__(self, rom, sym, root):
         self.rom = rom
         self.emu = retro.RetroEmulator(rom)
@@ -57,9 +59,23 @@ class Lab:
         for b in (buttons or '').split('+'):
             if b:
                 mask[ORDER.index(b.upper())] = 1
+        mask2 = np.zeros(12, dtype=np.uint8)
+        for b in self.pad2.split('+'):
+            if b:
+                mask2[ORDER.index(b.upper())] = 1
         for _ in range(frames):
             self.emu.set_button_mask(mask, 0)
+            if self.pad2 or self.pad2_used:
+                self.emu.set_button_mask(mask2, 1)
+                self.pad2_used = bool(self.pad2)
             self.emu.step()
+
+    def run2(self, buttons, frames, p1=None):
+        """Hold buttons on the second pad (and p1 on the first)."""
+        self.pad2 = buttons or ''
+        self.run(p1, frames)
+        self.pad2 = ''
+        self.run(None, 1)
 
     def wait_ready(self, limit=240):
         """Wait until the game takes buttons again: its loop running (a new song stops it while it loads), and the
@@ -269,6 +285,15 @@ class Lab:
             for _ in range(30):
                 if self.ram('boxState') not in (1, 2, 3): break
                 self.run('A', 1); self.run(None, 5)
+            # a car that has stopped for us waits as long as we stand there: step back out of its way and let it go
+            x, y = self.pos
+            for k in range(2):
+                if 'carOn' in self.sym and self.ram('carOn', 1, False, k):
+                    ax, ay = self.ram('carX', 2, True, k) >> 4, self.ram('carY', 2, True, k)
+                    if abs(ax - x) < 40 and abs(ay - y) < 24:
+                        self.run_safe('DOWN' if y >= ay else 'UP', 16)
+                        self.run(None, 90)
+                        break
             # something in the way: an animal close by gets the paddle, otherwise wait for traffic
             x, y = self.pos
             near = [k for k in range(self.ram('enCount')) if self.enemy(k)['alive']

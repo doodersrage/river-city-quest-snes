@@ -12,6 +12,7 @@ extern u8 *colGrid;
 void queuePatch(u8 tx, u8 ty, u8 *w, u8 now);
 void dropPickup(s16 x, s16 y, u8 kind, u8 id);
 void hitEnemy(u8 k, u8 dmg, s16 kdx, s16 kdy);
+extern u8 enStun[];
 u8 medalCount(void);
 extern u8 enType[];
 #define HOUR 1500 /* light.c: a day is 36000 frames, 0 is 6am */
@@ -54,12 +55,138 @@ void dogReset(void)
     dogT = 0;
 }
 
+/* Stage 20: player 2 is the dog. START on the second pad takes it over, and again lets it go. The main loop calls
+   this once a game step, like the hero's own moves (dogTick below runs once a picture), so it keeps its speed on a
+   busy street. The dog stays on the screen: the camera is the hero's. */
+u8 dogP2;
+static u16 p2Last;
+static u8 p2Cool, p2Bark;
+#define P2_SPEED 32 /* 2 px a step (the hero walks 1.5) */
+
+static void p2Bite(void)
+{
+    u8 k;
+    s16 dx, dy;
+    if (p2Cool) return;
+    p2Cool = 20;
+    dogBark = 10;
+    sfx(SFX_TALK);
+    for (k = 0; k < MAX_EN; k++)
+    {
+        if (!enAlive[k]) continue;
+        dx = (enX[k] >> 4) - (dogX >> 4);
+        dy = (enY[k] >> 4) - (dogY >> 4);
+        if (ABS(dx) >= 16) continue;
+        if (ABS(dy) >= 16) continue;
+        hitEnemy(k, 1, dx > 0 ? 32 : -32, dy > 0 ? 32 : -32);
+        return;
+    }
+}
+
+/* the small ones nearby freeze for a second (ghosts don't mind, as with its bite) */
+static void p2BarkAt(void)
+{
+    u8 k;
+    if (p2Bark) return;
+    p2Bark = 150;
+    dogBark = 30;
+    sfx(SFX_TALK);
+    for (k = 0; k < MAX_EN; k++)
+    {
+        if (!enAlive[k]) continue;
+        if (enType[k] == 6) continue;
+        if (ABS((enX[k] >> 4) - (dogX >> 4)) >= 44) continue;
+        if (ABS((enY[k] >> 4) - (dogY >> 4)) >= 44) continue;
+        enStun[k] = 60;
+    }
+}
+
+static s16 p2Keep(s16 v, s16 lo, s16 hi)
+{
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
+void dogStep(void)
+{
+    u16 pad = padsCurrent(1), pressed = pad & ~p2Last;
+    s16 vx = 0, vy = 0, x, y;
+    u8 k, in;
+    p2Last = pad;
+    if (!dogName)
+    {
+        dogP2 = 0;
+        return;
+    }
+    if (pressed & KEY_START)
+    {
+        dogP2 = !dogP2;
+        dogDig = 0;
+        dogMove = 0;
+        p2Cool = 0;
+        p2Bark = 0;
+        sfx(SFX_JING);
+        toast(dogP2 ? "PLAYER 2 IS THE DOG!" : "THE DOG FOLLOWS YOU AGAIN.");
+    }
+    if (!dogP2) return;
+    if (p2Cool) p2Cool--;
+    if (p2Bark) p2Bark--;
+    if (pad & KEY_LEFT) vx = -P2_SPEED;
+    else if (pad & KEY_RIGHT) vx = P2_SPEED;
+    if (pad & KEY_UP) vy = -P2_SPEED;
+    else if (pad & KEY_DOWN) vy = P2_SPEED;
+    dogMove = 0;
+    x = dogX >> 4;
+    y = dogY >> 4;
+    in = boxSolid(x, y);   /* (the camera can drag it into a wall: then it may walk out) */
+    if (vx)
+    {
+        dogMove = 1;
+        dogLeft = vx < 0;
+        k = in;
+        if (!k) k = !boxSolid((dogX + vx) >> 4, y);
+        if (k) dogX += vx;
+        x = dogX >> 4;
+    }
+    if (vy)
+    {
+        dogMove = 1;
+        k = in;
+        if (!k) k = !boxSolid(x, (dogY + vy) >> 4);
+        if (k) dogY += vy;
+    }
+    dogX = p2Keep(dogX, (camX + 8) << 4, (camX + 120) << 4);
+    dogY = p2Keep(dogY, (camY + 16) << 4, (camY + 108) << 4);
+    if (pressed & (KEY_A | KEY_B | KEY_Y)) p2Bite();
+    if (pressed & (KEY_X | KEY_L | KEY_R)) p2BarkAt();
+    /* it fetches coins and hearts */
+    x = dogX >> 4;
+    y = dogY >> 4;
+    for (k = 0; k < MAX_PK; k++)
+    {
+        if (!pkKind[k]) continue;
+        if (pkKind[k] > 2) continue;
+        if (ABS(pkX[k] - x) >= 12) continue;
+        if (ABS(pkY[k] - y) >= 12) continue;
+        collectPickup(k);
+    }
+}
+
 static void dogTick(void)
 {
     s16 tx, ty, dx, dy, d, sp, ex, ey;
     u8 k, foe = 255;
     if (!dogName) return;
     dogT++;
+    if (dogP2)
+    { /* player 2 has it: only the trail, for when it follows again, and the bark's picture */
+        if (dogBark) dogBark--;
+        trX[trI] = px;
+        trY[trI] = py;
+        trI = (trI + 1) & (TRAIL - 1);
+        return;
+    }
     if (dogCool) dogCool--;
     if (dogBark) dogBark--;
     trX[trI] = px;
@@ -554,6 +681,8 @@ void homeTick(void)
 void homeReset(void)
 {
     u8 k;
+    dogP2 = 0;
+    p2Last = 0xFFFF; /* nothing held at the start counts as a press */
     for (k = 0; k < 4; k++) secretGot[k] = 0;
     for (k = 0; k < 5; k++) foodN[k] = 0;
     for (k = 0; k < 4; k++) ingr[k] = 0;
