@@ -142,6 +142,33 @@ check(lab.ram('coins', 2) == min(999, coins + 50), f'the hidden chest holds 50 c
 lab.screenshot(f'{out}/6-chest.png')
 close_box()
 
+# Stage 22b: what 816-tcc's "|| !" broke. (From here and back, so nothing after it changes.)
+_st = lab.emu.get_state()
+lab.poke('dogName', 1)
+_n, _t = 0, lab.ram('toastT', 2)
+for _ in range(1000):
+    for k in range(6): lab.poke('enAlive', 0, k)
+    lab.run(None, 1)
+    if lab.ram('toastT', 2) > _t: _n += 1
+    _t = lab.ram('toastT', 2)
+check(lab.ram('awardGot', 1, False, 2) & 16 and _n <= 2, f'stage 22b: an award comes once ({_n} banners in 1000 frames; it was one every 200)')
+lab.emu.set_state(_st); lab.run(None, 1)
+lab.poke('hasHook', 1); lab.poke('eqItem', 1); lab.poke('inv', 255)
+for k in range(6): lab.poke('enAlive', 0, k)
+lab.face('right'); lab.wait_ready(); lab.press('B', 1)   # (the chest is on the left: it would stop at once)
+_out = 0
+for _ in range(150):
+    lab.run(None, 1)
+    _out = max(_out, sum(lab.ram('oamShown', 1, False, 64 + k) > 0 for k in range(14)))
+    if _out and not lab.ram('hookSt'): break
+lab.run(None, 60)   # (and any sparks have gone)
+check(_out > 1 and not any(lab.ram('oamShown', 1, False, 64 + k) for k in range(14)), f'stage 22b: nothing of the hook is left on the screen ({_out} sprites while it was out)')
+lab.emu.set_state(_st); lab.run(None, 1)
+lab.poke('inv', 255)
+travel(lab, lab.map_named('Broad Street'), close_box)
+check(not any(lab.ram('pkKind', 1, False, k) == 19 for k in range(10)), "stage 22b: the curator's paintings aren't out before she asks")
+lab.emu.set_state(_st); lab.run(None, 1)
+
 # Stage 4: in and out of the row house.
 lab.walk_to_cell(4, 17)
 lab.run('UP', 30)
@@ -276,6 +303,8 @@ for _ in range(60):   # (his words open as the fade ends, about now)
 check(lab.map == lab.map_named('Furnace Hall') and lab.ram('boxState'), 'the Iron Foreman wakes up')
 check(song() == 'boss', f'the boss theme ({song()})')
 close_box()
+lab.run(None, 4)   # (the game has to go on a step or two: it was marked then)
+check(lab.ram('bossOn') and not lab.ram('roomFlags', 1, False, lab.map) & 1, 'stage 22b: the room is not marked cleared with the boss there')
 lab.screenshot(f'{out}/11-iron-foreman.png')
 hpmax_before_foreman = lab.ram('hpMax')
 clanked = stunned = False
@@ -741,6 +770,27 @@ travel(lab, N('Byrd Park & Maymont'), close_box)
 walk((4, 8)); lab.run('UP', 20); lab.run(None, 70); close_box()
 check(lab.map == lab.map_named('Carillon Base'), 'the key opens the Carillon')
 clear_room()
+# stage 22b: a block goes every way (up and down never worked)
+def push_ways():
+    s, r = lab.emu.get_state(), {}
+    for d, (dx, dy) in (('RIGHT', (1, 0)), ('LEFT', (-1, 0)), ('UP', (0, -1)), ('DOWN', (0, 1))):
+        for k in range(lab.ram('blkN')):
+            lab.emu.set_state(s); lab.run(None, 1)
+            bx, by = lab.ram('blkTX', 1, False, k), lab.ram('blkTY', 1, False, k)
+            if any(lab.ram('colRam', 1, False, (by + q * dy) * 32 + bx + q * dx) for q in (-1, 1)): continue
+            for n, v in (('px', (bx - dx) * 16 + 8), ('py', (by - dy) * 16 + 8)):
+                lab.poke(n, v & 0xFF, 0); lab.poke(n, v >> 8, 1)
+            lab.run(None, 3)
+            for _ in range(60):
+                for q in range(6): lab.poke('enAlive', 0, q)
+                lab.run(d, 1)
+            lab.run(None, 10)
+            r[d] = (lab.ram('blkTX', 1, False, k) - bx) * dx + (lab.ram('blkTY', 1, False, k) - by) * dy > 0
+            break
+    lab.emu.set_state(s); lab.run(None, 1)
+    return r
+_w = push_ways()
+check(len(_w) == 4 and all(_w.values()), f'stage 22b: a block can be pushed every way ({_w})')
 push((3, 5), 'RIGHT', 320)
 lab.screenshot(f'{out}/24-carillon-base.png')
 check(lab.ram('roomFlags', 1, False, lab.map) & 16, 'a push block onto the switch opens the gate')

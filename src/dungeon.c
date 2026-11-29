@@ -294,7 +294,10 @@ u8 tryUnlock(s16 x, s16 y)
 void checkCleared(void)
 {
     if (mapW == 32) return; /* outdoors, enemies always come back */
-    if (roomBoss || (roomFlags[curMap] & ROOM_CLEARED) || !enemiesExisted || enemiesAlive()) return;
+    if (roomBoss) return;
+    if (roomFlags[curMap] & ROOM_CLEARED) return;
+    if (!enemiesExisted) return;
+    if (enemiesAlive()) return;
     roomFlags[curMap] |= ROOM_CLEARED;
     if (roomSolve == 1 && !(roomFlags[curMap] & ROOM_SOLVED))
     {
@@ -1694,7 +1697,7 @@ void drawHook(void)
         if (!hookSt)
         {
             if (k == 0 && dogName) continue; /* stage 15c: 64 is the dog's */
-            if (k < 6 || !partAny) sprHide((id) >> 2); /* stage 15b: 70-77 are the particles' while the hook's away */
+            if (k < 6 || partAny == 0) sprHide((id) >> 2); /* stage 15b: 70-77 are the particles' while the hook's away */
             continue;
         }
         if (k == 0)

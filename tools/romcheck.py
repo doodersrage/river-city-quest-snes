@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Sanity-check a built ROM: size, LoROM header, title and checksum.
+"""Sanity-check a built ROM: size, LoROM header, title and checksum; and the C it's built from, for "|| !", which
+816-tcc compiles wrong.
 Usage: romcheck.py RiverCityQuest.sfc"""
-import sys
+import glob, os, re, sys
 
 rom = open(sys.argv[1], 'rb').read()
 ok = True
@@ -26,4 +27,21 @@ check(total == csum, f'checksum matches contents (${total:04X})')
 check(h[0x16] == 0x02 and h[0x18] == 0x03, f'battery-backed 8 KB SRAM for saves (type ${h[0x16]:02X}, size ${h[0x18]:02X})')
 reset = rom[0x7FFC] | rom[0x7FFD] << 8
 check(reset >= 0x8000, f'reset vector ${reset:04X}')
+
+
+def or_nots(text):
+    """The lines of C with "|| !x". 816-tcc gets it wrong whatever x is (a || !b is false whenever a is true, in an if
+    or as a value): stage 22b. "!a || b", "&& !b", "!=" and "|| b == 0" are right. Comments and strings don't count."""
+    def blank(m): return re.sub(r'[^\n]', ' ', m.group(0))
+    text = re.sub(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', blank, text, flags=re.S)
+    return [text.count('\n', 0, m.end()) + 1 for m in re.finditer(r'\|\|[\s(]*!(?!=)', text)]
+
+
+for sample, n in (('a || !b', 1), ('a ||\n  !f(b)', 1), ('a || (!b && c)', 1), ('!a || b', 0), ('a || b != c', 0), ('a && !b', 0),
+                  ('a || b == 0', 0), ('/* a || !b */', 0), ('s = "a || !b";', 0)):
+    if len(or_nots(sample)) != n: check(False, f'the check for "|| !" itself: {sample!r}')
+src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src')
+found = [f'{os.path.basename(p)}:{n}' for p in sorted(glob.glob(f'{src}/*.c') + glob.glob(f'{src}/*.h'))
+         for n in or_nots(open(p, encoding='latin-1').read())]
+check(not found, f'no "|| !" in the C, which the compiler gets wrong ({", ".join(found) or "none"}): write "|| x == 0"')
 sys.exit(0 if ok else 1)

@@ -1518,7 +1518,7 @@ int main(void)
                 else if (dy) tryUnlock(px, py + dy * 8);
                 /* leaning on a block in one direction pushes it (web tryPush) */
         PROF(25);
-                if (!b && (!dx || !dy)) tryPush();
+                if (!b && (dx == 0 || dy == 0)) tryPush();
                 else notPushing();
         PROF(26);
                 checkExits();

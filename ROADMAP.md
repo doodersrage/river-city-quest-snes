@@ -236,3 +236,16 @@ A bonus dungeon of about six rooms: valves raise and lower the water, the dance 
 - What newer rooms save is at the end of the extension block, at lengths that don't change either (SVX_*, 38 bytes: 16 rooms, 2 areas, 16 chests, 8 links, 8 pickups). New rooms, areas and so on must be added after the ones there are. A list too long for its place doesn't compile (src/save.c, svFit*; checked that 816-tcc does stop).
 - tools/savefixture.py makes a save with a ROM, with a value of its own in every field that can hold one; tools/saves/ has the released stage 20 game's (42 fields). Add one for each release. The play test loads every save there, checks that the new space is empty in it, and saves and loads the new space.
 - Play test: the Rocketts Landing walk keeps enemies away and looks only when nothing is moving or left to load (a crab's hit in the last frames had an edge loading); the ROM with the stage 13 bug still fails it. At Forest Hill it tries another keg if the rubble's still there.
+
+## Stage 22b: "|| !", which 816-tcc compiles wrong (branch stage22b)
+
+- **The rule:** in an `||`, a `!` on anything but the first item is compiled wrong, with any kind of variable or a call, in an `if` or as a value: `a || !b` is false whenever a is true. (It isn't only `!a || !b`, or only u8 locals.) Right: `!a || b`, `&& !b`, `!=`, and `|| b == 0`. Found by compiling 158 conditions into a throwaway ROM and trying every input of each.
+- **tools/romcheck.py, which CI runs, fails on any `|| !` in src/.** There were six, all in the released game:
+  - *Awards:* each one you had was given again every 200 frames, with its banner and its sound (awardTick).
+  - *Push blocks* only went left and right (`!dx || !dy` in the main loop).
+  - *The curator's paintings* were out from the start of a new game, and came back after the quest (paintSpawn).
+  - *The grappling hook's* head stayed on the screen once it was back (drawHook).
+  - *checkCleared* marked boss rooms cleared with the boss there, and did a cleared room's changes again every step.
+  - *Pinball* (pinSeg) is kept as the compiler had it, written out as `if (d == 0)`: with the condition put right the play test's games went wrong (1,300 points and 1,706 flips in two of them, as if the ball was stuck). The table seems to be tuned to it.
+- **Play test:** a check for each of the five that were fixed. All five fail on the ROM from before, and nothing else does.
+- Worth a look: blocks that go up and down may open other ways through the block puzzles, or be pushed where they can't be got back. Coming back into a room puts its blocks where they started, or on their switches if it's solved (blocksLoad), so that isn't for good. Not checked room by room: whether a block can shut the hero in.
