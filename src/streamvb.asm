@@ -474,6 +474,9 @@ streamSetTs:
 
 ;---------------------------------------------------------------------------------
 ; void streamVBlank(void)  -- from rcqVBlank, right after WaitForVBlank
+.ifndef STROOM_END
+.define STROOM_END 258
+.endif
 streamVBlank:
     ; stage 16: with the screen on, each copy first checks the beam is still in VBlank with room for it
     ; (scanline 225-257); what doesn't fit moves to the front of its queue for the next VBlank. A real PPU drops
@@ -658,7 +661,7 @@ stRoom:
     rep #$20
     cmp.w #225
     bcc stRoomNo
-    cmp.w #258
+    cmp.w #STROOM_END
     bcs stRoomNo
     sec
     rts

@@ -19,6 +19,12 @@
 #define CHUNK 16 /* tiles of an edge loaded a frame (walking: an edge every 2.7 frames; the bike: every 2) */
 #define WRQ 96
 #define UPQ 96
+/* stage 16: with the screen on, a frame's queue is kept small enough to go in one VBlank on a real SNES (a tile
+   copy with its setup is about a scanline (measured: 1.0 a tile, 0.26 a word, 2 to start), and VBlank leaves about
+   28 for it); streamVBlankBudget sends the whole queue or none of it, so a word never goes before its tile.
+   Walking needs about 8 tiles and 31 words a frame at most. */
+#define FRAME_UP 10
+#define FRAME_WR 28
 
 extern u16 sGrid[], sSlotOf[], sRef[], sFree[], gridRow[];
 extern u16 upAddr[], upDst[], tsAddr[];
@@ -58,9 +64,32 @@ static void queueUp(u16 id, u16 slot)
     upN = n + 1;
 }
 
-/* from rcqVBlank (src/streamvb.asm checks the beam before each copy itself now, and keeps what doesn't fit) */
+/* from rcqVBlank: the whole queue if it fits what's left of VBlank, else none of it this time (the scroll always
+   goes). Split, a tilemap word could go before the tile it shows. (src/streamvb.asm still checks the beam before
+   each copy, as a last guard.) */
+#ifdef STREAMPROF
+u16 spU[32], spW[32], spL[32];
+#endif
+extern u8 mirrorINIDISP;
+static u8 skipN;
 void streamVBlankBudget(void)
 {
+    u16 l, need;
+    if (!(mirrorINIDISP & 0x80))
+    {
+        l = vlineNow();
+        need = upN + (upN >> 3) + (wrN >> 2) + (wrN >> 4) + 3;   /* (the measured cost and an eighth) */
+        if ((l < 225 || l + need > 257) && skipN < 3)
+        {
+            skipN++;
+            return;   /* (the scroll waits too: moved on its own it would show the edge not loaded yet) */
+        }
+        /* (after three frames waiting, it goes anyway: the assembly checks the beam before each copy) */
+    }
+    skipN = 0;
+#ifdef STREAMPROF
+    { extern u16 spU[32], spW[32], spL[32]; static u8 spK; u16 a = vlineNow(), uu = upN, ww = wrN; streamVBlank(); spU[spK] = uu; spW[spK] = ww; spL[spK] = vlineNow() - a; spK = (spK + 1) & 31; return; }
+#endif
     streamVBlank();
 }
 
@@ -136,8 +165,10 @@ void streamFull(void)
    returns how many */
 static u16 opStep(u16 n)
 {
-    u16 len = opK <= 2 ? LH : LW, m = len - opI, room = WRQ - wrN;
-    if (UPQ - upN < room) room = UPQ - upN;
+    u16 len = opK <= 2 ? LH : LW, m = len - opI, room, cu = sBlank ? UPQ : FRAME_UP, cw = sBlank ? WRQ : FRAME_WR;
+    room = wrN < cw ? cw - wrN : 0;
+    if (upN >= cu) room = 0;
+    else if (cu - upN < room) room = cu - upN;
     if (n > m) n = m;
     if (n > room) n = room;
     if (!n) return 0;
@@ -243,7 +274,7 @@ static u8 cellNow(u8 cx, u8 cy, u16 meta)
     {
         opFinish();
         if (!sBlank)
-            if (opK || upN + 16 > UPQ || wrN + 16 > WRQ) return 0;
+            if (opK || upN + 16 > FRAME_UP || wrN + 16 > FRAME_WR) return 0;
         cellRows(x0, y0, 0);
     }
     sGrid[cy * sCW + cx] = meta;
