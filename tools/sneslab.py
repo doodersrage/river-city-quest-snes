@@ -68,6 +68,65 @@ class Lab:
     def screenshot(self, path):
         Image.fromarray(self.emu.get_screen()).save(path)
 
+    # ---------- the streamed map ----------
+    def vram_wram(self):
+        """Copies of VRAM and WRAM, out of a snes9x save state."""
+        st = self.emu.get_state()
+        o = st.index(b'VRA:065536:') + 11
+        v = st[o:o + 65536]
+        o = st.index(b'RAM:131072:', o + 65536) + 11
+        return v, st[o:o + 131072]
+
+    def stream_errors(self):
+        """Stand still first. Check the 35x31 tiles src/stream.c has loaded: (slots whose use count is wrong, wrong
+        tilemap words, tiles whose pixels in VRAM aren't the map's). All 0 when the stream is right."""
+        v, r = self.vram_wram()
+        base = {n: self.sym[n] - 0x7E0000 for n in ('sL', 'sT', 'stTW', 'stTH', 'tsAddr', 'tsBank', 'stMetaAddr',
+                'stMetaBank', 'sGrid', 'gridRow', 'ringSlot', 'sRef')}
+
+        def w(n, i=0):
+            o = base[n] + 2 * i
+            return r[o] | r[o + 1] << 8
+        if not hasattr(self, 'romdata'):
+            self.romdata = open(self.rom, 'rb').read()
+        rom = self.romdata
+
+        def at(bank, addr):
+            return (bank & 0x7F) * 0x8000 + (addr & 0x7FFF)
+        ts = [at(r[base['tsBank'] + k], w('tsAddr', k)) for k in (0, 1)]
+        meta = at(r[base['stMetaBank']], w('stMetaAddr'))
+        uses, words, tiles = [0] * 1024, 0, 0
+        for ty in range(w('sT'), w('sT') + 31):
+            for tx in range(w('sL'), w('sL') + 35):
+                slot = w('ringSlot', (ty & 63) << 6 | (tx & 63))
+                uses[slot] += 1
+                if tx >= w('stTW') or ty >= w('stTH') or not slot:
+                    continue
+                cell = w('sGrid', w('gridRow', ty >> 2) // 2 + (tx >> 2))
+                m = meta + cell * 32 + ((ty & 3) * 4 + (tx & 3)) * 2
+                mw = rom[m] | rom[m + 1] << 8
+                a = (0x4000 + ((ty & 32) << 6) + ((tx & 32) << 5) + ((ty & 31) << 5) + (tx & 31)) * 2
+                if (v[a] | v[a + 1] << 8) != ((mw >> 1 & 0x1C00) | (mw & 0xC000) | slot):
+                    words += 1
+                if w('sRef', slot) < 0x4000:   # (the animated tiles change)
+                    t = ts[(mw & 0x7FF) >> 10] + (mw & 0x3FF) * 32
+                    tiles += v[slot * 32:slot * 32 + 32] != rom[t:t + 32]
+        refs = sum(w('sRef', k) != uses[k] for k in range(1, 1024) if not 0x4000 <= w('sRef', k) < 0x8000)
+        return refs, words, tiles
+
+    def stream_walk(self, legs=(('DOWN', 60), ('UP', 60), ('RIGHT', 90), ('LEFT', 90))):
+        """Walk about, let the map finish loading after each leg, and return the worst stream_errors()."""
+        worst = (0, 0, 0)
+        for d, n in legs:
+            self.run(d, n)
+            self.run(None, 60)
+            for _ in range(300):
+                if not (self.ram('opK') if 'opK' in self.sym else 0): break
+                self.run(None, 1)
+            self.run(None, 4)   # (and the last of the queue goes to VRAM)
+            worst = tuple(map(max, worst, self.stream_errors()))
+        return worst
+
     # ---------- movement ----------
     def map_named(self, name):
         """Map index by its name, from the comments in the generated maps.h."""

@@ -37,6 +37,13 @@ stN      DSB 2           ; (streamReset's byte count)
 gridRow  DSB 64*2        ; byte offset of each row of cells in sGrid
 ringSlot DSB 64*64*2     ; the slot each place in the tilemap ring shows (0: the blank tile), so a drop needs no lookup
 sIdOf    DSB 1024*2      ; the tile (times 2) each slot holds
+; Slots nobody uses any more keep their tile (it may come back, and then needs no copy). They wait here, oldest
+; first, and are only refilled once the never-used slots (sFree) run out. sInOld marks the ones in the queue, so a
+; slot is in it once; one used again meanwhile is passed over when its turn comes.
+sOld     DSB 1024*2      ; the queue of slots (a ring)
+sInOld   DSB 1024*2
+stOldHd  DSB 2           ; its first entry (bytes)
+stOldN   DSB 2           ; and how many
 .ENDS
 
 .RAMSECTION ".streamdp" BANK 0 SLOT 1
@@ -120,10 +127,13 @@ srSlot:
     ldx.w #0
 srRef:
     sta.l sRef,x
+    sta.l sInOld,x
     inx
     inx
     cpx.w #1024*2
     bne srRef
+    sta.l stOldHd
+    sta.l stOldN
     ; the free stack: sFree[i] = s0 - 1 - i
     lda 12,s
     dec a
@@ -219,7 +229,7 @@ stGo:
     lda.b D_PUT
     bne stPutOne
     ; ---- drop: one use less of the slot shown there ----
-    tax
+    ldx.b D_RI              ; (not tax: A holds D_PUT, 0, here, and every drop read ring place 0)
     lda.l ringSlot,x
     beq stDN
     sta.b D_SLOT
@@ -229,16 +239,21 @@ stGo:
     dec a
     sta.l sRef,x
     bne stDN
-    lda.l sIdOf,x           ; nobody uses the slot: forget its tile, and back on the free stack
-    tax
-    lda.w #0
-    sta.l sSlotOf,x
-    lda.b D_FT
+    lda.l sInOld,x          ; nobody uses the slot: it keeps its tile, and joins the queue to be refilled
+    bne stDN
+    inc a
+    sta.l sInOld,x
+    lda.l stOldN
     asl a
+    clc
+    adc.l stOldHd
+    and.w #2047
     tax
     lda.b D_SLOT
-    sta.l sFree,x
-    inc.b D_FT
+    sta.l sOld,x
+    lda.l stOldN
+    inc a
+    sta.l stOldN
 stDN:
     jmp stNext
 stPutOne:
@@ -294,12 +309,39 @@ stIn:
     lda.l sSlotOf,x
     bne stHave
     lda.b D_FT
-    beq stOut               ; (no slot left: draw the blank tile)
+    beq stOldest
     dec a
     sta.b D_FT
     asl a
     tax
-    lda.l sFree,x           ; sFree[top]
+    lda.l sFree,x           ; sFree[top]: a slot not used yet
+    bra stGotSlot
+stOldest:
+    lda.l stOldN
+    bne +
+    jmp stOut               ; (no slot left: draw the blank tile)
++   dec a
+    sta.l stOldN
+    lda.l stOldHd
+    tax
+    inc a
+    inc a
+    and.w #2047
+    sta.l stOldHd
+    lda.l sOld,x
+    sta.b D_SLOT
+    asl a
+    tax
+    lda.w #0
+    sta.l sInOld,x
+    lda.l sRef,x
+    bne stOldest            ; (used again since: not free)
+    lda.l sIdOf,x
+    tax
+    lda.w #0
+    sta.l sSlotOf,x         ; its old tile is forgotten only now
+    lda.b D_SLOT
+stGotSlot:
     ldx.b D_ID
     sta.l sSlotOf,x
     sta.b D_SLOT

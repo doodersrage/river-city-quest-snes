@@ -917,6 +917,12 @@ walk((10, 12)); lab.face('right'); x0 = lab.pos[0]; lab.press('B', 1); lab.run(N
 lab.screenshot(f'{out}/38-dash.png'); lab.run(None, 20)
 check(lab.pos[0] - x0 > 40, f'B dashes ({lab.pos[0] - x0} px)')
 travel(lab, N('Rocketts Landing'), close_box)
+_st = lab.emu.get_state()
+lab.run(None, 30)
+_e = lab.stream_walk()
+check(lab.map == N('Rocketts Landing') and _e == (0, 0, 0), f"stage 16: walking Rocketts Landing, the streamed map's slot counts, words and tiles stay right (wrong: {_e})")
+lab.emu.set_state(_st)
+lab.run(None, 1)
 for _ in range(4):
     talk2((20, 11), 'up')
     if lab.ram('hasBike'): break

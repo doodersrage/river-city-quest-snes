@@ -5,8 +5,9 @@
    it can change as chests open and bushes go), a table of metatiles (ROM, 16 tilemap words each) and its tiles
    (ROM: up to 2,048, more than BG1's 1,024 slots). So only what's on screen is in VRAM: the tilemap is a 64x64
    ring that holds the 33x29 tiles around the camera, and each slot of the tile cache counts the loaded tiles using
-   it. Moving a tile's width loads a column (or row) and drops the one leaving; a tile that isn't cached takes a
-   free slot and is copied in at the next VBlank (src/streamvb.asm). 33x29 tiles can use at most 957 different
+   it. Moving a tile's width loads a column (or row) and drops the one leaving; a tile nobody uses any more keeps
+   its slot until it's needed (never-used slots go first, then the longest unused). A tile that isn't cached takes a
+   slot and is copied in at the next VBlank (src/streamvb.asm). 33x29 tiles can use at most 957 different
    tiles, so the cache can't run out, short of a map pinning many animated tiles (then a blank tile is drawn).
 
    Map words: bits 0-10 the tile, 11-13 the palette, 14-15 the flips. */
@@ -132,8 +133,8 @@ u16 streamPin(u16 first, u16 count)
 
 /* forced blank: the whole loaded area, from the camera */
 static u16 tgtL, tgtT;   /* where the loaded area should be: one tile up and left of the camera's */
-static u8 opK;           /* the edge being loaded: 0 none, 1 east (sL goes up), 2 west, 3 south, 4 north */
-static u16 opI;          /* how much of it is done */
+u8 opK;                  /* the edge being loaded: 0 none, 1 east (sL goes up), 2 west, 3 south, 4 north */
+u16 opI;                 /* how much of it is done */
 
 static void target(void)
 {
