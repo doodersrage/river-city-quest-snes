@@ -225,7 +225,14 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 
 A bonus dungeon of about six rooms: valves raise and lower the water, the dance hall upstairs, and the Pump Engine (flood its boiler, hit it while it cools), with a new reward. The main story doesn't change.
 
-1. **Saves first.** A save holds lists as long as MAP_COUNT, AREA_COUNT, CHEST_COUNT, LINK_COUNT and PICKUP_COUNT, with everything else after them, so more rooms would move it all and break every save. Those lists keep today's lengths in the save; the Pump House's own go at the end of the extension block. A save made by the released ROM must load in the play test.
+1. **Saves first: done, stage 22.**
 2. **A tool of its own for the new rooms.** tools/snesconv.py writes all 79 maps from the web game's export, which isn't in this repo.
 3. **One water room** (see-through, rippling water that rises and falls), tried on the console before the rest.
 4. The other rooms, the boss and the reward; then the way in after the Vampire, the text in both languages, and the building's history checked before any of it is written.
+
+## Stage 22: rooms can be added without breaking saves (branch stage22)
+
+- The lists in the middle of a save (rooms, braziers, keys, chests, links, pickups, journal, fish, photos) were as long as the game's counts, so one more room moved everything after them and the checksum: tried on purpose, the title showed a good save's slot as empty. They now keep the released game's lengths for good (SV_* in src/game.h).
+- What newer rooms save is at the end of the extension block, at lengths that don't change either (SVX_*, 38 bytes: 16 rooms, 2 areas, 16 chests, 8 links, 8 pickups). New rooms, areas and so on must be added after the ones there are. A list too long for its place doesn't compile (src/save.c, svFit*; checked that 816-tcc does stop).
+- tools/savefixture.py makes a save with a ROM, with a value of its own in every field that can hold one; tools/saves/ has the released stage 20 game's (42 fields). Add one for each release. The play test loads every save there, checks that the new space is empty in it, and saves and loads the new space.
+- Play test: the Rocketts Landing walk keeps enemies away and looks only when nothing is moving or left to load (a crab's hit in the last frames had an edge loading); the ROM with the stage 13 bug still fails it. At Forest Hill it tries another keg if the rubble's still there.

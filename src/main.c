@@ -28,7 +28,7 @@ u8 mapW, mapH;
 u8 *doors;    /* count, then tx, ty, target map, need */
 u8 *chests;   /* count, then tx, ty, id, effect, amount, text, 4 tilemap words */
 u8 retMap, retX, retY; /* where an interior's exit leads */
-u8 chestOpen[(CHEST_COUNT + 7) / 8];
+u8 chestOpen[SV_CHESTB + SVX_CHESTB];
 
 u8 *bushes;   /* count, then tx, ty, 4 tilemap words of cut ground */
 u8 colRam[COL_STRIDE * 22]; /* the collision grid, copied to RAM so cut bushes open up */

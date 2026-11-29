@@ -731,7 +731,8 @@ check(lab.map == N('Manchester'), 'paddle across the James to Manchester')
 check(song() in ('south', 'night'), f'south of the river, its own theme (or the night theme after dark) ({song()})')
 travel(lab, N('Forest Hill Park'), close_box)
 for _ in range(3):
-    equip(2); walk((22, 9)); lab.face('up'); lab.press('B', 2); walk((22, 12)); lab.run(None, 90)
+    equip(2); walk((22, 9)); lab.face('up'); lab.wait_ready(); lab.press('B', 2); walk((22, 12)); lab.run(None, 90)
+    if lab.ram('colRam', 1, False, 8 * 32 + 22) == 1: continue   # (the rubble's still there: another keg)
     walk((22, 8)); lab.run('UP', 20); lab.run(None, 30)
     if lab.ram('hasCarkey'): break
 lab.screenshot(f'{out}/23-carillon-key.png'); close_box()
@@ -1976,4 +1977,33 @@ row = box_row(2) + box_row(3) + box_row(4)
 check(any(w in row for w in (' el ', 'la ', ' de ', ' en ', ' que ')), f'reading it: Spanish text ({row.strip()!r})')
 lab.screenshot(f'{out}/110-que-sigue.png')
 close_box()
+
+# Stage 22: a save from each released ROM (tools/savefixture.py makes them) still loads, every field in its place,
+# and what the rooms added since save comes back too. Last: it puts another game's save in the cartridge.
+import glob
+import savefixture
+NEW_SPACE = {'roomFlags': (79, 16), 'roomBraz': (79, 16), 'keys': (8, 2), 'chestOpen': (6, 2), 'linkOpen': (3, 1), 'pickupGot': (2, 1)}
+def new_space():
+    return {n: [lab.ram(n, 1, False, a + i) for i in range(k)] for n, (a, k) in NEW_SPACE.items()}
+def cartridge(save):
+    lab.power_cycle()
+    for i, v in enumerate(save): lab.data.memory.assign(0x700000 + i, '|u1', v)
+    savefixture.continue_slot1(lab)
+_saves = sorted(glob.glob(f'{root}/tools/saves/*.srm'))
+check(len(_saves) > 0, f'stage 22: saves from released ROMs to try ({len(_saves)})')
+for _f in _saves:
+    _want = json.load(open(_f[:-4] + '.json'))
+    cartridge(open(_f, 'rb').read())
+    _got = savefixture.read(lab)
+    _bad = [n for n in _want if _got[n] != _want[n]]
+    check(lab.ram('saveSlot') == 1 and not _bad, f'stage 22: the {os.path.basename(_f)[:-4]} save loads, {len(_want)} fields right (wrong: {_bad})')
+    check(not any(any(v) for v in new_space().values()), 'stage 22: with nothing in what newer rooms save')
+_x, _want = 1, {}
+for _n, (_a, _k) in NEW_SPACE.items():
+    _want[_n] = list(range(_x, _x + _k)); _x += _k
+    for i, v in enumerate(_want[_n]): lab.poke(_n, v, _a + i)
+close_box()
+travel(lab, N('Carytown'), close_box); lab.run(None, 120)   # (arriving saves)
+lab.power_cycle(); savefixture.continue_slot1(lab)
+check(lab.ram('saveSlot') == 1 and new_space() == _want, 'stage 22: what newer rooms save comes back after a power cycle')
 sys.exit(0 if ok else 1)

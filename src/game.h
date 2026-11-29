@@ -91,6 +91,22 @@ void boomVBlank(void);
 #define VRAM_OBJ_CHR 0x6000
 
 /* roomFlags bits */
+/* Stage 22: what a save holds. The lists in the middle of a save keep the lengths they had at stage 20 for good
+   (SV_*, the released game's): a longer one would move everything after it and break every save. What rooms added
+   since need (SVX_*) is at the end of the extension block (src/save.c), at lengths that don't change either. */
+#define SV_MAPS 79
+#define SVX_MAPS 16
+#define SV_AREAS 8
+#define SVX_AREAS 2
+#define SV_CHESTB 6  /* bytes, a bit each, from here on */
+#define SVX_CHESTB 2
+#define SV_LINKB 3
+#define SVX_LINKB 1
+#define SV_PICKB 2
+#define SVX_PICKB 1
+#define SV_LOREB 9
+#define SV_FISH 5
+#define SV_PHOTOB 4
 #define ROOM_CLEARED 1
 #define ROOM_BOSS 2
 #define ROOM_CONTAINER 4

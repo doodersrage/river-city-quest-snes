@@ -178,11 +178,13 @@ class Lab:
         worst = (0, 0, 0)
         for d, n in legs:
             self.run_safe(d, n)   # (not off the map)
-            self.run(None, 60)
-            for _ in range(300):
-                if not (self.ram('opK') if 'opK' in self.sym else 0): break
+            still = 0
+            for f in range(600):   # (no enemies: a crab's hit in the last frames moved the camera, and an edge was loading when we looked)
+                for k in range(6): self.poke('enAlive', 0, k)
                 self.run(None, 1)
-            self.run(None, 4)   # (and the last of the queue goes to VRAM)
+                busy = any(self.ram(n, z) for n, z in (('opK', 1), ('upN', 2), ('wrN', 2), ('kt', 1)) if n in self.sym)
+                still = 0 if busy else still + 1
+                if f >= 60 and still >= 8: break   # (nothing moving and nothing left to load; if it never stops, that's wrong too)
             worst = tuple(map(max, worst, self.stream_errors()))
         return worst
 

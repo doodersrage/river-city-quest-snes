@@ -10,6 +10,16 @@
 #define MAGIC1X 'X'  /* stage 15: the same, then the extension block */
 #define EXT_SIZE 128 /* the extension block: fields added from stage 15 on, the rest zero, so it can grow without moving */
 
+/* a list longer than its place in a save doesn't compile */
+typedef char svFitMaps[(MAP_COUNT <= SV_MAPS + SVX_MAPS) ? 1 : -1];
+typedef char svFitAreas[(AREA_COUNT <= SV_AREAS + SVX_AREAS) ? 1 : -1];
+typedef char svFitChests[(CHEST_COUNT <= (SV_CHESTB + SVX_CHESTB) * 8) ? 1 : -1];
+typedef char svFitLinks[(LINK_COUNT <= (SV_LINKB + SVX_LINKB) * 8) ? 1 : -1];
+typedef char svFitPicks[(PICKUP_COUNT <= (SV_PICKB + SVX_PICKB) * 8) ? 1 : -1];
+typedef char svFitLore[((LORE_COUNT + 7) / 8 == SV_LOREB) ? 1 : -1];
+typedef char svFitFish[(FISH_COUNT == SV_FISH) ? 1 : -1];
+typedef char svFitPhotos[((PHOTO_COUNT + 7) / 8 == SV_PHOTOB) ? 1 : -1];
+
 extern u8 linkOpen[], roomBraz[], photoGot[], fishN[];
 extern u8 shopOwned[2][MAX_SHOP_ITEMS];
 extern u8 retMap, retX, retY;
@@ -56,12 +66,12 @@ static void saveWalk(void)
     sv(&retY, 1);
     sv(&dentMap, 1);
     sv((u8 *)&coins, 2);
-    sv(chestOpen, (CHEST_COUNT + 7) / 8);
-    sv(linkOpen, (LINK_COUNT + 7) / 8);
-    sv(pickupGot, (PICKUP_COUNT + 7) / 8);
-    sv(roomFlags, MAP_COUNT);
-    sv(roomBraz, MAP_COUNT);
-    sv(keys, AREA_COUNT);
+    sv(chestOpen, SV_CHESTB);   /* (the lists' lengths never change: see SV_* in game.h) */
+    sv(linkOpen, SV_LINKB);
+    sv(pickupGot, SV_PICKB);
+    sv(roomFlags, SV_MAPS);
+    sv(roomBraz, SV_MAPS);
+    sv(keys, SV_AREAS);
     sv((u8 *)shopOwned, 2 * MAX_SHOP_ITEMS);
     sv(&hasHook, 1);
     sv(&hasPowder, 1);
@@ -91,14 +101,14 @@ static void saveWalk(void)
     sv(&capBalls, 1);
     sv(&capPowder, 1);
     sv(&goldPaddle, 1);
-    sv(loreRead, (LORE_COUNT + 7) / 8);
+    sv(loreRead, SV_LOREB);
     sv(&hasRod, 1);
     sv(&hasCamera, 1);
     sv(&frogs, 1);
     sv(&frogsDone, 1);
     sv((u8 *)&cards, 2);
-    sv(fishN, FISH_COUNT);
-    sv(photoGot, (PHOTO_COUNT + 7) / 8);
+    sv(fishN, SV_FISH);
+    sv(photoGot, SV_PHOTOB);
     sv((u8 *)miniBest, 16);
     sv((u8 *)&dayClock, 2);
     if (!svExt) return;
@@ -125,6 +135,12 @@ static void saveWalk(void)
         sv(&ngLevel, 1);
         sv(awardGot, 4);
         sv(&eqItemY, 1);   /* stage 18 */
+        sv(roomFlags + SV_MAPS, SVX_MAPS);   /* stage 22: the rooms added since */
+        sv(roomBraz + SV_MAPS, SVX_MAPS);
+        sv(keys + SV_AREAS, SVX_AREAS);
+        sv(chestOpen + SV_CHESTB, SVX_CHESTB);
+        sv(linkOpen + SV_LINKB, SVX_LINKB);
+        sv(pickupGot + SV_PICKB, SVX_PICKB);
         sp = e0 + EXT_SIZE;
     }
 }
