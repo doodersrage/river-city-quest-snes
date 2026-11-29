@@ -259,6 +259,8 @@ void drawBus(void);
 void openQuests(void);
 void openJournal(void);
 void openBus(void);
+void toastNow(const char *s);
+#define OAM_P2 91         /* stage 21: the 2 over player 2's dog */
 void dogStep(void);       /* stage 20: player 2's dog, once a game step (src/home.c) */
 extern u8 dogP2;
 void rideTo(u8 a, u8 b);  /* stage 19: the Mode 7 ride (src/ride.c) */

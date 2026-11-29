@@ -60,7 +60,7 @@ void dogReset(void)
    busy street. The dog stays on the screen: the camera is the hero's. */
 u8 dogP2;
 static u16 p2Last;
-static u8 p2Cool, p2Bark;
+static u8 p2Cool, p2Bark, p2Show;
 #define P2_SPEED 32 /* 2 px a step (the hero walks 1.5) */
 
 static void p2Bite(void)
@@ -108,6 +108,30 @@ static s16 p2Keep(s16 v, s16 lo, s16 hi)
     return v;
 }
 
+/* stage 21: the dog may be right behind the hero, so it starts beside them, where there's room */
+static const s8 p2Dx[4] = {20, -20, 0, 0};
+static const s8 p2Dy[4] = {0, 0, 20, -20};
+static void p2Join(void)
+{
+    u8 k;
+    s16 x, y;
+    for (k = 0; k < 4; k++)
+    {
+        x = px + p2Dx[k];
+        y = py + p2Dy[k];
+        if (boxSolid(x, y)) continue;
+        if (x < camX + 8) continue;
+        if (x > camX + 120) continue;
+        if (y < camY + 16) continue;
+        if (y > camY + 108) continue;
+        dogX = x << 4;
+        dogY = y << 4;
+        break;
+    }
+    p2Show = 180;
+    burst(dogX >> 4, (dogY >> 4) - 4, 6, FX_PUFF);
+}
+
 void dogStep(void)
 {
     u16 pad = padsCurrent(1), pressed = pad & ~p2Last;
@@ -127,11 +151,13 @@ void dogStep(void)
         p2Cool = 0;
         p2Bark = 0;
         sfx(SFX_JING);
-        toast(dogP2 ? "PLAYER 2 IS THE DOG!" : "THE DOG FOLLOWS YOU AGAIN.");
+        toastNow(dogP2 ? "PLAYER 2 IS THE DOG!" : "THE DOG FOLLOWS YOU AGAIN.");
+        if (dogP2) p2Join();
     }
     if (!dogP2) return;
     if (p2Cool) p2Cool--;
     if (p2Bark) p2Bark--;
+    if (p2Show) p2Show--;
     if (pad & KEY_LEFT) vx = -P2_SPEED;
     else if (pad & KEY_RIGHT) vx = P2_SPEED;
     if (pad & KEY_UP) vy = -P2_SPEED;
@@ -262,10 +288,29 @@ static void dogTick(void)
     if (d > 220 * 16) dogReset(); /* left behind: it catches up */
 }
 
+/* a 2 over the dog when player 2 takes it, and over the hero's head while the hero hides it */
+static void p2Mark(void)
+{
+    s16 x = dogX >> 4, y = dogY >> 4;
+    u8 hid = 0;
+    if (!dogP2)
+    {
+        sprHide(OAM_P2);
+        return;
+    }
+    if (ABS(x - px) < 10)
+        if (ABS(y - py) < 12) hid = 1;
+    if (hookSt) hid = 0;
+    if (hid) sprPut(OAM_P2, 0, SX(px) - 4, SY(py) - 30, 3, 0, HUD_DIGIT + 2, PAL_HUD);
+    else if (p2Show) sprPut(OAM_P2, 0, SX(x) - 4, SY(y) - 24, 3, 0, HUD_DIGIT + 2, PAL_HUD);
+    else sprHide(OAM_P2);
+}
+
 static void dogDraw(void)
 {
     s16 sx, sy;
     u16 t;
+    p2Mark();
     if (!dogName || hookSt)
     {
         if (dogName) return;
@@ -682,6 +727,7 @@ void homeReset(void)
 {
     u8 k;
     dogP2 = 0;
+    p2Show = 0;
     p2Last = 0xFFFF; /* nothing held at the start counts as a press */
     for (k = 0; k < 4; k++) secretGot[k] = 0;
     for (k = 0; k < 5; k++) foodN[k] = 0;

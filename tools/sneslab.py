@@ -186,6 +186,15 @@ class Lab:
             worst = tuple(map(max, worst, self.stream_errors()))
         return worst
 
+    def banner(self):
+        """The banner on the screen: BG3's row 25, read from VRAM (the game's own copy may not have been drawn)."""
+        v, s = self.vram_wram()[0], ''
+        for c in range(32):
+            a = (0x5800 + 25 * 32 + c) * 2
+            tile = (v[a] | v[a + 1] << 8) & 0x3FF
+            s += chr(tile + 31) if 1 <= tile < 96 else ' '
+        return s.strip()
+
     # ---------- movement ----------
     def map_named(self, name):
         """Map index by its name, from the comments in the generated maps.h."""
@@ -294,6 +303,13 @@ class Lab:
                         self.run_safe('DOWN' if y >= ay else 'UP', 16)
                         self.run(None, 90)
                         break
+            # someone out for a walk, standing where we're going: give them room, and time to move on
+            for k in range(self.ram('npcCount')):
+                ax, ay = self.ram('npcX', 2, True, k), self.ram('npcY', 2, True, k)
+                if abs(ax - x) < 20 and abs(ay - y) < 20:
+                    self.run_safe('DOWN' if y >= ay else 'UP', 16)
+                    self.run(None, 150)
+                    break
             # something in the way: an animal close by gets the paddle, otherwise wait for traffic
             x, y = self.pos
             near = [k for k in range(self.ram('enCount')) if self.enemy(k)['alive']

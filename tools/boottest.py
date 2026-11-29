@@ -1207,6 +1207,7 @@ if lab.ram('birdSt', 1, False, 0) != 0:   # we startled it on the way here: put 
 bird = (lab.ram('birdX', 2, True, 0) >> 4, lab.ram('birdY', 2, True, 0) >> 4)
 check(lab.ram('birdSt', 1, False, 0) == 0, f'a pigeon sits on Broad Street {bird}')
 walk((bird[0] // 16, bird[1] // 16 - 2))
+lab.steer_to(bird[0], lab.pos[1], 60)   # (straight above it, not half behind what's beside it)
 for _ in range(30):
     if lab.ram('birdSt', 1, False, 0): break
     lab.run('DOWN', 2)
@@ -1820,8 +1821,13 @@ _d = abs((lab.ram('dogX', 2, True) >> 4) - lab.pos[0]) + abs((lab.ram('dogY', 2,
 check(lab.ram('oamShown', 1, False, 64) != 0 and _d < 48, f'the dog follows you ({_d} px away)')
 # Stage 20: player 2 is the dog
 _h = lab.pos
-lab.run2('START', 3); lab.run(None, 5)
+for _n, _v in (('dogX', _h[0] * 16), ('dogY', _h[1] * 16)):   # (right behind the hero)
+    lab.poke(_n, _v & 0xFF, 0); lab.poke(_n, (_v >> 8) & 0xFF, 1)
+lab.run2('START', 3); lab.run(None, 12)
 check(lab.ram('dogP2') == 1 and not lab.ram('boxState'), 'stage 20: START on the second pad takes the dog')
+_d = abs((lab.ram('dogX', 2, True) >> 4) - _h[0]) + abs((lab.ram('dogY', 2, True) >> 4) - _h[1])
+check(lab.banner() == 'PLAYER 2 IS THE DOG!' and _d >= 16 and lab.ram('oamShown', 1, False, 91) == 1,
+      f'stage 21: the banner says so ({lab.banner()!r}), and the dog is out from behind the hero ({_d} px) with a 2 over it')
 for k in range(6): lab.poke('enAlive', 0, k)
 _x = lab.ram('dogX', 2, True) >> 4
 lab.run2('LEFT', 15)
@@ -1841,6 +1847,14 @@ for k in range(10):
     if lab.ram('pkKind', 1, False, k) in (1, 2): lab.poke('pkKind', 0, k)   # (what it dropped: the next check counts coins)
 lab.run2('START', 3); lab.run(None, 5)
 check(lab.ram('dogP2') == 0, 'stage 20: START again and it follows you')
+lab.run(None, 12)
+_s = [lab.banner()]
+for _ in range(400):   # (the first one was still up: it comes back after this one)
+    for k in range(6): lab.poke('enAlive', 0, k)
+    lab.run(None, 1)
+    if lab.banner() and lab.banner() != _s[-1]: _s.append(lab.banner())
+check(_s[0] == 'THE DOG FOLLOWS YOU AGAIN.' and not lab.ram('oamShown', 1, False, 91) and (len(_s) > 1 or not lab.ram('toastQN')),
+      f'stage 21: and the banner changes at once, the others after it ({_s})')
 o = owIdx[lab.map]
 coins = lab.ram('coins', 2)
 poke16('px', secX[o] * 16 + 8); poke16('py', secY[o] * 16 + 8); lab.run(None, 10)

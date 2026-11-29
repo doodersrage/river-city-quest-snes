@@ -202,7 +202,7 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 
 - With a dog, **START on the second pad** takes it over, and again lets it follow you (src/home.c dogStep). The D-pad moves it, A, B or Y bite (as its own bite: not bosses), X, L or R bark (small foes within 44 px freeze for a second, not ghosts; every 150 steps), and it fetches coins and hearts. Nothing is saved, and with no second pad nothing changes.
 - dogStep runs once a game step, like the hero's moves, so it keeps its 2 px a step on a busy street (dogTick, the dog on its own, is once a picture). Walls stop it (boxSolid; dragged into one by the camera, it can walk out). It stays on the screen: the camera is the hero's, so there's nothing more to stream.
-- Still to do: make it plainer that player 2 has joined (the dog can be behind the hero, and another banner can take the message's place).
+- Making it plainer that player 2 has joined: stage 21.
 - **Play test:** `run2` holds buttons on the second pad. The script now waits for a map and its song to load before SELECT, backs out of the lists with B (A opens what's on them), goes into the First Friday night with full hearts, closes a text box before it moves out of the car's way, and steps back from a car that has stopped for it. Each was the script, not the game; the one that looked like a bug, a faint near the end, was played again with every hit logged: bats, ghosts and a scooter, with nobody playing the dog.
 
 ## Stage 19b: the bus ride, finished (branch stage19b, on top of stage 20)
@@ -214,3 +214,18 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 - **Haze:** HDMA channel 6 sets the fixed colour down the screen (added to the map; taken off at night), from one of 8 tables by how far it's tilted. rideEnd turns the colour math off before the game's own comes back. The ride shows no rain or snow.
 - **Play test:** the bus's and the letters' sprites during the ride, and no letters left in OAM after it (the same check finds all of them during it).
 - The stage 19b ROM (e0bb4be, with stages 17 to 20 in it) was tried on the console before the merge into main: it looks and works well.
+
+## Stage 21: player 2 is easy to see, and banners take turns (branch stage21)
+
+- **Fixed (older than co-op): a banner that came while another was up never showed.** toast() changed the text but left toastShown set, so the row wasn't drawn again: an award could be missed. Now up to three wait their turn (src/calendar.c). toastNow shows one at once (the co-op messages, which answer a button); the one it interrupts comes back after it if there's room.
+- **Player 2 joining:** the dog starts beside the hero, where there's room, with a puff, and a 2 is over it for three seconds (OAM 91); while the hero hides the dog, the 2 is over the hero's head.
+- **Play test:** `banner()` reads the row from VRAM, since the game's own copy may not have been drawn. The script lines up with the pigeon (a solid cell beside it held the hero 32 px away; it flies off within 30), and gives a townsperson in the way room and time.
+
+## Next: the Byrd Park Pump House (SNES only, after the Vampire)
+
+A bonus dungeon of about six rooms: valves raise and lower the water, the dance hall upstairs, and the Pump Engine (flood its boiler, hit it while it cools), with a new reward. The main story doesn't change.
+
+1. **Saves first.** A save holds lists as long as MAP_COUNT, AREA_COUNT, CHEST_COUNT, LINK_COUNT and PICKUP_COUNT, with everything else after them, so more rooms would move it all and break every save. Those lists keep today's lengths in the save; the Pump House's own go at the end of the extension block. A save made by the released ROM must load in the play test.
+2. **A tool of its own for the new rooms.** tools/snesconv.py writes all 79 maps from the web game's export, which isn't in this repo.
+3. **One water room** (see-through, rippling water that rises and falls), tried on the console before the rest.
+4. The other rooms, the boss and the reward; then the way in after the Vampire, the text in both languages, and the building's history checked before any of it is written.
