@@ -813,8 +813,9 @@ check(clear_room() and lab.ram('roomFlags', 1, False, lab.map) & 16, 'a second v
 lab.walk_to_cell(12, 3); lab.face('up'); lab.press('A', 60); close_box()
 lab.screenshot(f'{out}/32-fern-gully.png')
 lab.walk_to_cell(7, 1)
-for _f in range(100):
+for _f in range(300):   # (the boss's song takes a moment to load: stage 16's has echo and more samples)
     lab.run('UP' if _f < 40 else None, 1)
+    if _f > 40 and lab.map == lab.map_named('Under the Dome') and lab.ram('boxState'): break
 check(lab.map == lab.map_named('Under the Dome') and lab.ram('boxState'), 'the gate opens Under the Dome')
 lab.screenshot(f'{out}/33-titan-arum.png'); close_box()
 shot = False
@@ -921,6 +922,7 @@ for _ in range(4):
     if lab.ram('hasBike'): break
 check(lab.ram('hasBike'), 'the Trail Cyclist at Rocketts Landing hands over a bicycle')
 walk((6, 12)); lab.press('B', 2)
+for k in range(6): lab.poke('enAlive', 0, k)   # (a crab in the way bumps you back)
 moved = frames = 0
 for _ in range(60):
     x0 = lab.pos[0]; lab.run('RIGHT', 1)
