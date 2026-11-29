@@ -18,11 +18,20 @@ sSlotOf  DSB 2048*2      ; the VRAM slot holding each of the map's tiles (0: non
 sRef     DSB 1024*2      ; how many loaded cells use each slot ($4000 and up: pinned, the animated tiles)
 sFree    DSB 1024*2      ; free slots, a stack
 upAddr   DSB UPQ*2       ; tile uploads: source address in its bank,
-upBank   DSB UPQ         ; the bank,
+upBank   DSB UPQ*2       ; the bank (a word each),
 upDst    DSB UPQ*2       ; and the VRAM word address
-wrAddr   DSB WRQ*2       ; tilemap writes: VRAM word address
-wrVal    DSB WRQ*2       ; and the word
+wrVal    DSB WRQ*2       ; tilemap words to write, in runs, a DMA each:
+rnAddr   DSB WRQ*2       ; a run's VRAM word address,
+rnSrc    DSB WRQ*2       ; where its words are in wrVal,
+rnLen    DSB WRQ*2       ; its bytes,
+rnDX     DSB WRQ*2       ; and 1 for a row, 0 for a column
+rnN      DSB 2
+rnHead   DSB 2           ; the first run not sent yet (times 2)
+rnNext   DSB 2           ; the address that would carry on the last run
+stRnEnd  DSB 2
 upN      DSB 2
+upHead   DSB 2           ; the first tile not sent yet (times 2)
+stUpEnd  DSB 2
 wrN      DSB 2
 tsAddr   DSB 4           ; the tile set's two 32 KB chunks: address in bank
 tsBank   DSB 2           ; and bank
@@ -48,9 +57,6 @@ stOldN   DSB 2           ; and how many
 
 .RAMSECTION ".streamdp" BANK 0 SLOT 1
 stDP     DSB 48          ; stLine's working state, on the direct page while it runs (see D_* below)
-.ENDS
-.RAMSECTION ".streamvbtmp" BANK $7E SLOT 2
-stBankTmp DSB 2   ; (a byte for the queues' compaction in streamVBlank)
 .ENDS
 
 .ENUM 0
@@ -421,7 +427,6 @@ stQueueUp:
     clc
     adc.b D_T2
     sta.l upAddr,x
-    sep #$20
     lda.l tsBank+1
     bra stQUBank
 stQU0:
@@ -429,21 +434,10 @@ stQU0:
     clc
     adc.b D_T2
     sta.l upAddr,x
-    sep #$20
     lda.l tsBank
 stQUBank:
-    pha
-    rep #$20
-    txa
-    lsr a
-    tax
-    sep #$20
-    pla
+    and.w #$00FF
     sta.l upBank,x
-    rep #$20
-    txa
-    asl a
-    tax
     lda.b D_SLOT
     asl a
     asl a
@@ -458,8 +452,9 @@ stQUFull:
 stQueueWr:
     lda.b D_WN
     cmp.w #WRQ
-    bcs stQWFull
-    asl a
+    bcc +
+    rts                     ; (full)
++    asl a
     tax
     lda.b D_TY
     and.w #32
@@ -487,11 +482,60 @@ stQueueWr:
     and.w #31
     ora.b D_T2
     ora.w #$4000
-    sta.l wrAddr,x
+    sta.b D_T2              ; its VRAM address
+    ; does it carry on the last run? (the same direction, and the next address)
+    lda.b D_WN
+    beq stQWNew
+    lda.l rnNext
+    cmp.b D_T2
+    bne stQWNew
+    lda.l rnN
+    dec a
+    asl a
+    tax
+    lda.l rnDX,x
+    cmp.b D_DX
+    bne stQWNew
+    lda.l rnLen,x
+    inc a
+    inc a
+    sta.l rnLen,x
+    bra stQWVal
+stQWNew:
+    lda.l rnN
+    asl a
+    tax
+    lda.b D_T2
+    sta.l rnAddr,x
+    lda.b D_DX
+    sta.l rnDX,x
+    lda.w #2
+    sta.l rnLen,x
+    lda.b D_WN
+    asl a
+    clc
+    adc.w #wrVal
+    sta.l rnSrc,x
+    lda.l rnN
+    inc a
+    sta.l rnN
+stQWVal:
+    lda.b D_DX
+    bne +
+    lda.w #31               ; (a column: 32 words on)
++   inc a
+    cmp.w #2
+    bne +
+    dec a                   ; (a row: one word on)
++   clc
+    adc.b D_T2
+    sta.l rnNext
+    lda.b D_WN
+    asl a
+    tax
     lda.b D_T
     sta.l wrVal,x
     inc.b D_WN
-stQWFull:
     rts
 
 ;---------------------------------------------------------------------------------
@@ -535,8 +579,10 @@ streamVBlank:
     bne +
     brl stTilesDone
 +   asl a
-    sta.l upN               ; (now the end, counted in words)
-    ldx.w #0
+    sta.l stUpEnd
+    lda.l upHead
+    tax
+    ldy.w #0                ; (tiles since the beam was looked at)
     sep #$20
     lda #$80
     sta.w $2115             ; VRAM: increment after the high byte
@@ -546,131 +592,81 @@ streamVBlank:
     sta.w $4301
     rep #$20
 stTile:
+    dey
+    bpl stTileGo
+    ldy.w #3                ; (a look at the beam every fourth tile: four take about two lines)
     jsr stRoom
-    bcs +
-    brl stTilesLeft
-+   lda.l upDst,x
+    bcs stTileGo
+    txa
+    sta.l upHead            ; the rest next VBlank. No words either: they may name tiles still waiting;
+    brl stNoScroll          ; nor the scroll, which would show them
+stTileGo:
+    lda.l upDst,x
     sta.w $2116
     lda.l upAddr,x
     sta.w $4302
+    lda.l upBank,x
+    sta.w $4304             ; (and the size's low byte, set next)
     lda.w #32
     sta.w $4305
-    txa
-    lsr a
-    tay                     ; Y = entry number, for the byte-wide bank table
-    phx
-    tyx
     sep #$20
-    lda.l upBank,x
-    sta.w $4304
     lda #$01
     sta.w $420B             ; go
     rep #$20
-    plx
     inx
     inx
     txa
-    cmp.l upN
+    cmp.l stUpEnd
     bcc stTile
     lda.w #0
     sta.l upN
-    bra stTilesDone
-stTilesLeft:
-    ; the rest (entries X/2 to the end) to the front; upN = how many
-    ldy.w #0
--   txa
-    cmp.l upN
-    bcs +
-    lda.l upDst,x
-    phx
-    tyx
-    sta.l upDst,x
-    plx
-    lda.l upAddr,x
-    phx
-    tyx
-    sta.l upAddr,x
-    plx
-    phx
-    phy
-    txa
-    lsr a
-    tax                     ; (the byte-wide bank table: entry number)
-    sep #$20
-    lda.l upBank,x
-    sta.l stBankTmp
-    rep #$20
-    tya
-    lsr a
+    sta.l upHead
+stTilesDone:
+    ; ---- tilemap words: one DMA a run (rnHead: the first not sent yet) ----
+    lda.l rnN
+    beq stWordsDone
+    asl a
+    sta.l stRnEnd
+    lda.l rnHead
     tax
     sep #$20
-    lda.l stBankTmp
-    sta.l upBank,x
+    lda #$01
+    sta.w $4300
+    lda #$18
+    sta.w $4301
+    lda #$7F
+    sta.w $4304             ; (wrVal's bank)
     rep #$20
-    ply
-    plx
-    inx
-    inx
-    iny
-    iny
-    bra -
-+   tya
-    lsr a
-    sta.l upN
-    ; (no words either: they may name tiles still waiting)
-    brl stWordsDone
-stTilesDone:
-    ; ---- tilemap words ----
-    lda.l wrN
-    bne +
-    brl stWordsDone
-+   asl a
-    sta.l wrN
-    ldx.w #0
-    sep #$20
-    lda #$80
-    sta.w $2115
-    rep #$20
-stWord:
-    txa
-    and.w #7                ; (a look at the beam every fourth word)
-    bne +
+stRun:
     jsr stRoom
-    bcc stWordsLeft
-+   lda.l wrAddr,x
+    bcs +
+    txa
+    sta.l rnHead            ; the rest next VBlank, and the scroll with it
+    brl stNoScroll
++   sep #$20
+    lda.l rnDX,x
+    eor #$01
+    ora #$80
+    sta.w $2115             ; a row: one word on each time; a column: 32
+    rep #$20
+    lda.l rnAddr,x
     sta.w $2116
-    lda.l wrVal,x
-    sta.w $2118
+    lda.l rnSrc,x
+    sta.w $4302
+    lda.l rnLen,x
+    sta.w $4305
+    sep #$20
+    lda #$01
+    sta.w $420B
+    rep #$20
     inx
     inx
     txa
-    cmp.l wrN
-    bcc stWord
+    cmp.l stRnEnd
+    bcc stRun
     lda.w #0
-    sta.l wrN
-    bra stWordsDone
-stWordsLeft:
-    ldy.w #0
--   txa
-    cmp.l wrN
-    bcs +
-    lda.l wrAddr,x
-    phx
-    tyx
-    sta.l wrAddr,x
-    plx
-    lda.l wrVal,x
-    phx
-    tyx
-    sta.l wrVal,x
-    plx
-    inx
-    inx
-    iny
-    iny
-    bra -
-+   tya
-    lsr a
+    sta.l rnN
+    sta.l rnHead
     sta.l wrN
 stWordsDone:
     ; ---- BG1 scroll (each register takes the low byte, then the high) ----
@@ -683,6 +679,8 @@ stWordsDone:
     sta.w $210E
     lda.l scrY+1
     sta.w $210E
+stNoScroll:
+    sep #$20
     plb
     plp
     rtl

@@ -738,7 +738,8 @@ void settle(void)
 }
 
 /* Stage 13: the screen shows the map at double size, so the camera (in the game's 16 px-cell pixels) spans
-   half the screen: 128 x 112. The stream loads its edges, and sets the scroll in VBlank. */
+   half the screen: 128 x 112. The main loop's streamUpdate, once a picture, loads the edges, keeps the camera
+   inside what's loaded, and sets the scroll for the next VBlank. */
 void updateCamera(void)
 {
     camX = px - SCREEN_W / 4;
@@ -748,7 +749,6 @@ void updateCamera(void)
     if (camX < 0) camX = 0;
     if (camY < 0) camY = 0;
     if (!sLive) streamFull();
-    else streamUpdate();
 }
 
 static const u8 walkFrame[4] = {0, 1, 0, 2}; /* stand, step, stand, the other step */
@@ -1488,6 +1488,7 @@ int main(void)
         PROF(6);
             updateCamera();
         }
+        streamUpdate();   /* (with a window open too: an opened chest shows behind it) */
 
         PROF(7);
         drawHero();

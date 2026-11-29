@@ -61,6 +61,16 @@ class Lab:
             self.emu.set_button_mask(mask, 0)
             self.emu.step()
 
+    def wait_ready(self, limit=240):
+        """Wait until the game takes buttons again: its loop running (a new song stops it while it loads), and the
+        hero not swinging, spinning, dashing, on the hook or knocked back (START and B are ignored then)."""
+        for _ in range(limit):
+            f = self.ram('frameCount', 2)
+            self.run(None, 2)
+            if self.ram('frameCount', 2) != f and not any(self.ram(n) for n in ('atk', 'spin', 'kt', 'hookSt', 'dash')):
+                return True
+        return False
+
     def press(self, button, settle=2):
         self.run(button, 1)
         self.run(None, settle)
@@ -77,9 +87,10 @@ class Lab:
         o = st.index(b'RAM:131072:', o + 65536) + 11
         return v, st[o:o + 131072]
 
-    def stream_errors(self):
+    def stream_errors(self, view=False):
         """Stand still first. Check the 35x31 tiles src/stream.c has loaded: (slots whose use count is wrong, wrong
-        tilemap words, tiles whose pixels in VRAM aren't the map's). All 0 when the stream is right."""
+        tilemap words, tiles whose pixels in VRAM aren't the map's). All 0 when the stream is right.
+        view=True: only the tiles on the screen this frame (the PPU's own scroll), moving or not; no use counts."""
         v, r = self.vram_wram()
         base = {n: self.sym[n] - 0x7E0000 for n in ('sL', 'sT', 'stTW', 'stTH', 'tsAddr', 'tsBank', 'stMetaAddr',
                 'stMetaBank', 'sGrid', 'gridRow', 'ringSlot', 'sRef')}
@@ -96,23 +107,49 @@ class Lab:
         ts = [at(r[base['tsBank'] + k], w('tsAddr', k)) for k in (0, 1)]
         meta = at(r[base['stMetaBank']], w('stMetaAddr'))
         uses, words, tiles = [0] * 1024, 0, 0
-        for ty in range(w('sT'), w('sT') + 31):
-            for tx in range(w('sL'), w('sL') + 35):
-                slot = w('ringSlot', (ty & 63) << 6 | (tx & 63))
+        rows, cols = range(w('sT'), w('sT') + 31), range(w('sL'), w('sL') + 35)
+        if view:
+            st = self.emu.get_state()
+            o = st.index(b'PPU:') + 11
+            sx, sy = int.from_bytes(st[o + 16:o + 18], 'big'), int.from_bytes(st[o + 18:o + 20], 'big')
+            rows, cols = range((sy + 1) >> 3, ((sy + 224) >> 3) + 1), range(sx >> 3, ((sx + 255) >> 3) + 1)
+        for ty in rows:
+            for tx in cols:
+                a = (0x4000 + ((ty & 32) << 6) + ((tx & 32) << 5) + ((ty & 31) << 5) + (tx & 31)) * 2
+                slot = (v[a] | v[a + 1] << 8) & 0x3FF if view else w('ringSlot', (ty & 63) << 6 | (tx & 63))
                 uses[slot] += 1
                 if tx >= w('stTW') or ty >= w('stTH') or not slot:
                     continue
                 cell = w('sGrid', w('gridRow', ty >> 2) // 2 + (tx >> 2))
                 m = meta + cell * 32 + ((ty & 3) * 4 + (tx & 3)) * 2
                 mw = rom[m] | rom[m + 1] << 8
-                a = (0x4000 + ((ty & 32) << 6) + ((tx & 32) << 5) + ((ty & 31) << 5) + (tx & 31)) * 2
                 if (v[a] | v[a + 1] << 8) != ((mw >> 1 & 0x1C00) | (mw & 0xC000) | slot):
                     words += 1
                 if w('sRef', slot) < 0x4000:   # (the animated tiles change)
                     t = ts[(mw & 0x7FF) >> 10] + (mw & 0x3FF) * 32
                     tiles += v[slot * 32:slot * 32 + 32] != rom[t:t + 32]
+        if view:
+            return words, tiles
         refs = sum(w('sRef', k) != uses[k] for k in range(1, 1024) if not 0x4000 <= w('sRef', k) < 0x8000)
         return refs, words, tiles
+
+    def stream_run(self, legs, bike=False):
+        """Run about and look at every frame on show. Returns (frames with a wrong tile, the furthest the camera
+        was behind the hero, in screen pixels, how many frames were looked at)."""
+        bad, lag, n, m = 0, 0, 0, self.map
+        for d, k in legs:
+            for _ in range(k):
+                if bike: self.poke('riding', 1)
+                self.run(d, 1)
+                if self.map != m or self.ram('mirrorINIDISP') != 15 or self.ram('boxState'):
+                    return bad, lag, n
+                n += 1
+                bad += self.stream_errors(True) != (0, 0)
+                x, y = self.pos
+                tx = max(0, min(self.ram('mapW') * 16 - 128, x - 64))
+                ty = max(0, min(self.ram('mapH') * 16 - 112, y - 56))
+                lag = max(lag, 2 * abs(self.ram('camX', 2, True) - tx), 2 * abs(self.ram('camY', 2, True) - ty))
+        return bad, lag, n
 
     def stream_walk(self, legs=(('DOWN', 60), ('UP', 60), ('RIGHT', 90), ('LEFT', 90))):
         """Walk about, let the map finish loading after each leg, and return the worst stream_errors()."""
