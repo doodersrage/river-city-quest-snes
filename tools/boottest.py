@@ -1745,19 +1745,30 @@ check(menu_open(95) and lab.ram('boxState') == 11, 'outdoors, the bus map')
 lab.run(None, 16)
 lab.screenshot(f'{out}/96-bus-map.png')
 lab.press('DOWN', 6)
+def ride_letters():
+    """Slots showing one of the ride's letters: small sprites on tiles 64-93 (everything else there is 16x16)."""
+    return [k for k in range(128) if lab.ram('oamShown', 1, False, k) == 1 and 64 <= lab.ram('oamMemory', 1, False, k * 4 + 2) < 94
+            and not lab.ram('oamMemory', 1, False, k * 4 + 3) & 1]
 def ride(limit=900):
     """Wait out stage 19's Mode 7 ride: frames it was on the screen."""
     n = 0
     for _ in range(limit):
         lab.run(None, 1)
-        if lab.ram('m7On'): n += 1
+        if lab.ram('m7On'):
+            n += 1
+            if n == 60:
+                ride.letters = ride_letters()
+                ride.shown = [lab.ram('oamShown', 1, False, k) for k in range(34)]
+                lab.screenshot(f'{out}/96-mode7-ride.png')
         elif n: break
     lab.run(None, 90)
     return n
 lab.press('A', 2)
 _n = ride()
 check(120 < _n < 800 and not lab.ram('m7On') and not lab.ram('miniOn'), f'stage 19: the bus ride in Mode 7 ({_n} frames), then back to the game')
+check(ride.shown[:4] == [2] * 4 and ride.shown[4:] == [1] * len('The Fan') + [0] * (30 - len('The Fan')), f"stage 19b: the bus (four sprites) and the stop's name, a sprite a letter ({ride.shown})")
 check(lab.stream_errors(True) == (0, 0), 'stage 19: and the map is right again')
+check(len(ride.letters) == len('The Fan') and not ride_letters(), f'stage 19b: none of its letters are left ({ride.letters}, then {ride_letters()})')
 check(lab.map == N('The Fan') and not lab.ram('boxState'), f'the Pulse takes you to the Fan (map {lab.map} at {lab.pos})')
 lab.screenshot(f'{out}/97-bus-arrived.png')
 x, y = lab.pos

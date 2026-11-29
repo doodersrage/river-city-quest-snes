@@ -195,7 +195,7 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 - **The art** is drawn by tools/mode7map.py (`python3 tools/mode7map.py data [preview.png]`): a 1024x1024 map of the bus map's 6x5 grid (147 of Mode 7's 256 tiles; it stops if there are too many), the bus, and the perspective. Its colours stay in CGRAM 0-127, so the sprites keep theirs.
 - **The tilt is HDMA from ROM:** each of 24 steps of the zoom has a table of every scanline's scale, z / (1 + q (line - 150)), that goes to both M7A and M7D (channels 2 and 3). The CPU only moves the centre, first thing in VBlank (rideVBlank).
 - **VRAM:** Mode 7 takes the first 32 KB (the neighbourhood's tiles), loaded with the screen off. The screen stays in Mode 7 until enterMap has faded it out; rideEnd then puts mode 1 back before the map loads. The night's and weather's registers are cleared for the ride and set again after (lightDirty).
-- Still to do once it's been seen on the console: place names (there's no text layer in Mode 7, so as sprites), a bigger bus, landmarks, the night.
+- Place names, a bigger bus, landmarks and the night: stage 19b.
 - **Play test:** the ride, the map after it, and skipping it. Market Rats backs out of the grocer's stall and steps away (A beside it talks to him instead of swinging at the rat); the Rocketts Landing walk stays on the map.
 
 ## Stage 20: two players, the second one the dog (branch stage20, waiting for the console)
@@ -204,3 +204,13 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 - dogStep runs once a game step, like the hero's moves, so it keeps its 2 px a step on a busy street (dogTick, the dog on its own, is once a picture). Walls stop it (boxSolid; dragged into one by the camera, it can walk out). It stays on the screen: the camera is the hero's, so there's nothing more to stream.
 - Still to do: make it plainer that player 2 has joined (the dog can be behind the hero, and another banner can take the message's place).
 - **Play test:** `run2` holds buttons on the second pad. The script now waits for a map and its song to load before SELECT, backs out of the lists with B (A opens what's on them), goes into the First Friday night with full hearts, closes a text box before it moves out of the car's way, and steps back from a car that has stopped for it. Each was the script, not the game; the one that looked like a bug, a faint near the end, was played again with every hit logged: bats, ghosts and a scooter, with nobody playing the dog.
+
+## Stage 19b: the bus ride, finished (branch stage19b, on top of stage 20; waiting for the console)
+
+- **The stop's name** at the top, a sprite a letter (there's no text layer in Mode 7), in white (gold got lost in the streets' yellow lines). The letters are the game's font as sprites (ridefont.chr); each is copied to a tile of its own (OBJ 64 on), up to 30, under the 32 sprites a line can show. The two names the bus map's box cuts short are whole here.
+- **The bus** is 32x32, four sprites (OBJ 32-63); left and down are right and up mirrored. The streets and the stops are wider to suit. Every map loads OBJ tiles 32-127 and their palettes again, so the ride can use them.
+- **Landmarks:** the raceway, Ginter's conservatory, St. John's, the Capitol, the Carillon, the cemetery's pyramid and Belle Isle. 248 of 256 tiles: there's a paved square the same round every stop, so the stops share theirs; a new landmark needs room made for it.
+- **Time of day:** three sets of colours (day, dusk or dawn, night with lit windows, by darkLevel).
+- **Haze:** HDMA channel 6 sets the fixed colour down the screen (added to the map; taken off at night), from one of 8 tables by how far it's tilted. rideEnd turns the colour math off before the game's own comes back. The ride shows no rain or snow.
+- **Play test:** the bus's and the letters' sprites during the ride, and no letters left in OAM after it (the same check finds all of them during it).
+

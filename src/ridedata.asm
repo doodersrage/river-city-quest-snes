@@ -17,6 +17,8 @@ ride_hdm:
 .incbin "data/ride.hdm"
 ride_pal:
 .incbin "data/ride.pal"
+ridefont_chr:
+.incbin "data/ridefont.chr"
 ridebus_chr:
 .incbin "data/ridebus.chr"
 ridebus_pal:
