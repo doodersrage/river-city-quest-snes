@@ -32,7 +32,7 @@ s16 lastSx[TOWN_OBJS], lastSy[TOWN_OBJS];
 u16 lastTile[TOWN_OBJS];
 u8 lastOn[TOWN_OBJS], lifeAny, townB;
 
-extern u16 carTq[];
+void carTiles(u16 *src);
 void carSprites(u8 slot0, s16 sx, s16 sy, u8 n, u8 flip);
 
 static void townHide(u8 i)
@@ -152,7 +152,7 @@ void lifeLoad(void)
 
 static u8 npcFree(s16 x, s16 y)
 {
-    if (solidAt(x - 5, y - 5) || solidAt(x + 5, y - 5) || solidAt(x - 5, y + 5) || solidAt(x + 5, y + 5)) return 0;
+    if (boxSolid(x, y)) return 0;
     if (x < 8 || y < 8 || x > MAP_PX_W - 8 || y > MAP_PX_H - 8) return 0;
     if (ABS(x - px) < 13 && ABS(y - py) < 13) return 0;
     if (carHit(x, y)) return 0;
@@ -277,7 +277,7 @@ void lifeUpdate(void)
 
 void lifeDraw(void)
 {
-    u8 k, c, n, i, q, flip, base;
+    u8 k, c, n, i, flip, base;
     s16 sx, sy;
     if (!lifeAny) return;
 #ifdef PROFILE
@@ -298,7 +298,7 @@ void lifeDraw(void)
 #ifdef PROFILE
         { void profMark(u8 k); profMark(27); }
 #endif
-        for (q = 0; q < (n << 2); q++) carTq[q] = carTile[base + q];
+        carTiles((u16 *)&carTile[base]);
 #ifdef PROFILE
         { void profMark(u8 k); profMark(28); }
 #endif
@@ -311,7 +311,9 @@ void lifeDraw(void)
 #ifdef PROFILE
     { void profMark(u8 k); profMark(25); }
 #endif
-    for (; i < 20; i++) sprHide(OAM_CARS + i);
+    if (i < 20)
+        if (sprAny(OAM_CARS + i, 20 - i))
+            for (; i < 20; i++) sprHide(OAM_CARS + i);
 #ifdef PROFILE
     { void profMark(u8 k); profMark(26); }
 #endif

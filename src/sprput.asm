@@ -159,6 +159,53 @@ cpHi   DSB 2
 
 .SECTION ".carsprites_text" SUPERFREE
 
+;---------------------------------------------------------------------------------
+; void carTiles(u16 *src)  -- 12 words (the longest vehicle's tiles) into carTq (stage 17)
+carTiles:
+    php
+    phb
+    sep #$20
+    lda 8,s                 ; src's bank
+    pha
+    plb
+    rep #$30
+    lda 6,s
+    tax
+.REPEAT 12 INDEX CTI
+    lda.w CTI*2,x
+    sta.l carTq+CTI*2
+.ENDR
+    plb
+    plp
+    rtl
+
+;---------------------------------------------------------------------------------
+; u8 sprAny(u8 first, u8 n)  -- is any of these n slots shown (oamShown)? (stage 17)
+sprAny:
+    php
+    rep #$30
+    lda 5,s
+    and.w #$00FF
+    tax
+    lda 6,s
+    and.w #$00FF
+    tay
+    sep #$20
+-   lda.l oamShown,x
+    bne +
+    inx
+    dey
+    bne -
+    rep #$20
+    lda.w #0
+    bra saSprOut
++   rep #$20
+    lda.w #1
+saSprOut:
+    sta.l tcc__r0
+    plp
+    rtl
+
 ; is the 16 px column at A on the screen? A = 1 or 0
 cpOnX:
     clc

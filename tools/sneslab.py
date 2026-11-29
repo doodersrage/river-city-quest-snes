@@ -17,6 +17,8 @@ MAP_W, MAP_H, HALF = 32, 22, 5
 
 
 class Lab:
+    pad2, pad2_used = '', False   # the second pad (run2)
+
     def __init__(self, rom, sym, root):
         self.rom = rom
         self.emu = retro.RetroEmulator(rom)
@@ -57,9 +59,23 @@ class Lab:
         for b in (buttons or '').split('+'):
             if b:
                 mask[ORDER.index(b.upper())] = 1
+        mask2 = np.zeros(12, dtype=np.uint8)
+        for b in self.pad2.split('+'):
+            if b:
+                mask2[ORDER.index(b.upper())] = 1
         for _ in range(frames):
             self.emu.set_button_mask(mask, 0)
+            if self.pad2 or self.pad2_used:
+                self.emu.set_button_mask(mask2, 1)
+                self.pad2_used = bool(self.pad2)
             self.emu.step()
+
+    def run2(self, buttons, frames, p1=None):
+        """Hold buttons on the second pad (and p1 on the first)."""
+        self.pad2 = buttons or ''
+        self.run(p1, frames)
+        self.pad2 = ''
+        self.run(None, 1)
 
     def wait_ready(self, limit=240):
         """Wait until the game takes buttons again: its loop running (a new song stops it while it loads), and the
@@ -87,6 +103,13 @@ class Lab:
         o = st.index(b'RAM:131072:', o + 65536) + 11
         return v, st[o:o + 131072]
 
+    def shown_scroll(self):
+        """BG1's scroll in the PPU, what's really on the screen (camX and camY are half worked out now and then when
+        the emulator stops: before they're kept on the map, say)."""
+        st = self.emu.get_state()
+        o = st.index(b'PPU:') + 11
+        return int.from_bytes(st[o + 16:o + 18], 'big'), int.from_bytes(st[o + 18:o + 20], 'big')
+
     def stream_errors(self, view=False):
         """Stand still first. Check the 35x31 tiles src/stream.c has loaded: (slots whose use count is wrong, wrong
         tilemap words, tiles whose pixels in VRAM aren't the map's). All 0 when the stream is right.
@@ -109,9 +132,7 @@ class Lab:
         uses, words, tiles = [0] * 1024, 0, 0
         rows, cols = range(w('sT'), w('sT') + 31), range(w('sL'), w('sL') + 35)
         if view:
-            st = self.emu.get_state()
-            o = st.index(b'PPU:') + 11
-            sx, sy = int.from_bytes(st[o + 16:o + 18], 'big'), int.from_bytes(st[o + 18:o + 20], 'big')
+            sx, sy = self.shown_scroll()
             rows, cols = range((sy + 1) >> 3, ((sy + 224) >> 3) + 1), range(sx >> 3, ((sx + 255) >> 3) + 1)
         for ty in rows:
             for tx in cols:
@@ -148,14 +169,15 @@ class Lab:
                 x, y = self.pos
                 tx = max(0, min(self.ram('mapW') * 16 - 128, x - 64))
                 ty = max(0, min(self.ram('mapH') * 16 - 112, y - 56))
-                lag = max(lag, 2 * abs(self.ram('camX', 2, True) - tx), 2 * abs(self.ram('camY', 2, True) - ty))
+                sx, sy = self.shown_scroll()
+                lag = max(lag, abs(sx - 2 * tx), abs(sy - 2 * ty))
         return bad, lag, n
 
     def stream_walk(self, legs=(('DOWN', 60), ('UP', 60), ('RIGHT', 90), ('LEFT', 90))):
         """Walk about, let the map finish loading after each leg, and return the worst stream_errors()."""
         worst = (0, 0, 0)
         for d, n in legs:
-            self.run(d, n)
+            self.run_safe(d, n)   # (not off the map)
             self.run(None, 60)
             for _ in range(300):
                 if not (self.ram('opK') if 'opK' in self.sym else 0): break
@@ -263,6 +285,15 @@ class Lab:
             for _ in range(30):
                 if self.ram('boxState') not in (1, 2, 3): break
                 self.run('A', 1); self.run(None, 5)
+            # a car that has stopped for us waits as long as we stand there: step back out of its way and let it go
+            x, y = self.pos
+            for k in range(2):
+                if 'carOn' in self.sym and self.ram('carOn', 1, False, k):
+                    ax, ay = self.ram('carX', 2, True, k) >> 4, self.ram('carY', 2, True, k)
+                    if abs(ax - x) < 40 and abs(ay - y) < 24:
+                        self.run_safe('DOWN' if y >= ay else 'UP', 16)
+                        self.run(None, 90)
+                        break
             # something in the way: an animal close by gets the paddle, otherwise wait for traffic
             x, y = self.pos
             near = [k for k in range(self.ram('enCount')) if self.enemy(k)['alive']

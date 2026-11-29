@@ -72,7 +72,7 @@ void boomVBlank(void);
 #define OAM_BUG 89
 #define OAM_BLOCK2 100 /* stage 13d: 4 sprites a block, 100-115 */
 #define OBJ_BLOCK2 164
-#define OAM_BLOCKS 90 /* 4 */
+#define OAM_YICON 90  /* stage 18: the item on Y */
 #define OAM_BALLS 94  /* 3 */
 #define OAM_BIKE 97
 #define OAM_NPCTOP 36  /* 4: their heads (stage 12) */
@@ -175,6 +175,7 @@ u8 solidAt(s16 x, s16 y);
 extern u8 oamShown[];
 u8 sprHideF(u8 slot);
 #define sprHide(s) (oamShown[s] && sprHideF(s))
+u8 sprAny(u8 first, u8 n);   /* any of these slots shown? (src/sprput.asm) */
 void sprPut(u8 slot, u8 large, s16 x, s16 y, u8 prio, u8 flip, u16 tile, u8 pal);
 u8 *chestRec(u8 k);
 void queuePatch(u8 tx, u8 ty, u8 *w, u8 now);
@@ -210,6 +211,7 @@ void collectPickup(u8 k);
 u8 bugStunsEnemy(s16 x, s16 y);
 void gotKeystone(u8 id);
 u8 enBlocked(s16 x, s16 y);
+u8 boxSolid(s16 x, s16 y);
 u8 riverAt(s16 x, s16 y);
 u8 enemiesAlive(void);
 u8 hookHitsEnemy(s16 x, s16 y, s16 kx, s16 ky);
@@ -257,6 +259,18 @@ void drawBus(void);
 void openQuests(void);
 void openJournal(void);
 void openBus(void);
+void dogStep(void);       /* stage 20: player 2's dog, once a game step (src/home.c) */
+extern u8 dogP2;
+void rideTo(u8 a, u8 b);  /* stage 19: the Mode 7 ride (src/ride.c) */
+void rideVBlank(void);
+void rideEnd(void);
+extern u8 m7On;
+u8 busKey(void);          /* X: the bus map, where the menu has it */
+void prevItem(void);
+void useItemY(void);
+extern u8 eqItemY;        /* the item on Y */
+extern u8 hudHp, hudEq, hudEqY; /* what the HUD last showed (255: draw it again) */
+extern u8 mosWant;        /* the mosaic register from the next VBlank on */
 void updateQuests(u16 pressed);
 void updateJournal(u16 pressed);
 void updateBus(u16 pressed);

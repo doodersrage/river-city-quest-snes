@@ -66,7 +66,6 @@ Super Nintendo ROM, built in stages. Each stage ends with a ROM that boots and p
 
 - **Palette quality:** stage 12's palette clustering replaced the old greedy packing and global colour cut for busy maps; a little colour is still shared between neighbouring materials on the busiest maps.
 - **Variety:** 4 speckle variants per tile type loses a little variety (fewer red-berry trees). 6 to 8 variants may still fit.
-- **Animated tiles:** water and flame frames from the web game are not exported yet (frames 1 to 3).
 
 ## Performance notes
 
@@ -163,4 +162,55 @@ First run on a real SNES (FXPak Pro Rev. Z): it boots and plays, with three prob
 - **Cut bushes and opened chests never changed on screen** (since 771c19e, stage16 only): a changed cell waited for room for 16 tiles under a cap of 10. The grid now changes at once, and the cell is drawn a row at a time. The play test checks it.
 - The play test's script waits until the hero can act (`wait_ready`: START and B are ignored during a swing or a knockback, and a new song stops the game while it loads), so a frame's difference no longer fails it: five runs with different start delays all pass.
 - Not done yet: the on-screen VBlank scanline readout, and wider `vbFits` margins for the other jobs.
-- Broad Street still needs more than a frame (the game keeps its speed by catching up; the picture runs at 30 fps there).
+- Broad Street's speed: see stage 17.
+
+## Stage 17: busy streets at close to 60 pictures a second (branch stage17)
+
+Emulator, 240 frames each, the same spots (frames on which a picture was finished):
+
+| | before | now |
+|---|---|---|
+| Broad Street, standing | 30 fps | 60 |
+| Broad Street, walking | 30 | 54 |
+| The Fan, standing | 51 | 55 |
+| The Fan, walking | 36 | 52 |
+
+- **One slow frame could keep the game at 30.** After a frame that ran long, the next picture does two game steps; on a busy street two steps are more than a frame when one isn't, so it stayed there. After 8 slow pictures in a row the main loop now does a single step once (the game loses one frame); if that doesn't help, the next try comes after 16, 32, then 64 pictures. Eight quick pictures in a row start it over at 8. In the timed walks the hero still does 1.5 px a frame.
+- **Collision:** enBlocked, and the new boxSolid (the hero and the townspeople), look at each cell under the box once, not once a corner. Checked in the game against the old four-corner rules: none different in over 27,000 hero and 59,000 enemy checks, with and without the kayak.
+- **The stream:** within a line a word just joins its run; the address is worked out once a run. A piece of an edge must still join the run before it: without that there were too many runs, and the camera fell behind on the bike. Over six bike routes on each of two maps the camera keeps up as well as in stage 16, and no frame has a wrong tile.
+- **Sprites:** one assembly call (sprAny) tells if any of a range of slots needs hiding (the hook, the cars); a vehicle's tiles are copied in assembly (carTiles); dead enemies and unused kegs are skipped first.
+- Tried and dropped: our own hardware division. PVSnesLib's % and / already use the divider (behind a lock), so it gained nothing.
+- The profiler needs `-DPROFILE -DPROFSET=0xFFFFFFFFUL`; marks 24 to 28 are used both in main.c (moving) and in life.c (drawing the cars), so their times are added together.
+
+## Stage 18: the rest of the SNES pad, and mosaic (branch stage18)
+
+- **L and R** step back and forward through the items (SELECT still goes forward). **Y** has an item of its own: in the START menu, Y puts the item under the cursor on it (B and Y show by their items; putting one's item on the other swaps them), and its icon is on the HUD (OAM 90, x 168). useItemY lends it to eqItem for the press. It's saved at the end of the extension block, so older saves load with nothing on Y. **X** opens the bus map wherever the menu has it.
+- **Mosaic:** going through a door, or after a faint, the map breaks into bigger blocks as it fades and comes back the same way. `mosWant` goes to the register at the start of VBlank (rcqVBlank). From one neighbourhood to the next it's the plain fade.
+- **Fixed (older than this stage):** after the photo album the hearts, the coin and the item icon were gone until one of them changed (it hides all 128 sprites; the minigames do too, and come back the same way). enterMap now has the whole HUD drawn again.
+- **Play test:** camera lag is measured from the PPU's scroll (`shown_scroll`), not camX, which can be read half worked out (before it's kept on the map: 84 px "behind" for a frame that was never shown; some of stage 17's one-frame peaks may have been this too). The dog must be on the screen and near you, with no pests about for it to chase. The hero lines up with the Byrd Theatre's door first.
+
+## Stage 19: the bus ride in Mode 7 (branch stage19, a first version)
+
+- Pick a stop on the bus map and the view lifts off over Richmond, tilts back, follows the streets to the stop (across, then up or down, over the James by a bridge where the way crosses it) and comes down there. Any button skips it. src/ride.c, src/ridedata.asm.
+- **The art** is drawn by tools/mode7map.py (`python3 tools/mode7map.py data [preview.png]`): a 1024x1024 map of the bus map's 6x5 grid (147 of Mode 7's 256 tiles; it stops if there are too many), the bus, and the perspective. Its colours stay in CGRAM 0-127, so the sprites keep theirs.
+- **The tilt is HDMA from ROM:** each of 24 steps of the zoom has a table of every scanline's scale, z / (1 + q (line - 150)), that goes to both M7A and M7D (channels 2 and 3). The CPU only moves the centre, first thing in VBlank (rideVBlank).
+- **VRAM:** Mode 7 takes the first 32 KB (the neighbourhood's tiles), loaded with the screen off. The screen stays in Mode 7 until enterMap has faded it out; rideEnd then puts mode 1 back before the map loads. The night's and weather's registers are cleared for the ride and set again after (lightDirty).
+- Place names, a bigger bus, landmarks and the night: stage 19b.
+- **Play test:** the ride, the map after it, and skipping it. Market Rats backs out of the grocer's stall and steps away (A beside it talks to him instead of swinging at the rat); the Rocketts Landing walk stays on the map.
+
+## Stage 20: two players, the second one the dog (branch stage20)
+
+- With a dog, **START on the second pad** takes it over, and again lets it follow you (src/home.c dogStep). The D-pad moves it, A, B or Y bite (as its own bite: not bosses), X, L or R bark (small foes within 44 px freeze for a second, not ghosts; every 150 steps), and it fetches coins and hearts. Nothing is saved, and with no second pad nothing changes.
+- dogStep runs once a game step, like the hero's moves, so it keeps its 2 px a step on a busy street (dogTick, the dog on its own, is once a picture). Walls stop it (boxSolid; dragged into one by the camera, it can walk out). It stays on the screen: the camera is the hero's, so there's nothing more to stream.
+- Still to do: make it plainer that player 2 has joined (the dog can be behind the hero, and another banner can take the message's place).
+- **Play test:** `run2` holds buttons on the second pad. The script now waits for a map and its song to load before SELECT, backs out of the lists with B (A opens what's on them), goes into the First Friday night with full hearts, closes a text box before it moves out of the car's way, and steps back from a car that has stopped for it. Each was the script, not the game; the one that looked like a bug, a faint near the end, was played again with every hit logged: bats, ghosts and a scooter, with nobody playing the dog.
+
+## Stage 19b: the bus ride, finished (branch stage19b, on top of stage 20)
+
+- **The stop's name** at the top, a sprite a letter (there's no text layer in Mode 7), in white (gold got lost in the streets' yellow lines). The letters are the game's font as sprites (ridefont.chr); each is copied to a tile of its own (OBJ 64 on), up to 30, under the 32 sprites a line can show. The two names the bus map's box cuts short are whole here.
+- **The bus** is 32x32, four sprites (OBJ 32-63); left and down are right and up mirrored. The streets and the stops are wider to suit. Every map loads OBJ tiles 32-127 and their palettes again, so the ride can use them.
+- **Landmarks:** the raceway, Ginter's conservatory, St. John's, the Capitol, the Carillon, the cemetery's pyramid and Belle Isle. 248 of 256 tiles: there's a paved square the same round every stop, so the stops share theirs; a new landmark needs room made for it.
+- **Time of day:** three sets of colours (day, dusk or dawn, night with lit windows, by darkLevel).
+- **Haze:** HDMA channel 6 sets the fixed colour down the screen (added to the map; taken off at night), from one of 8 tables by how far it's tilted. rideEnd turns the colour math off before the game's own comes back. The ride shows no rain or snow.
+- **Play test:** the bus's and the letters' sprites during the ride, and no letters left in OAM after it (the same check finds all of them during it).
+- The stage 19b ROM (e0bb4be, with stages 17 to 20 in it) was tried on the console before the merge into main: it looks and works well.

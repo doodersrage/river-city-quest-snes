@@ -85,9 +85,17 @@ void dmaVramChk(u8 *src, u16 dst, u16 size, u16 line, const char *file)
 #endif
 
 void streamVBlankBudget(void);
+u8 mosWant;          /* stage 18: the mosaic (size in the high nibble, layers in the low), set at VBlank's start */
+static u8 mosShown;
 void rcqVBlank(void)
 {
     WaitForVBlank();
+    if (m7On) rideVBlank();
+    if (mosWant != mosShown)
+    {
+        mosShown = mosWant;
+        *(vuint8 *)0x2106 = mosWant;
+    }
     if (sLive) streamVBlankBudget(); /* the map's new edge and its scroll first (as much as fits) */
     heroVBlank();
     paddleVBlank();

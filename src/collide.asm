@@ -5,6 +5,7 @@
 ;   u8 solidAt(s16 x, s16 y)    a wall at map pixel (x, y)? (off the map: no, that's an exit; the river: unless
 ;                               you have the kayak)
 ;   u8 riverAt(s16 x, s16 y)    the river at (x, y)?
+;   u8 boxSolid(s16 x, s16 y)   solidAt at any corner of the hero's box (5 px each way), each cell looked at once
 ;   u8 enBlocked(s16 x, s16 y)  can't an enemy stand at (x, y)? (its box is 5 px each way; off the map, the river
 ;                               and walls all stop it)
 ;---------------------------------------------------------------------------------
@@ -20,6 +21,7 @@ ebX0     DSB 2
 ebX1     DSB 2
 ebY0     DSB 2
 ebY1     DSB 2
+ebTwoX   DSB 2
 .ENDS
 
 
@@ -171,22 +173,35 @@ enBlocked:
     clc
     adc.w #10
     sta.l ebY1
+    ; corners in the same cell give the same answer, so each cell is looked at once
     lda.l ebX0
     ldx.w #0
     jsr ebCorner
     bcs ebYes
+    lda.l ebX0
+    eor.l ebX1
+    and.w #$FFF0
+    sta.l ebTwoX            ; 0: the box is in one column of cells
+    beq +
     lda.l ebX1
     ldx.w #0
     jsr ebCorner
     bcs ebYes
++   lda.l ebY0
+    eor.l ebY1
+    and.w #$FFF0
+    beq ebNo                ; (one row of cells)
     lda.l ebX0
     ldx.w #2
     jsr ebCorner
     bcs ebYes
+    lda.l ebTwoX
+    beq ebNo
     lda.l ebX1
     ldx.w #2
     jsr ebCorner
     bcs ebYes
+ebNo:
     lda.w #0
     bra ebOut
 ebYes:
@@ -196,6 +211,90 @@ ebOut:
     plb
     plp
     rtl
+
+;---------------------------------------------------------------------------------
+; boxSolid (stage 17): as solidAt(x +- 5, y +- 5), all four; corners in the same cell give the same answer
+boxSolid:
+    php
+    phb
+    rep #$30
+    lda 6,s
+    sec
+    sbc.w #5
+    sta.l ebX0
+    clc
+    adc.w #10
+    sta.l ebX1
+    lda 8,s
+    sec
+    sbc.w #5
+    sta.l ebY0
+    clc
+    adc.w #10
+    sta.l ebY1
+    lda.l ebX0
+    ldx.w #0
+    jsr bsCorner
+    bcs bsYes
+    lda.l ebX0
+    eor.l ebX1
+    and.w #$FFF0
+    sta.l ebTwoX
+    beq +
+    lda.l ebX1
+    ldx.w #0
+    jsr bsCorner
+    bcs bsYes
++   lda.l ebY0
+    eor.l ebY1
+    and.w #$FFF0
+    beq bsNo
+    lda.l ebX0
+    ldx.w #2
+    jsr bsCorner
+    bcs bsYes
+    lda.l ebTwoX
+    beq bsNo
+    lda.l ebX1
+    ldx.w #2
+    jsr bsCorner
+    bcs bsYes
+bsNo:
+    lda.w #0
+    bra bsOut
+bsYes:
+    lda.w #1
+bsOut:
+    sta.l tcc__r0
+    plb
+    plp
+    rtl
+
+; as ebCorner, but solidAt's rules: off the map isn't solid, and the river only is without the kayak
+bsCorner:
+    pha
+    lda.l ebY0,x
+    tax
+    pla
+    jsr onMap
+    bcs bscNo
+    jsr cellKind
+    cmp.w #CELL_RIVER
+    beq bscRiver
+    tax
+    lda.l solidKinds,x
+    and.w #$00FF
+    bne bscYes
+bscNo:
+    clc
+    rts
+bscRiver:
+    lda.l hasKayak
+    and.w #$00FF
+    bne bscNo
+bscYes:
+    sec
+    rts
 
 ; A = x, X = 0 for ebY0 / 2 for ebY1; carry set if blocked
 ebCorner:

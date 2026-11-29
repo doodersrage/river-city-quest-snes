@@ -37,6 +37,7 @@ s16 bugX, bugY, bugVX, bugVY; /* eqItem: ITEM_HOOK or ITEM_POWDER */
 u8 keystones;  /* bit per keystone: granite, iron, brick, bronze */
 u8 roomReward; /* keystone this boss room gives (1-4), 0 none */
 u8 hudEq, hudPowder; /* what the item HUD last showed */
+u8 eqItemY, hudEqY;  /* stage 18: the item on Y */
 u8 dentMap; /* dungeon entrance, for waking up after the fog takes you inside */
 
 /* the hook */
@@ -133,6 +134,8 @@ void dungeonInit(void)
     hasPowder = 0;
     powder = 0;
     eqItem = 0;
+    eqItemY = 0;
+    hudEqY = 255;
     keystones = 0;
     hudEq = 255;
     hudPowder = 255;
@@ -1097,6 +1100,11 @@ void drawBombs(void)
     for (i = 0; i < MAX_BOMB; i++)
     {
         id = (OAM_BOMBS + i) * 4;
+        if (!bombOn[i])
+        {
+            sprHide((id) >> 2);
+            continue;
+        }
         sx = SX(bombX[i]) - 8;
         sy = SY(bombY[i]) - 10;
         if (!bombOn[i] || (bombT[i] < 24 && (frameCount & 2)))
@@ -1492,6 +1500,32 @@ void nextItem(void)
     }
 }
 
+/* stage 18: L steps back through them (R, like SELECT, forward) */
+void prevItem(void)
+{
+    u8 i, it = eqItem;
+    for (i = 0; i < ITEM_CAMERA; i++)
+    {
+        it = it <= ITEM_HOOK ? ITEM_CAMERA : it - 1;
+        if (it == ITEM_SHIELD) continue;
+        if (hasItem(it))
+        {
+            eqItem = it;
+            return;
+        }
+    }
+}
+
+/* Y uses its own item. Everything an item does on the press reads eqItem, so it's B's just for the call. */
+void useItemY(void)
+{
+    u8 b = eqItem;
+    if (!hasItem(eqItemY)) return;
+    eqItem = eqItemY;
+    useItem();
+    eqItem = b;
+}
+
 void gotItem(u8 item)
 {
     sfx(SFX_JING);
@@ -1527,9 +1561,20 @@ void gotKeystone(u8 id)
     openTextAt((u8 *)&sys_txt + keystoneTxt[id * 4 + n - 1]);
 }
 
+static u16 itemTile(u8 it)
+{
+    return it == ITEM_HOOK ? OBJ_I_HOOK : it == ITEM_LANTERN ? OBJ_I_LANTERN : it == ITEM_BUG ? OBJ_I_BUG : it == ITEM_CAN ? OBJ_I_CAN : it == ITEM_BALLS ? OBJ_I_BALL : it == ITEM_SHOES ? OBJ_I_SHOES : it == ITEM_BIKE ? OBJ_I_BIKE : it == ITEM_BOTTLE ? OBJ_I_BOTTLE : it == ITEM_ROD ? OBJ_I_ROD : it == ITEM_CAMERA ? townTile[TOWN_CAMERA] : OBJ_I_KEG;
+}
+
 void drawItemHud(void)
 {
     u16 id = OAM_BICON * 4;
+    if (eqItemY != hudEqY)
+    { /* stage 18: Y's item, right of B's and its count */
+        hudEqY = eqItemY;
+        if (hasItem(eqItemY)) sprPut(OAM_YICON, 1, 168, 4, 3, 0, itemTile(eqItemY), PAL_ITEM);
+        else sprHide(OAM_YICON);
+    }
     if (eqItem == hudEq && powder == hudPowder && balls == hudBalls && bottleFull == hudBottle) return;
     hudEq = eqItem;
     hudPowder = powder;
@@ -1542,7 +1587,7 @@ void drawItemHud(void)
         sprHide(((OAM_BICON + 2) * 4) >> 2);
         return;
     }
-    sprPut((id) >> 2, 1, 120, 4, 3, 0, eqItem == ITEM_HOOK ? OBJ_I_HOOK : eqItem == ITEM_LANTERN ? OBJ_I_LANTERN : eqItem == ITEM_BUG ? OBJ_I_BUG : eqItem == ITEM_CAN ? OBJ_I_CAN : eqItem == ITEM_BALLS ? OBJ_I_BALL : eqItem == ITEM_SHOES ? OBJ_I_SHOES : eqItem == ITEM_BIKE ? OBJ_I_BIKE : eqItem == ITEM_BOTTLE ? OBJ_I_BOTTLE : eqItem == ITEM_ROD ? OBJ_I_ROD : eqItem == ITEM_CAMERA ? townTile[TOWN_CAMERA] : OBJ_I_KEG, PAL_ITEM);
+    sprPut((id) >> 2, 1, 120, 4, 3, 0, itemTile(eqItem), PAL_ITEM);
     if (eqItem == ITEM_POWDER) hudCount(powder);
     else if (eqItem == ITEM_BALLS) hudCount(balls);
     else
@@ -1641,6 +1686,8 @@ void drawHook(void)
     u8 k;
     u16 id;
     s16 d, sx, sy;
+    if (!hookSt)
+        if (!sprAny(OAM_HOOK, 14)) return;   /* (nothing there to hide) */
     for (k = 0; k < 14; k++)
     {
         id = (OAM_HOOK + k) * 4;

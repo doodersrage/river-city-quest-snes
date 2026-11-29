@@ -274,6 +274,16 @@ void openBus(void)
     drawBus();
 }
 
+/* stage 18: X opens it without going through the menu (and B closes it) */
+u8 busKey(void)
+{
+    if (owIdx[curMap] == 255) return 0;
+    if (chalOn) return 0;
+    boxTop = (SY(py) > 120) ? 0 : 20;
+    openBus();
+    return 1;
+}
+
 /* the nearest map in a direction on the grid */
 static void busStep(s8 dc, s8 dr)
 {
@@ -315,6 +325,7 @@ void updateBus(u16 pressed)
         }
         closeText();
         sfx(SFX_JING);
+        if (owIdx[curMap] != 255) rideTo(owIdx[curMap], busCur); /* stage 19 */
         px = owArrX[busCur] * 16 + 8;
         py = owArrY[busCur] * 16 + 8;
         heroDir = 0;

@@ -362,6 +362,7 @@ void rushStart(u8 slot)
     capPowder = powder = 16;
     hpMax = hp = 20;
     eqItem = ITEM_HOOK;
+    eqItemY = 0;
     for (k = 0; k < 7; k++) roomFlags[rushMap[k]] = ROOM_SEEN; /* every boss there again, no speeches */
     rushOn = 1;
     rushI = 0;

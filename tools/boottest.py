@@ -119,7 +119,7 @@ def close_box():
         if not lab.ram('boxState'):
             return
         # a question (stage 10's challenge offers): B says "not now"
-        lab.press('B' if lab.ram('boxState') in (6, 8) else 'A', 6)   # a question or the card list: B backs out
+        lab.press('B' if lab.ram('boxState') in (6, 8, 9, 10, 11, 12) else 'A', 6)   # a question, or a list (A opens what's on it): B backs out
 
 def grid_cell(x, y):
     r, o = lab.vram_wram()[1], lab.sym['sGrid'] - 0x7E0000 + 2 * (y * lab.ram('mapW') + x)
@@ -135,7 +135,9 @@ lab.run('LEFT', 12)
 lab.run(None, 2)
 lab.face('left')
 coins = lab.ram('coins', 2)
+_g = grid_cell(1, 20)
 lab.press('A', 60)
+check(grid_cell(1, 20) != _g and lab.stream_errors(True) == (0, 0), 'stage 17: an opened chest shows open, behind its window')
 check(lab.ram('coins', 2) == min(999, coins + 50), f'the hidden chest holds 50 coins ({coins} -> {lab.ram("coins", 2)})')
 lab.screenshot(f'{out}/6-chest.png')
 close_box()
@@ -433,6 +435,7 @@ check(lab.map == 17, 'west again to Hollywood Cemetery')
 
 # Stage 6: the Gas Lantern from the Archivist in Capitol Square.
 def equip(item):
+    lab.wait_ready()   # (a map or its song may still be loading)
     for _ in range(4):
         if lab.ram('eqItem') == item:
             return True
@@ -713,7 +716,9 @@ for k in range(6):   # (a rat in the doorway knocks you back: this checks the tr
     e = lab.enemy(k)
     if e['alive'] and abs(e['x'] - lab.pos[0]) + abs(e['y'] - lab.pos[1]) < 64: lab.fight(k)
 for _ in range(5):   # (or a hit on the doorstep turns you back)
-    walk((22, 17)); lab.wait_ready(); lab.run('UP', 20); lab.run(None, 60); close_box()
+    walk((22, 17)); lab.wait_ready()
+    lab.steer_to(22 * 16 + 8, 17 * 16 + 8, 60)   # (in front of the door, not half in front of the wall by it)
+    lab.run('UP', 20); lab.run(None, 60); close_box()
     if lab.map == N('The Byrd Theatre'): break
 talk_until((10, 3), 'up', lambda: lab.ram('tradeItem') == 3)
 check(lab.map == N('The Byrd Theatre') and lab.ram('tradeItem') == 3, 'the Byrd organist trades a river map')
@@ -989,6 +994,7 @@ check(lab.map == N('Carytown'), 'back out to Carytown')
 
 # Stage 6: the finale. The four keystones open the Church Hill Tunnel; the Richmond Vampire; the ending.
 def equip(item):
+    lab.wait_ready()   # (a map or its song may still be loading)
     for _ in range(12):
         if lab.ram('eqItem') == item: return True
         lab.press('SELECT', 2)
@@ -1176,8 +1182,10 @@ lab.screenshot(f'{out}/53-car-stops.png')
 lab.run('RIGHT', 30)
 edge = (lab.ram('carX', 2, True, 1) >> 4) - 13
 check(lab.pos[0] < edge, f"and you can't walk through it (you {lab.pos[0]}, its back bumper {edge})")
+close_box()   # (a painting picked up on the way: its text stops everything)
 lab.run('DOWN', 30)
 for i in range(12):
+    close_box()
     if lab.ram('carX', 2, True, 1) != xs: break
     lab.run('UP' if i >= 4 else 'DOWN', 12); lab.run(None, 20)   # out of its lane, whichever way is open
 check(lab.ram('carX', 2, True, 1) != xs, 'it drives on once you are out of the way')
@@ -1346,7 +1354,11 @@ for _ in range(160):
     if not left: lab.run(None, 10); continue
     lab.poke('enHp', 1, left[0])
     lab.fight(left[0], 100)   # (short: the clock is only topped up between fights)
-    if lab.ram('boxState') and lab.ram('boxState') != 1: lab.press('B', 10); close_box()   # (a swing next to the grocer opens his stall)
+    if lab.ram('boxState') and lab.ram('chalOn'):   # (a swing next to the grocer opens his stall: B out of it, and away)
+        for _ in range(40):
+            if not lab.ram('boxState'): break
+            lab.press('B', 6)
+        lab.run_safe('DOWN' if lab.pos[1] < 200 else 'UP', 24)
 check(lab.ram('pins', 2) & (1 << c), f"clear out eight: a pin ({lab.ram('chalGot')} of {lab.ram('chalNeed')})")
 close_box()
 lab.poke('inv', 0)
@@ -1687,6 +1699,30 @@ def read_back(state):
         if lab.ram('boxState') == state: return True
         lab.press('A', 4)
     return False
+# Stage 18: L and R, Y's own item, X for the bus map, and the HUD back after the album.
+close_box(); lab.wait_ready()
+_b = lab.ram('eqItem')
+lab.press('R', 6); _r = lab.ram('eqItem'); lab.press('L', 6)
+check(_r != _b and lab.ram('eqItem') == _b, f"stage 18: R and L step through the items ({_b}, {_r}, {lab.ram('eqItem')})")
+check(open_start(), 'stage 18: START')
+_l = [lab.ram('menuList', 1, False, i) for i in range(lab.ram('menuN'))]
+for _ in range(40):
+    if lab.ram('menuCur') == _l.index(1): break
+    lab.press('DOWN' if lab.ram('menuCur') < _l.index(1) else 'UP', 4)
+_b = lab.ram('eqItem')
+lab.press('Y', 10)
+check(lab.ram('eqItemY') == 1 and lab.ram('boxState') == 5, f"stage 18: Y in the menu puts the hook on Y (B had {_b}, now {lab.ram('eqItem')})")
+lab.press('B', 10); lab.run(None, 4)
+check(lab.ram('oamShown', 1, False, 90) == 2, "stage 18: Y's icon is on the HUD")
+_b = lab.ram('eqItem')
+for _ in range(4):
+    lab.wait_ready(); lab.press('Y', 2)
+    if lab.ram('hookSt'): break
+check(lab.ram('hookSt') and lab.ram('eqItem') == _b, 'stage 18: Y fires the hook, and B keeps its item')
+lab.run(None, 60)
+check(menu_open(98), 'stage 18: the album from the menu')
+lab.run(None, 100); lab.press('B', 10); lab.run(None, 200); close_box()
+check(not lab.ram('miniOn') and all(lab.ram('oamShown', 1, False, k) for k in (0, 10, 86, 90)), 'stage 18: after the album the hearts, the coin and both items are back on the HUD')
 check(menu_open(97) and lab.ram('boxState') == 9, 'START: the quest log')
 lab.run(None, 30)
 lab.screenshot(f'{out}/93-quest-log.png')
@@ -1709,8 +1745,30 @@ check(menu_open(95) and lab.ram('boxState') == 11, 'outdoors, the bus map')
 lab.run(None, 16)
 lab.screenshot(f'{out}/96-bus-map.png')
 lab.press('DOWN', 6)
+def ride_letters():
+    """Slots showing one of the ride's letters: small sprites on tiles 64-93 (everything else there is 16x16)."""
+    return [k for k in range(128) if lab.ram('oamShown', 1, False, k) == 1 and 64 <= lab.ram('oamMemory', 1, False, k * 4 + 2) < 94
+            and not lab.ram('oamMemory', 1, False, k * 4 + 3) & 1]
+def ride(limit=900):
+    """Wait out stage 19's Mode 7 ride: frames it was on the screen."""
+    n = 0
+    for _ in range(limit):
+        lab.run(None, 1)
+        if lab.ram('m7On'):
+            n += 1
+            if n == 60:
+                ride.letters = ride_letters()
+                ride.shown = [lab.ram('oamShown', 1, False, k) for k in range(34)]
+                lab.screenshot(f'{out}/96-mode7-ride.png')
+        elif n: break
+    lab.run(None, 90)
+    return n
 lab.press('A', 2)
-lab.run(None, 90)
+_n = ride()
+check(120 < _n < 800 and not lab.ram('m7On') and not lab.ram('miniOn'), f'stage 19: the bus ride in Mode 7 ({_n} frames), then back to the game')
+check(ride.shown[:4] == [2] * 4 and ride.shown[4:] == [1] * len('The Fan') + [0] * (30 - len('The Fan')), f"stage 19b: the bus (four sprites) and the stop's name, a sprite a letter ({ride.shown})")
+check(lab.stream_errors(True) == (0, 0), 'stage 19: and the map is right again')
+check(len(ride.letters) == len('The Fan') and not ride_letters(), f'stage 19b: none of its letters are left ({ride.letters}, then {ride_letters()})')
 check(lab.map == N('The Fan') and not lab.ram('boxState'), f'the Pulse takes you to the Fan (map {lab.map} at {lab.pos})')
 lab.screenshot(f'{out}/97-bus-arrived.png')
 x, y = lab.pos
@@ -1726,7 +1784,10 @@ set_clock(16 * 1500)
 lab.press('START', 10); lab.press('START', 10)
 close_box()
 check(menu_open(95), 'the bus map at night')
-lab.press('UP', 6); lab.press('A', 2); lab.run(None, 90)
+lab.press('UP', 6); lab.press('A', 2); lab.run(None, 60)
+lab.press('A', 2)
+_n = ride()
+check(_n < 120 and not lab.ram('m7On'), f'stage 19: any button skips the ride ({_n} frames more)')
 night_foes = [lab.enemy(k)['type'] for k in range(8) if lab.enemy(k)['alive']]
 lab.screenshot(f'{out}/98-night-foes.png')
 check(5 in night_foes and 6 in night_foes, f'after dark a bat and a ghost are out (map {lab.map}: {night_foes})')
@@ -1751,9 +1812,35 @@ for _ in range(30):
 check(lab.ram('boxState') == 6 and lab.ram('askN') == 4, 'the shelter volunteer offers a pup: four names')
 lab.press('A', 10); close_box()
 check(lab.ram('dogName') == 1, f"you adopt BISCUIT ({lab.ram('dogName')})")
-walk((14, 12)); lab.run(None, 60)
+walk((14, 12))
+for k in range(6): lab.poke('enAlive', 0, k)   # (it runs after a pest nearby, off the screen too)
+lab.run(None, 120)
 lab.screenshot(f'{out}/100-the-dog.png')
-check(lab.ram('oamShown', 1, False, 64) != 0, 'the dog follows you')
+_d = abs((lab.ram('dogX', 2, True) >> 4) - lab.pos[0]) + abs((lab.ram('dogY', 2, True) >> 4) - lab.pos[1])
+check(lab.ram('oamShown', 1, False, 64) != 0 and _d < 48, f'the dog follows you ({_d} px away)')
+# Stage 20: player 2 is the dog
+_h = lab.pos
+lab.run2('START', 3); lab.run(None, 5)
+check(lab.ram('dogP2') == 1 and not lab.ram('boxState'), 'stage 20: START on the second pad takes the dog')
+for k in range(6): lab.poke('enAlive', 0, k)
+_x = lab.ram('dogX', 2, True) >> 4
+lab.run2('LEFT', 15)
+_x1 = lab.ram('dogX', 2, True) >> 4
+check(_x1 < _x - 10 and lab.pos == _h, f'stage 20: the second pad moves the dog ({_x} -> {_x1}) and not the hero')
+for _b in ('LEFT', 'DOWN'):
+    lab.run2(_b, 90)
+check(0 <= (lab.ram('dogX', 2, True) >> 4) - lab.ram('camX', 2, True) < 128 and 0 <= (lab.ram('dogY', 2, True) >> 4) - lab.ram('camY', 2, True) < 112
+      and lab.ram('oamShown', 1, False, 64) != 0, 'stage 20: the dog stays on the screen')
+_x, _y = lab.ram('dogX', 2, True), lab.ram('dogY', 2, True)
+for _n, _v in (('enX', _x + 128), ('enY', _y)):
+    lab.poke(_n, _v & 0xFF, 0); lab.poke(_n, (_v >> 8) & 0xFF, 1)
+for _n, _v in (('enType', 0), ('enHp', 1), ('enFlash', 0), ('enKt', 0), ('enStun', 200), ('enAlive', 1)): lab.poke(_n, _v, 0)
+lab.run2('B', 3); lab.run(None, 2)
+check(not lab.ram('enAlive'), 'stage 20: and bites')
+for k in range(10):
+    if lab.ram('pkKind', 1, False, k) in (1, 2): lab.poke('pkKind', 0, k)   # (what it dropped: the next check counts coins)
+lab.run2('START', 3); lab.run(None, 5)
+check(lab.ram('dogP2') == 0, 'stage 20: START again and it follows you')
 o = owIdx[lab.map]
 coins = lab.ram('coins', 2)
 poke16('px', secX[o] * 16 + 8); poke16('py', secY[o] * 16 + 8); lab.run(None, 10)
@@ -1804,6 +1891,7 @@ for _ in range(20):
     lab.press('A', 6)
 check(lab.ram('coins', 2) == min(999, coins + 30), f"the Folk Festival host hands out 30 coins ({coins} -> {lab.ram('coins', 2)})")
 lab.poke('dayNum', 32)                                   # a Friday
+lab.poke('hp', lab.ram('hpMax'))                         # (into the night with full hearts: this is about the calendar)
 set_clock(15 * 1500); lab.run(None, 4)
 travel(lab, N('Broad Street'), close_box)
 k = npc_at(cur_n['tx'], cur_n['ty'])
