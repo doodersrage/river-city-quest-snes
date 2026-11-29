@@ -32,11 +32,13 @@ s16 lastSx[TOWN_OBJS], lastSy[TOWN_OBJS];
 u16 lastTile[TOWN_OBJS];
 u8 lastOn[TOWN_OBJS], lifeAny, townB;
 
+extern u16 carTq[];
+void carSprites(u8 slot0, s16 sx, s16 sy, u8 n, u8 flip);
+
 static void townHide(u8 i)
 {
-    if (!lastOn[i]) return;
     lastOn[i] = 0;
-    sprHide(i < 20 ? OAM_CARS + i : OAM_BIRDS + i - 20);
+    sprHide(i < 20 ? OAM_CARS + i : OAM_BIRDS + i - 20); /* (by oamShown: the cars are drawn in assembly now) */
 }
 
 static void townPut(u8 i, s16 sx, s16 sy, u8 flip, u16 tile)
@@ -278,6 +280,9 @@ void lifeDraw(void)
     u8 k, c, n, i, q, flip, base;
     s16 sx, sy;
     if (!lifeAny) return;
+#ifdef PROFILE
+    { void profMark(u8 k); profMark(24); }
+#endif
     i = 0;
     for (k = 0; k < MAX_CARS; k++)
     {
@@ -289,16 +294,27 @@ void lifeDraw(void)
         flip = carDir[k] < 0;
         sx = SX((carX[k] >> 4) - (n << 3));
         sy = SY(carY[k]) - 22;
-        for (c = 0; c < n; c++, sx += 32)
-        {
-            q = base + ((flip ? n - 1 - c : c) << 2);
-            townPut(i++, sx + (flip ? 16 : 0), sy, flip, carTile[q]);
-            townPut(i++, sx + (flip ? 0 : 16), sy, flip, carTile[q + 1]);
-            townPut(i++, sx + (flip ? 16 : 0), sy + 16, flip, carTile[q + 2]);
-            townPut(i++, sx + (flip ? 0 : 16), sy + 16, flip, carTile[q + 3]);
-        }
+        /* stage 16: in assembly (src/sprput.asm), from the vehicle's tiles in order */
+#ifdef PROFILE
+        { void profMark(u8 k); profMark(27); }
+#endif
+        for (q = 0; q < (n << 2); q++) carTq[q] = carTile[base + q];
+#ifdef PROFILE
+        { void profMark(u8 k); profMark(28); }
+#endif
+        carSprites(OAM_CARS + i, sx, sy, n, flip);
+#ifdef PROFILE
+        { void profMark(u8 k); profMark(24); }
+#endif
+        i += n << 2;
     }
-    while (i < 20) townHide(i++);
+#ifdef PROFILE
+    { void profMark(u8 k); profMark(25); }
+#endif
+    for (; i < 20; i++) sprHide(OAM_CARS + i);
+#ifdef PROFILE
+    { void profMark(u8 k); profMark(26); }
+#endif
     for (k = 0; k < MAX_BIRDS; k++)
     {
         i = 20 + k;

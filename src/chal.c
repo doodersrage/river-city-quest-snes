@@ -412,5 +412,5 @@ void chalDraw(void)
         x += 8;
     }
     put8(i++, x, HUD_DIGIT + chalNeed % 10);
-    while (i < OAM_CHAL + 7) sprHide(i++);
+    for (; i < OAM_CHAL + 7; i++) sprHide(i);
 }

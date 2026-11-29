@@ -159,17 +159,17 @@ u8 moveE(u8 k, s16 dx, s16 dy)
 }
 
 /* the 32 px paddle's art on show (stage 13c): the angle, and a pending copy for the VBlank */
-u8 padA = 255, padPend, padGold;
+u8 padA = 255, padPend, padGold, padK;
 u8 *padSrc;
 
 void paddleVBlank(void)
 {
+    u8 k;
     if (!padPend) return;
-    dmaCopyVram(padSrc, VRAM_OBJ_CHR + OBJ_PADDLE2 * 16, 128);
-    dmaCopyVram(padSrc + 128, VRAM_OBJ_CHR + (OBJ_PADDLE2 + 16) * 16, 128);
-    dmaCopyVram(padSrc + 256, VRAM_OBJ_CHR + (OBJ_PADDLE2 + 32) * 16, 128);
-    dmaCopyVram(padSrc + 384, VRAM_OBJ_CHR + (OBJ_PADDLE2 + 48) * 16, 128);
-    padPend = 0;
+    for (k = padK; k < 4 && vbFits(128); k++)   /* (a quarter at a time while VBlank lasts) */
+        dmaCopyVram(padSrc + ((u16)k << 7), VRAM_OBJ_CHR + (OBJ_PADDLE2 + (k << 4)) * 16, 128);
+    padK = k;
+    if (k == 4) padPend = 0;
 }
 
 s16 dist(s16 dx, s16 dy)
@@ -716,6 +716,7 @@ void combatDraw(void)
             padGold = goldPaddle;
             padSrc = (goldPaddle ? (u8 *)&paddle2g_chr : (u8 *)&paddle2_chr) + ((u16)a << 9);
             padPend = 1;
+            padK = 0;
         }
         sx = SX(px) + paddleOx[a] - 8;
         sy = SY(py) + paddleOy[a] - 8;

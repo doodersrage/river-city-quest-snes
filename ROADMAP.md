@@ -131,3 +131,16 @@ Everything the web game has that the ROM didn't yet, in parts.
   - Found on the way: with the lookup function named `L`, strings came out in Spanish even with English chosen (the compiled C looked right; the cause wasn't pinned down). Renamed `uiText`, it behaves.
 
 
+
+## Stage 16: real hardware (branch stage16)
+
+First run on a real SNES (FXPak Pro Rev. Z): it boots and plays, with three problems the emulator never showed.
+
+- **A horizontal line** (gone with the WRAM clear in main's hotfix): PVSnesLib's text-console flag started as whatever the RAM held, and its VBlank then copied 2 KB of its own text map every frame.
+- **Cut bushes turned into black squares that stayed.** The emulator we test in lets VRAM writes through after VBlank ends; a real PPU drops them. Two ways that happened:
+  - the stream's queues: a cut bush (or opened chest) queued its 16 tiles without checking for room, and a full queue silently dropped them. A changed cell now waits for room (and for the edge being loaded to finish) in a small queue of its own (src/stream.c cellNow).
+  - every VBlank job (the stream, the hero, the paddle, the people, the boss background, the blast, animated tiles, the text window, the minigames' score line) now asks `vbFits(bytes)` (src/audio.c: the scanline, from the PPU's counter) before each copy, and leaves what doesn't fit for the next frame; the stream takes as many queued tiles as fit. A `-DVRAMCHK` build counts any copy that ends outside VBlank (src/audio.c, tools: /tmp-style watcher in the notes below): none in the whole play test.
+- **Slowdown**, most of all on Broad Street with the cars and the bus. Measured with a scanline profiler (`-DPROFILE`, src/prof.asm): there a frame's work came to about 290 of the 262 scanlines a frame has, so every loop took two frames and the game ran at half speed. Now:
+  - the main loop counts the frames it stands for; when one ran long, the game's clock (walking, enemies, cars, the day, the timers) steps once more, so it keeps its speed and only the picture drops a frame (walking measures 1.5 px a frame on Broad Street as on an empty street);
+  - `sprPut` is assembly (src/sprput.asm), the cars and the bus are drawn by one assembly call each, and `sprHide` is a macro that costs nothing for a slot already hidden.
+  - Still over a frame on Broad Street (the enemies' C, the stream's edge loading while walking): candidates for assembly next.

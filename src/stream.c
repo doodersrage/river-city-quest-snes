@@ -37,6 +37,12 @@ u8 sCW;         /* the map's width in cells */
 u16 sL, sT;     /* the loaded area's top-left tile */
 u8 sLive;       /* the ring holds the loaded area (off between maps and in the minigames) */
 u8 sBlank;      /* forced blank */
+/* changed cells waiting for room in the queues (see cellNow) */
+static void cellsPending(void);
+#define PENDQ 8
+static u8 pcX[PENDQ], pcY[PENDQ], pcN;
+static u16 pcM[PENDQ];
+
 
 static void queueUp(u16 id, u16 slot)
 {
@@ -50,6 +56,44 @@ static void queueUp(u16 id, u16 slot)
     upBank[n] = tsBank[id >> 10];
     upDst[n] = VRAM_BG1_CHR + (slot << 4);
     upN = n + 1;
+}
+
+/* from rcqVBlank: as much of the queue as VBlank has room for (a tile copy costs about a third of a scanline, a
+   tilemap word a sixth), the rest moved up for the next one. The scroll always goes. */
+extern u16 wrAddr[], wrVal[];
+void streamVBlankBudget(void)
+{
+    u16 l, lines, nu, nw, ru, rw, i;
+    l = vlineNow();
+    lines = l >= 225 && l < 252 ? 252 - l : 0;   /* (what's left after this goes to the hero, the people, the text) */
+    nu = upN;
+    nw = wrN;
+    ru = lines * 3;
+    if (ru > nu) ru = nu;
+    lines -= (ru + 2) / 3;
+    rw = lines * 6;
+    if (rw > nw) rw = nw;
+    if (ru == nu && rw == nw)
+    {
+        streamVBlank();
+        return;
+    }
+    upN = ru;
+    wrN = rw;
+    streamVBlank();   /* (sets both back to 0) */
+    for (i = ru; i < nu; i++)
+    {
+        upAddr[i - ru] = upAddr[i];
+        upBank[i - ru] = upBank[i];
+        upDst[i - ru] = upDst[i];
+    }
+    for (i = rw; i < nw; i++)
+    {
+        wrAddr[i - rw] = wrAddr[i];
+        wrVal[i - rw] = wrVal[i];
+    }
+    upN = nu - ru;
+    wrN = nw - rw;
 }
 
 /* ---- from the map loader ---- */
@@ -69,6 +113,7 @@ void streamInit(u8 *ts0, u8 *ts1, u8 *meta, u8 *grid, u8 w, u8 h)
     sCells = (u16)w * h;
     for (i = 0, r = 0; i < 64; i++, r += (u16)w * 2) gridRow[i] = r;
     upN = wrN = 0;
+    pcN = 0;
 }
 
 /* the animated tiles (ids first.. first+count-1) live in the top slots for good; the rest are the cache.
@@ -171,6 +216,7 @@ void streamUpdate(void)
     u16 budget = CHUNK, used;
     u8 hurry;
     sBlank = 0;
+    cellsPending();   /* changed cells waiting for room go first */
     target();
     for (;;)
     {
@@ -218,13 +264,18 @@ static void cellRows(u16 x0, u16 y0, u8 put)
         if (y >= sT && y < sT + LH) stLine(a, y, 1, 0, b - a, put);
 }
 
-void streamCell(u8 cx, u8 cy, u16 meta)
+/* the change, if the queues have room for it now (a cell is 16 tiles: up to 16 copies and 16 words). With the
+   screen on and an edge half loaded or the queues nearly full it waits: a copy that didn't fit used to be dropped,
+   and the cut bush stayed a black square. */
+static u8 cellNow(u8 cx, u8 cy, u16 meta)
 {
     u16 x0 = (u16)cx << 2, y0 = (u16)cy << 2;
     u8 live = sLive;
     if (live)
     {
         opFinish();
+        if (!sBlank)
+            if (opK || upN + 16 > UPQ || wrN + 16 > WRQ) return 0;
         cellRows(x0, y0, 0);
     }
     sGrid[cy * sCW + cx] = meta;
@@ -232,6 +283,35 @@ void streamCell(u8 cx, u8 cy, u16 meta)
     {
         cellRows(x0, y0, 1);
         if (sBlank) streamVBlank();
+    }
+    return 1;
+}
+
+static void cellsPending(void)
+{
+    u8 i;
+    while (pcN && cellNow(pcX[0], pcY[0], pcM[0]))
+    {
+        pcN--;
+        for (i = 0; i < pcN; i++)
+        {
+            pcX[i] = pcX[i + 1];
+            pcY[i] = pcY[i + 1];
+            pcM[i] = pcM[i + 1];
+        }
+    }
+}
+
+void streamCell(u8 cx, u8 cy, u16 meta)
+{
+    if (sBlank || !sLive) cellsPending();   /* (the screen off, or no map on show: waiting ones go now) */
+    if (!pcN && cellNow(cx, cy, meta)) return;
+    if (pcN < PENDQ)
+    {
+        pcX[pcN] = cx;
+        pcY[pcN] = cy;
+        pcM[pcN] = meta;
+        pcN++;
     }
 }
 

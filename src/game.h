@@ -3,6 +3,14 @@
 #define GAME_H
 #include <snes.h>
 #include "maps.h"
+/* VBlank's budget (src/audio.c): the scanline now, and whether a copy of n bytes still ends before VBlank does.
+   A real SNES drops VRAM writes after it (black tiles that stay); the emulator we test in lets them through. */
+u16 vlineNow(void);
+u8 vbFits(u16 bytes);
+#ifdef VRAMCHK
+void dmaVramChk(u8 *src, u16 dst, u16 size, u16 line, const char *file);
+#define dmaCopyVram(s, d, n) dmaVramChk((u8 *)(s), (d), (n), __LINE__, __FILE__)
+#endif
 #include "../data/audio/sfx.h"
 
 /* audio (audio.c): every frame wait also feeds the sound driver */
@@ -164,7 +172,9 @@ void loreMark(u8 text);
 u8 pinCount(void);
 
 u8 solidAt(s16 x, s16 y);
-void sprHide(u8 slot);
+extern u8 oamShown[];
+u8 sprHideF(u8 slot);
+#define sprHide(s) (oamShown[s] && sprHideF(s))
 void sprPut(u8 slot, u8 large, s16 x, s16 y, u8 prio, u8 flip, u16 tile, u8 pal);
 u8 *chestRec(u8 k);
 void queuePatch(u8 tx, u8 ty, u8 *w, u8 now);

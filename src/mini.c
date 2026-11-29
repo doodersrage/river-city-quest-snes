@@ -527,7 +527,7 @@ static void raceDraw(void)
             if (t) sprPut(OAM_M + slot++, 1, obsX[i] - 16 + (c & 1) * 16, sy + MY - 16 + (c >> 1) * 16, 2, 0, t, pal);
         }
     }
-    while (slot < 36) sprHide(OAM_M + slot++);
+    for (; slot < 36; slot++) sprHide(OAM_M + slot);
     /* how far down the course: a marker up the right-hand edge */
     put8(40, 245, 30 + MY + 138 - ((rcY >> 4) * 138) / (rcLen >> 4), MT_NEEDLE, 1);
 }
@@ -537,6 +537,7 @@ static void raceDraw(void)
 void miniVBlank(void)
 {
     /* only the copy happens here: the lines are laid out in the main loop */
+    if (!vbFits(64)) return;
     if (topReady)
     {
         dmaCopyVram((u8 *)rowTop, VRAM_BG3_MAP + albumRow * 32, 64);

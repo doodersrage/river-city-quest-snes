@@ -42,10 +42,53 @@ void sfx(u8 id)
     if (curSong) spcEffect(sfxPitch[id], id, (sfxVol[id] << 4) | 8);
 }
 
+/* the scanline the beam is on (0-261; VBlank is 225 on) */
+u16 vlineNow(void)
+{
+    u8 lo, hi;
+    lo = *(vuint8 *)0x213F;    /* (resets the counter's read flip-flop) */
+    lo = *(vuint8 *)0x2137;    /* latch */
+    lo = *(vuint8 *)0x213D;
+    hi = *(vuint8 *)0x213D & 1;
+    return lo | ((u16)hi << 8);
+}
+
+/* does a copy of n bytes (plus the call's own time) still finish inside this VBlank? DMA moves about 170 bytes a
+   scanline; counted as 128, with four lines to spare for the call itself. In forced blank, always. */
+extern u8 mirrorINIDISP;
+u8 vbFits(u16 bytes)
+{
+    u16 l;
+    if (mirrorINIDISP & 0x80) return 1;
+    l = vlineNow();
+    if (l < 225) return 0;
+    return l + (bytes >> 7) + 4 <= 261;
+}
+
+#ifdef VRAMCHK
+#undef dmaCopyVram
+u16 vbBad, vbBadLine, lagN, lagMax, loopN;
+const char *vbBadFile;
+void vramChkHere(u16 line, const char *file)
+{
+    if (mirrorINIDISP & 0x80) return;
+    if (REG_HVBJOY & 0x80) return;
+    vbBad++;
+    vbBadLine = line;
+    vbBadFile = file;
+}
+void dmaVramChk(u8 *src, u16 dst, u16 size, u16 line, const char *file)
+{
+    dmaCopyVram(src, dst, size);
+    vramChkHere(line, file); /* (after: it's the copy's end that must be inside VBlank) */
+}
+#endif
+
+void streamVBlankBudget(void);
 void rcqVBlank(void)
 {
     WaitForVBlank();
-    if (sLive) streamVBlank(); /* the map's new edge and its scroll first */
+    if (sLive) streamVBlankBudget(); /* the map's new edge and its scroll first (as much as fits) */
     heroVBlank();
     paddleVBlank();
     bossBgVBlank();

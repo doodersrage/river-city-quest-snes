@@ -60,7 +60,7 @@ s16 boomX, boomY;
    sprites that show them (spare slots: the old blast's, the old cars', the bobber's, two past the hook, the pigeons') */
 static const u16 boomCell[16] = {288, 290, 292, 294, 296, 298, 300, 302, 168, 170, 172, 174, 200, 202, 204, 206};
 static const u8 boomSlot[16] = {82, 83, 84, 85, 112, 113, 114, 115, 116, 117, 98, 99, 78, 79, 118, 119};
-u8 boomF = 255, boomPend, boomShown;
+u8 boomF = 255, boomPend, boomShown, boomK;
 u8 *boomSrc;
 
 /* the boss (1/16 px) */
@@ -886,7 +886,7 @@ extern u8 videoMode;
 u16 bossSlot[200];
 u16 bgBuf[144];          /* the tilemap words, 12 rows of 12 */
 u8 *bgMapData;           /* the boss's frames: 144 tile numbers each (0 empty) */
-u8 bgOn, bgPend, bgVis, bgF, bgFlip;
+u8 bgOn, bgPend, bgVis, bgF, bgFlip, bgRow;
 u16 bgColMask, bgRowMask;
 s16 bgSx, bgSy;
 static const u16 bgZero[32];
@@ -935,16 +935,18 @@ void bossBgVBlank(void)
     u16 dst;
     if (!bgOn) return;
     if (bgPend)
-    {
-        src = (u8 *)bgBuf;
-        dst = VRAM_BG2_MAP;
-        for (r = 0; r < 12; r++)
+    { /* a row at a time while VBlank lasts; the rest next frame */
+        r = bgRow;
+        src = (u8 *)bgBuf + r * 24;
+        dst = VRAM_BG2_MAP + r * 32;
+        for (; r < 12 && vbFits(24); r++)
         {
             dmaCopyVram(src, dst, 24);
             src += 24;
             dst += 32;
         }
-        bgPend = 0;
+        bgRow = r;
+        if (r == 12) bgPend = 0;
     }
     REG_BG2HOFS = (u8)(-bgSx);
     REG_BG2HOFS = 0;
@@ -982,6 +984,7 @@ static void bossBgDraw(u8 f, u8 vis, u8 flip, s16 sx, s16 sy)
             bgBuf[r * 12 + c] = w;
         }
     bgPend = 1;
+    bgRow = 0;
 }
 
 void drawBoss(void)
@@ -1111,7 +1114,8 @@ void drawBombs(void)
         {
             boomF = f;
             boomSrc = (u8 *)&boom2_chr + ((u16)f << 11);
-            boomPend = 2;   /* (half a frame a VBlank: 2 KB at once runs past the end of VBlank) */
+            boomPend = 1;   /* (2 KB: a cell at a time while VBlank lasts, over a few frames) */
+            boomK = 0;
         }
     }
     else boomF = 255;
@@ -1135,15 +1139,16 @@ void boomVBlank(void)
     u8 k;
     u8 *src;
     if (!boomPend) return;
-    k = boomPend == 2 ? 0 : 8;
+    k = boomK;
     src = boomSrc + ((u16)k << 7);
-    for (; k < (boomPend == 2 ? 8 : 16); k++)
+    for (; k < 16 && vbFits(128); k++)
     {
         dmaCopyVram(src, VRAM_OBJ_CHR + boomCell[k] * 16, 64);
         dmaCopyVram(src + 64, VRAM_OBJ_CHR + (boomCell[k] + 16) * 16, 64);
         src += 128;
     }
-    boomPend--;
+    boomK = k;
+    if (k == 16) boomPend = 0;
 }
 
 /* ---------- push blocks and switches (web tryPush, updBlocks) ---------- */
