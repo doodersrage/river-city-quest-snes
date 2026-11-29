@@ -267,11 +267,13 @@ void drawMenu(void)
             continue;
         }
         boxText(2 + r, 3, (u8 *)itemName[it], it == eqItem ? FONT_GOLD : FONT_WHITE);
+        if (it == eqItemY) boxPut(2 + r, 21, FONT_GOLD + 'Y' - 32); /* stage 18 */
+        if (it == eqItem) boxPut(2 + r, 23, FONT_GOLD + 'B' - 32);
         if (it == ITEM_POWDER) boxNum(2 + r, 29, powder);
         else if (it == ITEM_BALLS) boxNum(2 + r, 29, balls);
         else if (it == ITEM_BOTTLE) boxTextRight(2 + r, 29, bottleFull ? (u8 *)"FULL" : (u8 *)"EMPTY", FONT_GOLD);
     }
-    boxText(6, 2, (u8 *)"A: SET ON B   START: CLOSE", FONT_GOLD);
+    boxText(6, 2, (u8 *)"A: SET ON B   Y: SET ON Y", FONT_GOLD);
     boxState = BOX_MENU;
 }
 
@@ -328,8 +330,16 @@ void updateMenu(u16 pressed)
         openCards();
     else if ((pressed & KEY_A) && menuList[menuCur] == MENU_ALBUM)
         runAlbum();
+    else if ((pressed & KEY_Y) && menuList[menuCur] <= ITEM_CAMERA)
+    { /* stage 18: this one on Y (off B, if it was there: the two swap) */
+        if (menuList[menuCur] == eqItem) eqItem = eqItemY;
+        eqItemY = menuList[menuCur];
+        sfx(SFX_MENU);
+        drawMenu();
+    }
     else if (pressed & KEY_A)
     {
+        if (menuList[menuCur] == eqItemY) eqItemY = eqItem; /* (it moves over from Y: the two swap) */
         eqItem = menuList[menuCur];
         if (eqItem != ITEM_BIKE) riding = 0;
         closeText();

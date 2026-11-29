@@ -12,7 +12,7 @@ UI_ES = {
     '/10   Hits ': '/10   Hits ', '/10   Made ': '/10   Dentro ',
     'A BOX LUNCH': 'UN ALMUERZO', 'A: ADD   B: DELETE': 'A: PONER   B: BORRAR', 'A: BUY   B: LEAVE': 'A: COMPRAR   B: SALIR',
     'A: CHOOSE A SLOT': 'A: ELIGE UNA RANURA', 'A: SLOT   SELECT: ESPANOL': 'A: RANURA   SELECT: ENGLISH', 'A: READ   B: BACK': 'A: LEER   B: VOLVER',
-    'A: SET ON B   START: CLOSE': 'A: PONER EN B  START: CERRAR', 'A: shoot   START: quit': 'A: tirar   START: salir',
+    'A: SET ON B   Y: SET ON Y': 'A: PONER EN B  Y: EN Y', 'A: shoot   START: quit': 'A: tirar   START: salir',
     'A: swing   START: quit': 'A: batear   START: salir', 'AWARD: ': 'LOGRO: ', 'AWARDS': 'LOGROS', 'Awards': 'Logros',
     'Ada and the Fog': 'Ada y la Niebla', 'All seven, in ': 'Las siete, en ', 'B: left flipper  A: right': 'B: aleta izq.  A: derecha',
     'B: stop': 'B: parar', 'BACK': 'VOLVER', 'BISCUIT': 'GALLETA', 'BISCUIT is yours! ...': 'GALLETA es tuyo! ...',

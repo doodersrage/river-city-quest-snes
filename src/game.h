@@ -72,7 +72,7 @@ void boomVBlank(void);
 #define OAM_BUG 89
 #define OAM_BLOCK2 100 /* stage 13d: 4 sprites a block, 100-115 */
 #define OBJ_BLOCK2 164
-#define OAM_BLOCKS 90 /* 4 */
+#define OAM_YICON 90  /* stage 18: the item on Y */
 #define OAM_BALLS 94  /* 3 */
 #define OAM_BIKE 97
 #define OAM_NPCTOP 36  /* 4: their heads (stage 12) */
@@ -259,6 +259,12 @@ void drawBus(void);
 void openQuests(void);
 void openJournal(void);
 void openBus(void);
+u8 busKey(void);          /* X: the bus map, where the menu has it */
+void prevItem(void);
+void useItemY(void);
+extern u8 eqItemY;        /* the item on Y */
+extern u8 hudHp, hudEq, hudEqY; /* what the HUD last showed (255: draw it again) */
+extern u8 mosWant;        /* the mosaic register from the next VBlank on */
 void updateQuests(u16 pressed);
 void updateJournal(u16 pressed);
 void updateBus(u16 pressed);

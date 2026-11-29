@@ -181,3 +181,10 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 - **Sprites:** one assembly call (sprAny) tells if any of a range of slots needs hiding (the hook, the cars); a vehicle's tiles are copied in assembly (carTiles); dead enemies and unused kegs are skipped first.
 - Tried and dropped: our own hardware division. PVSnesLib's % and / already use the divider (behind a lock), so it gained nothing.
 - The profiler needs `-DPROFILE -DPROFSET=0xFFFFFFFFUL`; marks 24 to 28 are used both in main.c (moving) and in life.c (drawing the cars), so their times are added together.
+
+## Stage 18: the rest of the SNES pad, and mosaic (branch stage18)
+
+- **L and R** step back and forward through the items (SELECT still goes forward). **Y** has an item of its own: in the START menu, Y puts the item under the cursor on it (B and Y show by their items; putting one's item on the other swaps them), and its icon is on the HUD (OAM 90, x 168). useItemY lends it to eqItem for the press. It's saved at the end of the extension block, so older saves load with nothing on Y. **X** opens the bus map wherever the menu has it.
+- **Mosaic:** going through a door, or after a faint, the map breaks into bigger blocks as it fades and comes back the same way. `mosWant` goes to the register at the start of VBlank (rcqVBlank). From one neighbourhood to the next it's the plain fade.
+- **Fixed (older than this stage):** after the photo album the hearts, the coin and the item icon were gone until one of them changed (it hides all 128 sprites; the minigames do too, and come back the same way). enterMap now has the whole HUD drawn again.
+- **Play test:** camera lag is measured from the PPU's scroll (`shown_scroll`), not camX, which can be read half worked out (before it's kept on the map: 84 px "behind" for a frame that was never shown; some of stage 17's one-frame peaks may have been this too). The dog must be on the screen and near you, with no pests about for it to chase. The hero lines up with the Byrd Theatre's door first.

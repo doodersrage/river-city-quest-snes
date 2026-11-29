@@ -87,6 +87,13 @@ class Lab:
         o = st.index(b'RAM:131072:', o + 65536) + 11
         return v, st[o:o + 131072]
 
+    def shown_scroll(self):
+        """BG1's scroll in the PPU, what's really on the screen (camX and camY are half worked out now and then when
+        the emulator stops: before they're kept on the map, say)."""
+        st = self.emu.get_state()
+        o = st.index(b'PPU:') + 11
+        return int.from_bytes(st[o + 16:o + 18], 'big'), int.from_bytes(st[o + 18:o + 20], 'big')
+
     def stream_errors(self, view=False):
         """Stand still first. Check the 35x31 tiles src/stream.c has loaded: (slots whose use count is wrong, wrong
         tilemap words, tiles whose pixels in VRAM aren't the map's). All 0 when the stream is right.
@@ -109,9 +116,7 @@ class Lab:
         uses, words, tiles = [0] * 1024, 0, 0
         rows, cols = range(w('sT'), w('sT') + 31), range(w('sL'), w('sL') + 35)
         if view:
-            st = self.emu.get_state()
-            o = st.index(b'PPU:') + 11
-            sx, sy = int.from_bytes(st[o + 16:o + 18], 'big'), int.from_bytes(st[o + 18:o + 20], 'big')
+            sx, sy = self.shown_scroll()
             rows, cols = range((sy + 1) >> 3, ((sy + 224) >> 3) + 1), range(sx >> 3, ((sx + 255) >> 3) + 1)
         for ty in rows:
             for tx in cols:
@@ -148,7 +153,8 @@ class Lab:
                 x, y = self.pos
                 tx = max(0, min(self.ram('mapW') * 16 - 128, x - 64))
                 ty = max(0, min(self.ram('mapH') * 16 - 112, y - 56))
-                lag = max(lag, 2 * abs(self.ram('camX', 2, True) - tx), 2 * abs(self.ram('camY', 2, True) - ty))
+                sx, sy = self.shown_scroll()
+                lag = max(lag, abs(sx - 2 * tx), abs(sy - 2 * ty))
         return bad, lag, n
 
     def stream_walk(self, legs=(('DOWN', 60), ('UP', 60), ('RIGHT', 90), ('LEFT', 90))):

@@ -715,7 +715,9 @@ for k in range(6):   # (a rat in the doorway knocks you back: this checks the tr
     e = lab.enemy(k)
     if e['alive'] and abs(e['x'] - lab.pos[0]) + abs(e['y'] - lab.pos[1]) < 64: lab.fight(k)
 for _ in range(5):   # (or a hit on the doorstep turns you back)
-    walk((22, 17)); lab.wait_ready(); lab.run('UP', 20); lab.run(None, 60); close_box()
+    walk((22, 17)); lab.wait_ready()
+    lab.steer_to(22 * 16 + 8, 17 * 16 + 8, 60)   # (in front of the door, not half in front of the wall by it)
+    lab.run('UP', 20); lab.run(None, 60); close_box()
     if lab.map == N('The Byrd Theatre'): break
 talk_until((10, 3), 'up', lambda: lab.ram('tradeItem') == 3)
 check(lab.map == N('The Byrd Theatre') and lab.ram('tradeItem') == 3, 'the Byrd organist trades a river map')
@@ -1689,6 +1691,30 @@ def read_back(state):
         if lab.ram('boxState') == state: return True
         lab.press('A', 4)
     return False
+# Stage 18: L and R, Y's own item, X for the bus map, and the HUD back after the album.
+close_box(); lab.wait_ready()
+_b = lab.ram('eqItem')
+lab.press('R', 6); _r = lab.ram('eqItem'); lab.press('L', 6)
+check(_r != _b and lab.ram('eqItem') == _b, f"stage 18: R and L step through the items ({_b}, {_r}, {lab.ram('eqItem')})")
+check(open_start(), 'stage 18: START')
+_l = [lab.ram('menuList', 1, False, i) for i in range(lab.ram('menuN'))]
+for _ in range(40):
+    if lab.ram('menuCur') == _l.index(1): break
+    lab.press('DOWN' if lab.ram('menuCur') < _l.index(1) else 'UP', 4)
+_b = lab.ram('eqItem')
+lab.press('Y', 10)
+check(lab.ram('eqItemY') == 1 and lab.ram('boxState') == 5, f"stage 18: Y in the menu puts the hook on Y (B had {_b}, now {lab.ram('eqItem')})")
+lab.press('B', 10); lab.run(None, 4)
+check(lab.ram('oamShown', 1, False, 90) == 2, "stage 18: Y's icon is on the HUD")
+_b = lab.ram('eqItem')
+for _ in range(4):
+    lab.wait_ready(); lab.press('Y', 2)
+    if lab.ram('hookSt'): break
+check(lab.ram('hookSt') and lab.ram('eqItem') == _b, 'stage 18: Y fires the hook, and B keeps its item')
+lab.run(None, 60)
+check(menu_open(98), 'stage 18: the album from the menu')
+lab.run(None, 100); lab.press('B', 10); lab.run(None, 200); close_box()
+check(not lab.ram('miniOn') and all(lab.ram('oamShown', 1, False, k) for k in (0, 10, 86, 90)), 'stage 18: after the album the hearts, the coin and both items are back on the HUD')
 check(menu_open(97) and lab.ram('boxState') == 9, 'START: the quest log')
 lab.run(None, 30)
 lab.screenshot(f'{out}/93-quest-log.png')
@@ -1753,9 +1779,12 @@ for _ in range(30):
 check(lab.ram('boxState') == 6 and lab.ram('askN') == 4, 'the shelter volunteer offers a pup: four names')
 lab.press('A', 10); close_box()
 check(lab.ram('dogName') == 1, f"you adopt BISCUIT ({lab.ram('dogName')})")
-walk((14, 12)); lab.run(None, 60)
+walk((14, 12))
+for k in range(6): lab.poke('enAlive', 0, k)   # (it runs after a pest nearby, off the screen too)
+lab.run(None, 120)
 lab.screenshot(f'{out}/100-the-dog.png')
-check(lab.ram('oamShown', 1, False, 64) != 0, 'the dog follows you')
+_d = abs((lab.ram('dogX', 2, True) >> 4) - lab.pos[0]) + abs((lab.ram('dogY', 2, True) >> 4) - lab.pos[1])
+check(lab.ram('oamShown', 1, False, 64) != 0 and _d < 48, f'the dog follows you ({_d} px away)')
 o = owIdx[lab.map]
 coins = lab.ram('coins', 2)
 poke16('px', secX[o] * 16 + 8); poke16('py', secY[o] * 16 + 8); lab.run(None, 10)

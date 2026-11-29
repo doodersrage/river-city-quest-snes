@@ -797,12 +797,22 @@ void drawNpcs(void)
     }
 }
 
+u8 fainted; /* (respawn: the screen breaks up too) */
 void enterMap(u8 i)
 {
-    u8 b;
+    u8 b, mos = fainted;
+    /* stage 18: in or out of a door (or after a faint) the map breaks into bigger and bigger blocks as it fades,
+       and comes back the same way; a walk from one neighbourhood to the next just fades */
+    if (owIdx[curMap] == 255) mos = 1;
+    if (owIdx[i] == 255) mos = 1;
+    fainted = 0;
+    hudHp = 255;      /* (a minigame or the album hid every sprite: the whole HUD is drawn again) */
+    hudEq = 255;
+    hudEqY = 255;
     for (b = 14; b > 0; b--)
     {
         setBrightness(b);
+        if (mos) mosWant = ((15 - b) << 4) | 3;
         WaitForVBlank();
     }
     setBrightness(0); /* forced blank: safe to DMA into VRAM */
@@ -825,6 +835,7 @@ void enterMap(u8 i)
     for (b = 1; b <= 15; b++)
     {
         setBrightness(b);
+        if (mos) mosWant = b == 15 ? 0 : ((15 - b) << 4) | 3;
         WaitForVBlank();
     }
     dungeonEntered();
@@ -1229,6 +1240,7 @@ void respawn(void)
         return;
     }
     dying = 0;
+    fainted = 1;
     hp = hpMax;
     inv = 60;
     if (dentMap != 255)
@@ -1449,6 +1461,10 @@ int main(void)
         {
             openMenu();
             step = 0;
+        }
+        else if ((pressed & KEY_X) && !heroBusy() && !charging && !dying && busKey())
+        {
+            step = 0; /* stage 18 */
         }
         else for (rep = 0; rep < reps; rep++)
         {

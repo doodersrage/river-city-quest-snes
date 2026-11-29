@@ -124,6 +124,7 @@ static void saveWalk(void)
         sv(&cookedBits, 1);
         sv(&ngLevel, 1);
         sv(awardGot, 4);
+        sv(&eqItemY, 1);   /* stage 18 */
         sp = e0 + EXT_SIZE;
     }
 }
