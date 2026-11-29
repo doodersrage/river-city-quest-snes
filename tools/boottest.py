@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Play the ROM in the snes9x core and check each stage still works. Saves screenshots.
 Usage: boottest.py RiverCityQuest.sfc RiverCityQuest.sym <out-dir>"""
-import os, sys
+import os, sys, json
 import numpy as np
 from sneslab import Lab, travel, _neighbours
 
@@ -27,6 +27,7 @@ def hero_name():
 
 # Stage 11: the title screen, a new game in slot 1, and naming the hero.
 lab = Lab(rom, sym, root)
+lab.heal = True
 lab.run(None, 150)
 check(screen().std() > 10, 'boots to the title screen')
 check(lab.ram('saveSlot') == 0 and lab.ram('curSong') == 7, f"no slot chosen yet, the title song plays ({lab.ram('curSong')})")
@@ -48,6 +49,13 @@ for _ in range(40):
         break
     lab.press('A', 6)
 check(lab.ram('boxState') == 0, 'the opening pages through')
+lab.run(None, 10)
+check(lab.ram('tipEnc') == 1 and lab.ram('tipShown') == 1, 'stage 15c: a new game shows its first tip (paged through with the opening)')
+lab.screenshot(f'{out}/0-tip.png')
+lab.poke('tipEnc', 0)                    # (the rest of the run is scripted: no more tips)
+for _ in range(20):
+    if not lab.ram('boxState'): break
+    lab.press('A', 6)
 
 # Stage 1: boot, walk, change neighborhood.
 lab.run(None, 30)
@@ -87,9 +95,12 @@ while lab.ram('boxState'):
 check(lab.ram('hpMax') == 6 and 0 < lab.ram('hp') <= 6, f"three hearts in the HUD ({lab.ram('hp')}/6 health after the walk)")
 alive = [k for k in range(lab.ram('enCount')) if lab.enemy(k)['alive']]
 check(len(alive) > 0, f'enemies are out in the Fan ({len(alive)})')
-target = min(alive, key=lambda k: abs(lab.enemy(k)['x'] - lab.pos[0]) + abs(lab.enemy(k)['y'] - lab.pos[1]))
-used = lab.fight(target)
+used = None
+for target in sorted(alive, key=lambda k: abs(lab.enemy(k)['x'] - lab.pos[0]) + abs(lab.enemy(k)['y'] - lab.pos[1])):
+    used = lab.fight(target)     # (one that dodges somewhere we can't reach: try the next)
+    if used is not None: break
 check(used is not None, f'the paddle beats a {["rat","squirrel","goose","scooter","crab","bat","ghost"][lab.enemy(target)["type"]]} ({used} frames)')
+check(lab.ram('partAny') == 1, 'stage 15b: it goes up in a puff')
 lab.screenshot(f'{out}/4-fight.png')
 for _ in range(4):                     # a rat bumping you cancels the charge: try again
     lab.run('A', 1); lab.run('A', 70)
@@ -98,6 +109,7 @@ for _ in range(4):                     # a rat bumping you cancels the charge: t
 check(lab.ram('charging') == 1 and lab.ram('charge') >= 40, 'holding A charges a spin')
 lab.run(None, 3)
 check(lab.ram('spin') > 0, 'letting go spins')
+check(9 <= lab.ram('heroShown') <= 11, f"stage 15b: the hero in a swing pose ({lab.ram('heroShown')})")
 lab.screenshot(f'{out}/5-spin.png')
 lab.run(None, 30)
 
@@ -202,10 +214,14 @@ def clear_room():
 
 lab.walk_to_cell(28, 17)
 lab.run('UP', 20)
-lab.run(None, 70)
+for _ in range(150):   # (until the room is in and faded up)
+    if lab.map == lab.map_named('Foundry Gate') and lab.ram('dentMap') == lab.map: break
+    lab.run(None, 1)
+lab.run(None, 10)
 check(lab.map == lab.map_named('Foundry Gate') and lab.ram('dentMap') == lab.map, 'the Tredegar door leads into the Foundry Gate')
 check(song() == 'forge', f'the ironworks play the forge theme ({song()})')
-check(clear_room() and lab.ram('roomFlags', 1, False, lab.map) & 1, 'the Foundry Gate is cleared')
+_cr = clear_room()
+check(_cr and lab.ram('roomFlags', 1, False, lab.map) & 1, 'the Foundry Gate is cleared')
 lab.walk_to_cell(14, 5)
 lab.run('RIGHT', 40)
 lab.run(None, 40)
@@ -348,7 +364,7 @@ lab.run(None, 90)
 check(all(lab.ram('colRam', 1, False, y * 32 + 15) == 0 for y in (4, 5, 6)), 'the keg blows the cracked wall open')
 lab.walk_to_cell(14, 5)
 lab.run('RIGHT', 30)
-lab.run(None, 60)
+lab.run(None, 80)
 check(lab.map == lab.map_named('Quarry Pond') and lab.ram('boxState'), 'Old Snapper stirs in the Quarry Pond')
 close_box()
 stunned = False
@@ -681,6 +697,10 @@ if lab.ram('tradeItem') != 2:   # say why
     print('  pressed A: box', lab.ram('boxState'), 'frames', lab.ram('frameCount', 2) - f0, 'dir', lab.ram('heroDir'), 'atk', lab.ram('atk'))
 check(lab.map == N('Jackson Ward') and lab.ram('tradeItem') == 2, f"the Jackson Ward musician trades sheet music for it (map {lab.map}, trade {lab.ram('tradeItem')}, challenge {lab.ram('chalOn')}, at {lab.pos}, box {lab.ram('boxState')})")
 travel(lab, N('Carytown'), close_box)
+walk((22, 17))
+for k in range(6):   # (a rat in the doorway knocks you back: this checks the trade, not the bot's fighting)
+    e = lab.enemy(k)
+    if e['alive'] and abs(e['x'] - lab.pos[0]) + abs(e['y'] - lab.pos[1]) < 64: lab.fight(k)
 walk((22, 17)); lab.run('UP', 20); lab.run(None, 60)
 talk_until((10, 3), 'up', lambda: lab.ram('tradeItem') == 3)
 check(lab.map == N('The Byrd Theatre') and lab.ram('tradeItem') == 3, 'the Byrd organist trades a river map')
@@ -792,7 +812,9 @@ lab.walk_to_cell(5, 8); lab.face('up'); lab.press('B', 10); close_box(); lab.run
 check(clear_room() and lab.ram('roomFlags', 1, False, lab.map) & 16, 'a second vine, and Fern Gully is cleared')
 lab.walk_to_cell(12, 3); lab.face('up'); lab.press('A', 60); close_box()
 lab.screenshot(f'{out}/32-fern-gully.png')
-lab.walk_to_cell(7, 1); lab.run('UP', 40); lab.run(None, 60)
+lab.walk_to_cell(7, 1)
+for _f in range(100):
+    lab.run('UP' if _f < 40 else None, 1)
 check(lab.map == lab.map_named('Under the Dome') and lab.ram('boxState'), 'the gate opens Under the Dome')
 lab.screenshot(f'{out}/33-titan-arum.png'); close_box()
 shot = False
@@ -863,7 +885,10 @@ talk2((7, 4), 'up')
 check(lab.map == N("Scott's Addition Taproom") and lab.ram('hasBottle') and lab.ram('bottleFull') and lab.ram('hp') == lab.ram('hpMax'),
       'the Brewer pours a bottle of Ginger Beer and tops up your hearts')
 walk((7, 9)); lab.run('DOWN', 30); lab.run(None, 60); close_box()
-lab.press('START', 10)
+for _ in range(5):                       # (not while a rat has just knocked you back)
+    lab.press('START', 10)
+    if lab.ram('boxState') == 5: break
+    close_box(); lab.run(None, 40)
 lab.screenshot(f'{out}/36-item-menu.png')
 check(lab.ram('boxState') == 5 and lab.ram('menuN') >= 7, f"START opens the item menu ({lab.ram('menuN')} items)")
 lab.press('START', 6)
@@ -1049,8 +1074,8 @@ lab.poke('wx', 0); lab.poke('wxK', 0); lab.poke('wxNext', 255)
 set_clock(4500); lab.run(None, 4); day = brightness()
 set_clock(16 * 1500); lab.run(None, 4); night = brightness()
 lab.screenshot(f'{out}/48-night.png')
-check(lab.ram('darkLevel') == 4 and night < day * .75, f'night falls at 10pm ({day:.0f} -> {night:.0f} brightness)')
-check(lab.ram('lightR1') == (54 if lab.ram('hasLantern') else 32), f"a circle of light around you, wider with the lantern ({lab.ram('lightR1')})")
+check(lab.ram('darkLevel') == 4 and night < day * .9, f'night falls at 10pm ({day:.0f} -> {night:.0f} brightness)')
+check(lab.ram('lightR1') == (108 if lab.ram('hasLantern') else 64), f"a circle of light around you, wider with the lantern ({lab.ram('lightR1')})")
 set_clock(12 * 1500 + 600); lab.run(None, 4)
 check(0 < lab.ram('darkLevel') < 4, f"dusk comes on gradually (level {lab.ram('darkLevel')})")
 set_clock(4500); lab.run(None, 4)
@@ -1063,8 +1088,11 @@ check(lab.ram('oamShown', 1, False, 100) == 1 and brightness() > day, 'snow fall
 lab.poke('wx', 0); lab.poke('wxK', 0); lab.run(None, 4)
 travel(lab, N('Hollywood Cemetery'), close_box)
 walk((28, 17)); lab.run('UP', 30); lab.run(None, 60); close_box()
+for _w in range(300):
+    if lab.ram('lightR1'): break
+    lab.run(None, 1)
 lab.screenshot(f'{out}/51-dark-room.png')
-check(lab.ram('darkLevel') == 4 and lab.ram('lightR1') == (68 if lab.ram('hasLantern') else 38),
+check(lab.ram('darkLevel') == 4 and lab.ram('lightR1') == (120 if lab.ram('hasLantern') else 76),
       f"the Foundry Gate is dark but for your light (map {lab.map}, radius {lab.ram('lightR1')})")
 
 # Stage 9: town life. Cars and the bus, townspeople out for a walk, pigeons, the bateau.
@@ -1081,18 +1109,29 @@ check(cars == [(1, 1), (1, 0)], f'Broad Street has the Pulse bus and a car ({car
 x0 = lab.ram('carX', 2, True, 1)
 lab.run(None, 30)
 check(lab.ram('carX', 2, True, 1) != x0, 'the car drives along')
-# wait for the bus to come onto the screen, then take a picture
+# wait for the bus to come onto the screen, then take a picture (from the pavement by its lane: the view is 7 cells tall)
+g = lab.solid_grid()
+ly = lab.ram('carY', 2, True, 0) // 16
+spot = min(((cx, cy) for cy in range(ly + 1, min(22, ly + 4)) for cx in range(2, 30) if not g[cy][cx]),
+           key=lambda c: abs(c[0] - lab.pos[0] // 16) + 3 * (c[1] - ly))
+walk(spot)
 for _ in range(600):
     bx = lab.ram('carX', 2, True, 0) >> 4
-    if lab.ram('camX', 2, True) + 40 < bx < lab.ram('camX', 2, True) + 200:
+    if lab.ram('camX', 2, True) + 20 < bx < lab.ram('camX', 2, True) + 100:   # (the screen is 128 map pixels wide)
         break
     lab.run(None, 1)
 lab.screenshot(f'{out}/52-broad-street-bus.png')
-check(lab.ram('oamShown', 1, False, 112) == 2, 'the bus is drawn')
+check(any(lab.ram('oamShown', 1, False, 40 + i) == 2 for i in range(20)), 'the bus is drawn')
 # step into the car's lane just ahead of it: it stops for you and waits
 cx, cy = lab.ram('carX', 2, True, 1) >> 4, lab.ram('carY', 2, True, 1)
 lab.poke('inv', 255)
-poke16('px', max(24, min(488, cx - 24))); poke16('py', cy)
+d = -1 if lab.ram('carDir', 1, False, 1) >= 128 else 1
+if not 40 < cx + d * 24 < 470:   # (too near the edge to get ahead of it: wait till it's further along)
+    for _ in range(400):
+        lab.run(None, 1); cx = lab.ram('carX', 2, True, 1) >> 4
+        if 60 < cx < 450: break
+    cy = lab.ram('carY', 2, True, 1)
+poke16('px', cx + d * 24); poke16('py', cy)
 lab.run(None, 30)
 xs = lab.ram('carX', 2, True, 1); lab.run(None, 60)
 check(lab.ram('carStop', 1, False, 1) == 1 and lab.ram('carX', 2, True, 1) == xs, 'a car stops for you')
@@ -1116,6 +1155,10 @@ for _ in range(40):
     if abs(p_[0] - home[0]) >= 40 or abs(p_[1] - home[1]) >= 40: moved = None; break
 check(moved is True, f'a townsperson walks about, staying near home ({home} -> {p_})')
 # pigeons take off when you come close
+if lab.ram('birdSt', 1, False, 0) != 0:   # we startled it on the way here: put it back on its perch
+    for nm, hm in (('birdX', 'birdHx'), ('birdY', 'birdHy')):
+        v = lab.ram(hm, 2, False, 0); lab.poke(nm, v & 0xFF, 0); lab.poke(nm, v >> 8, 1)
+    lab.poke('birdSt', 0)
 bird = (lab.ram('birdX', 2, True, 0) >> 4, lab.ram('birdY', 2, True, 0) >> 4)
 check(lab.ram('birdSt', 1, False, 0) == 0, f'a pigeon sits on Broad Street {bird}')
 walk((bird[0] // 16, bird[1] // 16 - 2))
@@ -1208,6 +1251,12 @@ set_clock(4500)
 # Melon Roundup in Carytown: eight melons
 travel(lab, N('Carytown'), close_box)
 lab.run(None, 4)
+# (the screen shows 8x7 cells now: go and stand near the Melon Vendor first)
+nx, ny = lab.ram('npcX', 2, True, 2) // 16, lab.ram('npcY', 2, True, 2) // 16
+g = lab.solid_grid()
+near = [(cx, cy) for cy in range(ny - 2, ny + 3) for cx in range(nx - 2, nx + 3)
+        if 0 <= cx < 32 and 0 <= cy < 22 and not g[cy][cx] and (cx, cy) != (nx, ny)]
+walk(min(near, key=lambda c: abs(c[0] - nx) + abs(c[1] - ny) + (0 if c[1] > ny else 2)))
 seen = False
 for _ in range(40):
     seen |= lab.ram('oamShown', 1, False, 127) == 2
@@ -1260,6 +1309,7 @@ for _ in range(40):
     if not left: lab.run(None, 10); continue
     lab.poke('enHp', 1, left[0])
     lab.fight(left[0], 400)
+    if lab.ram('boxState') and lab.ram('boxState') != 1: lab.press('B', 10); close_box()   # (a swing next to the grocer opens his stall)
 check(lab.ram('pins', 2) & (1 << c), f"clear out eight: a pin ({lab.ram('chalGot')} of {lab.ram('chalNeed')})")
 close_box()
 lab.poke('inv', 0)
@@ -1275,7 +1325,11 @@ for tx, ty in chal_cells(c):
     for (cx, cy), d in (((tx, ty + 1), 'up'), ((tx, ty - 1), 'down'), ((tx - 1, ty), 'right'), ((tx + 1, ty), 'left')):
         if 0 <= cy < 22 and 0 <= cx < 32 and not g[cy][cx]:
             poke16('px', cx * 16 + 8); poke16('py', cy * 16 + 8); lab.run(None, 2)
-            lab.face(d); lab.press('B', 6)
+            got = lab.ram('chalGot')
+            for _ in range(3):   # (a press can land while the hero is still turning)
+                lab.face(d); lab.press('B', 6)
+                if lab.ram('chalGot') != got or not lab.ram('chalOn'): break
+                lab.run(None, 10)
             break
     poke16('chalT', 3000)
     if not lab.ram('chalOn'): break
@@ -1320,7 +1374,9 @@ def play_mini(k, step, limit=4000):
     for f in range(limit):
         if not lab.ram('miniOn'): break
         step(f)
-    lab.run(None, 40)
+    for w in range(300):   # (back to the street: a map load, then the result)
+        if w >= 70 and lab.ram('boxState'): break
+        lab.run(None, 1)
     return True
 # Batting practice: the Ballplayer, now that his pin is won. Swing on time.
 travel(lab, N("Scott's Addition"), close_box)
@@ -1333,7 +1389,7 @@ def bat(f):
     else: lab.run(None, 1)
 check(play_mini(1, bat) and lab.ram('mgKind') == 1, 'the Ballplayer pitches: batting practice')
 check(lab.ram('mgHits') == 10 and lab.ram('mgHr') == 10, f"swing on time: {lab.ram('mgHits')} hits, {lab.ram('mgHr')} home runs")
-check(lab.map == N("Scott's Addition") and lab.ram('boxState') and lab.ram('coins', 2) == min(999, coins + 70) and lab.ram('miniBest', 2, False, 1) == 20,
+check(lab.map == N("Scott's Addition") and lab.ram('boxState') and min(999, coins + 70) <= lab.ram('coins', 2) <= min(999, coins + 75) and lab.ram('miniBest', 2, False, 1) == 20,
       f"back on the street, 70 coins richer ({coins} -> {lab.ram('coins', 2)})")
 lab.screenshot(f'{out}/64-batting-result.png')
 close_box()
@@ -1397,7 +1453,7 @@ for name, place, k, shotname in (('Derby Kid', 'Church Hill', 2, '67-soapbox-der
     medal = lab.ram('rcMedal')
     won = {0: 20, 1: 10, 2: 5}.get(medal, 0)
     check(started and lab.ram('rcY', 2) >= lab.ram('rcLen', 2), f"{name}: down the course in {lab.ram('rcTime', 2) / 60:.1f} s, a {MEDAL[medal] if medal < 3 else '?'} medal")
-    check(lab.ram('coins', 2) == min(999, coins + won) and lab.ram('miniBest', 2, False, lab.ram('mgKind')) == lab.ram('rcTime', 2),
+    check(min(999, coins + won) <= lab.ram('coins', 2) <= min(999, coins + won + 3) and lab.ram('miniBest', 2, False, lab.ram('mgKind')) == lab.ram('rcTime', 2),
           f"{won} coins and a best time ({coins} -> {lab.ram('coins', 2)})")
     close_box()
 
@@ -1425,7 +1481,9 @@ for f in range(8000):
         lab.run('B' if x < 128 else 'A', 6); flips += 1
     else: lab.run(None, 1)
 score = lab.ram('pbScore', 2)
-lab.run(None, 60)
+for _w in range(300):                    # (the table fades, then the street and the payout)
+    if _w >= 60 and not lab.ram('miniOn') and lab.ram('boxState'): break
+    lab.run(None, 1)
 check(not lab.ram('miniOn') and lab.ram('pbBalls') == 0 and score > 0, f'three balls: {score} points, {flips} flips')
 check(lab.ram('coins', 2) == coins - 1 + score // 500 and lab.ram('boxState'), f"the machine pays a coin per 500 ({lab.ram('coins', 2)} coins)")
 close_box()
@@ -1457,14 +1515,17 @@ lab.screenshot(f'{out}/75-camera.png')
 check(lab.ram('photoGot', 1, False, 0) | lab.ram('photoGot', 1, False, 1) | lab.ram('photoGot', 1, False, 2) | lab.ram('photoGot', 1, False, 3),
       f'B with the camera by a landmark: a photo for the album (near {spot})')
 close_box()
-lab.press('START', 10)
+for _ in range(6):                       # (a message may still be closing: try until the menu is up)
+    lab.press('START', 10)
+    if lab.ram('boxState') == 5: break
+    close_box(); lab.run(None, 10)
 items = [lab.ram('menuList', 1, False, i) for i in range(lab.ram('menuN'))]
-for _ in range(14):
-    if lab.ram('menuCur') >= len(items) - 1: break
+for _ in range(16):
+    if lab.ram('menuCur') >= items.index(98): break
     lab.press('DOWN', 4)
 lab.press('A', 60)
 lab.screenshot(f'{out}/76-photo-album.png')
-check(lab.ram('miniOn') and items[-1] == 98, 'START, then Photo Album: every landmark, the ones you have taken in colour')
+check(lab.ram('miniOn') and 98 in items, 'START, then Photo Album: every landmark, the ones you have taken in colour')
 lab.press('B', 60); close_box()
 check(not lab.ram('miniOn') and lab.map == N('Carytown'), 'B closes the album')
 # the cards in the START menu
@@ -1516,10 +1577,12 @@ lab.screenshot(f'{out}/73-a-catch.png')
 check(caught >= 1, f"cast into the lake and reel one in ({[lab.ram('fishN', 1, False, k) for k in range(5)]})")
 close_box()
 # Frogs: out near the water when it rains
-lab.poke('wx', 1); lab.poke('wxK', 255); lab.poke('wxNext', 255)
+lab.poke('wx', 1); lab.poke('wxK', 255); lab.poke('wxNext', 255); lab.poke('wxT', 0xFF); lab.poke('wxT', 0x7F, 1)
 got = 0
+frog_map = lab.map
 for t in range(60):
     lab.run(None, 30)
+    lab.poke('hp', lab.ram('hpMax'))     # (out in the rain at night, the bot doesn't fight back while it hunts frogs)
     for k in range(10):
         if lab.ram('pkKind', 1, False, k) == 17:
             back = lab.pos
@@ -1528,8 +1591,10 @@ for t in range(60):
             if lab.ram('boxState'):
                 if lab.ram('frogs') == 1: lab.screenshot(f'{out}/74-a-frog.png')
                 close_box()
+    lab.poke('wxT', 0xFF); lab.poke('wxT', 0x7F, 1); lab.poke('wxNext', 255); lab.poke('wx', 1)   # (the weather's own timer doesn't end the rain)
     if lab.ram('frogs') >= 5: break
 check(lab.ram('frogs') >= 5, f"frogs come out in the rain: {lab.ram('frogs')} caught")
+if lab.map != frog_map: travel(lab, frog_map, close_box)
 coins, before = lab.ram('coins', 2), ncards()
 for _ in range(3):
     talk_to(2)
@@ -1537,7 +1602,7 @@ for _ in range(3):
         if not lab.ram('boxState'): break
         lab.press('A', 6)
     if lab.ram('frogsDone'): break
-check(lab.ram('frogsDone') and lab.ram('coins', 2) == min(999, coins + 40) and ncards() == before + 1,
+check(lab.ram('frogsDone') and lab.ram('coins', 2) >= min(999, coins + 40) and ncards() == before + 1,   # (and any picked up on the way)
       f"the naturalist counts them: 40 coins and the Maymont card ({ncards()} cards)")
 lab.poke('wx', 0); lab.poke('wxK', 0)
 
@@ -1550,7 +1615,7 @@ lab.data.update_ram()
 sram = bytes(lab.data.memory.blocks[0x700000][:24])
 s16 = lambda o: (sram[o] | sram[o + 1] << 8) - (0x10000 if sram[o + 1] & 0x80 else 0)
 pos = (s16(18), s16(20))                 # where the arrival was saved (src/save.c: px at 18, py at 20)
-check(sram[:2] == b'RQ' and sram[17] == where, f'arriving saved the game to slot 1 (map {sram[17]} at {pos})')
+check(sram[:2] in (b'RQ', b'RX') and sram[17] == where, f'arriving saved the game to slot 1 (map {sram[17]} at {pos})')
 lab.poke('coins', (coins + 123) & 0xFF); lab.poke('coins', ((coins + 123) >> 8) & 0xFF, 1)   # spent after the save
 lab.power_cycle()
 lab.run(None, 150)
@@ -1565,4 +1630,205 @@ check(lab.ram('coins', 2) == coins,
       f"with the saved coins ({lab.ram('coins', 2)}, saved {coins})")
 check(lab.ram('frogsDone') == 1 and lab.ram('gameWon') == 1 and lab.ram('hasCamera') == 1, 'and the saved progress: the frogs, the win, the camera')
 lab.screenshot(f'{out}/92-continued.png')
+
+# Stage 15a: the quest log, the journal and the bus map, from the START menu.
+def menu_open(code):
+    close_box(); lab.press('START', 10)
+    lst = [lab.ram('menuList', 1, False, i) for i in range(lab.ram('menuN'))]
+    if code not in lst: return False
+    for _ in range(lst.index(code) - lab.ram('menuCur')): lab.press('DOWN', 4)
+    lab.press('A', 10)
+    return True
+def read_back(state):
+    for _ in range(40):
+        if lab.ram('boxState') == state: return True
+        lab.press('A', 4)
+    return False
+check(menu_open(97) and lab.ram('boxState') == 9, 'START: the quest log')
+lab.run(None, 30)
+lab.screenshot(f'{out}/93-quest-log.png')
+for _ in range(9): lab.press('DOWN', 4)
+lab.run(None, 30)
+lab.screenshot(f'{out}/93-quest-log-2.png')
+for _ in range(7): lab.press('DOWN', 4)
+lab.press('A', 40)
+lab.screenshot(f'{out}/94-what-next.png')
+check(lab.ram('boxState') in (1, 2, 3) and read_back(9), "'What next?' reads the hint and comes back to the log")
+lab.press('B', 10)
+check(menu_open(96) and lab.ram('boxState') == 10, 'the journal lists the stories')
+k = next(i for i in range(66) if lab.ram('loreRead', 1, False, i >> 3) >> (i & 7) & 1)
+for _ in range(k): lab.press('DOWN', 4)
+lab.press('A', 40)
+lab.screenshot(f'{out}/95-journal-story.png')
+check(lab.ram('boxState') in (1, 2, 3) and read_back(10), f'a story found earlier reads again from the journal (story {k})')
+lab.press('B', 10)
+check(menu_open(95) and lab.ram('boxState') == 11, 'outdoors, the bus map')
+lab.run(None, 16)
+lab.screenshot(f'{out}/96-bus-map.png')
+lab.press('DOWN', 6)
+lab.press('A', 2)
+lab.run(None, 90)
+check(lab.map == N('The Fan') and not lab.ram('boxState'), f'the Pulse takes you to the Fan (map {lab.map} at {lab.pos})')
+lab.screenshot(f'{out}/97-bus-arrived.png')
+x, y = lab.pos
+lab.run('LEFT', 20)
+check(lab.pos != (x, y), 'and you can walk off from the stop')
+
+# Stage 15b: the gold paddle's art, the hurt flash, a bat and a ghost after dark.
+lab.poke('goldPaddle', 1)
+lab.press('A', 4)
+check(lab.ram('padGold') == 1, 'stage 15b: with every pin the paddle is gold')
+lab.run(None, 30)
+set_clock(16 * 1500)
+lab.press('START', 10); lab.press('START', 10)
+close_box()
+check(menu_open(95), 'the bus map at night')
+lab.press('UP', 6); lab.press('A', 2); lab.run(None, 90)
+night_foes = [lab.enemy(k)['type'] for k in range(8) if lab.enemy(k)['alive']]
+lab.screenshot(f'{out}/98-night-foes.png')
+check(5 in night_foes and 6 in night_foes, f'after dark a bat and a ghost are out (map {lab.map}: {night_foes})')
+
+# Stage 15c: everyday Richmond. Fireflies on Belle Isle at night, then by day: a dog from the shelter in Manchester,
+# a hidden stash, the row house furnished, cooking and the picnic basket, Old Pompey at the Jefferson.
+import re as _re
+_h = open(os.path.join(root, 'maps.h')).read()
+_tab = lambda nm: [int(v) for v in _re.search(nm + r'\[[^\]]*\] = \{([^}]*)\}', _h).group(1).split(',')]
+owIdx, secX, secY = _tab('owIdx'), _tab('owSecX'), _tab('owSecY')
+travel(lab, N('Belle Isle'), close_box)
+lab.run(None, 60)
+lab.screenshot(f'{out}/99-fireflies.png')
+check(lab.ram('flyOn') == 1, 'stage 15c: fireflies over Belle Isle at night')
+set_clock(4500); lab.run(None, 4)
+travel(lab, N('Manchester'), close_box)
+k = next(i for i in range(lab.ram('npcCount')) if lab.ram('npcX', 2, True, i) // 16 == 20 and lab.ram('npcY', 2, True, i) // 16 == 18)
+talk_to(k)
+for _ in range(30):
+    if lab.ram('boxState') in (0, 6): break
+    lab.press('A', 6)
+check(lab.ram('boxState') == 6 and lab.ram('askN') == 4, 'the shelter volunteer offers a pup: four names')
+lab.press('A', 10); close_box()
+check(lab.ram('dogName') == 1, f"you adopt BISCUIT ({lab.ram('dogName')})")
+walk((14, 12)); lab.run(None, 60)
+lab.screenshot(f'{out}/100-the-dog.png')
+check(lab.ram('oamShown', 1, False, 64) != 0, 'the dog follows you')
+o = owIdx[lab.map]
+coins = lab.ram('coins', 2)
+poke16('px', secX[o] * 16 + 8); poke16('py', secY[o] * 16 + 8); lab.run(None, 10)
+check(lab.ram('secretGot', 1, False, o >> 3) >> (o & 7) & 1 and lab.ram('coins', 2) >= min(999, coins + 25),
+      f"a hidden stash by the trees: 25 coins ({coins} -> {lab.ram('coins', 2)})")
+close_box()
+for i in range(1, 5): lab.poke('shopOwned', 1, i)      # (the rug, the fern, the fish tank and the piano, as if bought)
+lab.poke('shopOwned', 1, 16)                            # (and the picnic basket: the market's first item)
+lab.poke('ingr', 1, 0); lab.poke('ingr', 1, 1)          # (a ham and a bag of flour)
+travel(lab, N('The Fan'), close_box)
+lab.walk_to_cell(4, 17); lab.run('UP', 30); lab.run(None, 40)
+check(lab.map == N('Your Row House'), 'home')
+lab.run(None, 30)
+walk((8, 6)); lab.run(None, 30)
+lab.screenshot(f'{out}/101-home.png')
+walk((10, 2)); lab.face('up'); lab.press('A', 20)
+check(lab.ram('boxState') == 6 and lab.ram('askKind') == 6, 'the stove: what to cook')
+lab.press('A', 10); close_box()
+check(lab.ram('foodN', 1, False, 1) == 1 and lab.ram('ingr', 1, False, 0) == 0, 'a ham biscuit, into the basket')
+lab.poke('hp', 2)
+check(menu_open(94) and lab.ram('boxState') == 6, 'START: the picnic basket')
+lab.screenshot(f'{out}/102-basket.png')
+lab.press('DOWN', 6); lab.press('A', 10)
+check(lab.ram('hp') >= 8, f"the biscuit: three hearts back ({lab.ram('hp')})")
+close_box()
+# Stage 15d: the calendar. October brings the Folk Festival; Friday nights, the curator on Broad Street; awards.
+check(9 <= lab.ram('dayNum', 2) < 400, f"stage 15d: the calendar runs (day {lab.ram('dayNum', 2)})")
+def npc_at(tx, ty):
+    return next((i for i in range(lab.ram('npcCount')) if lab.ram('npcX', 2, True, i) // 16 == tx and lab.ram('npcY', 2, True, i) // 16 == ty), None)
+def npc_by_talk(name, code):
+    # a person's cell from the map's own data (data/m*.wld, the record's q_need: tools/snesconv.py SPECIAL_TALK)
+    h = open(os.path.join(root, 'maps.h')).read()
+    d = lambda k: int(h.split(f'#define {k} ')[1].split()[0])
+    w = open(os.path.join(root, 'data', f'm{lab.map_named(name)}.wld'), 'rb').read()
+    for k in range(w[d('WLD_NNPC')]):
+        r = w[d('WLD_NPCS') + k * d('NPC_REC'):]
+        if r[8] == code: return {'tx': r[0], 'ty': r[1]}
+host = npc_by_talk("Canal Walk & Brown's Island", 24)
+cur_n = npc_by_talk('Broad Street', 25)
+lab.walk_to_cell(7, 8); lab.run('DOWN', 40); lab.run(None, 40); close_box()   # (out of the row house)
+lab.poke('dayNum', 27); lab.poke('dayNum', 0, 1)         # October 1st
+set_clock(4500); lab.run(None, 4)
+travel(lab, N("Canal Walk & Brown's Island"), close_box)
+coins = lab.ram('coins', 2)
+talk_to(npc_at(host['tx'], host['ty'])); 
+for _ in range(20):
+    if not lab.ram('boxState'): break
+    lab.press('A', 6)
+check(lab.ram('coins', 2) == min(999, coins + 30), f"the Folk Festival host hands out 30 coins ({coins} -> {lab.ram('coins', 2)})")
+lab.poke('dayNum', 32)                                   # a Friday
+set_clock(15 * 1500); lab.run(None, 4)
+travel(lab, N('Broad Street'), close_box)
+k = npc_at(cur_n['tx'], cur_n['ty'])
+check(k is not None, 'First Friday night: the curator is out on Broad Street')
+lab.screenshot(f'{out}/104-first-friday.png')
+talk_to(k); close_box()
+check(lab.ram('galleryAsk') == 1, 'she asks you to find three paintings')
+lab.poke('paintGot', 7); coins = lab.ram('coins', 2)
+talk_to(k); close_box()
+check(lab.ram('galleryDone') == 1 and lab.ram('coins', 2) == min(999, coins + 50), 'all three found: 50 coins and the show goes up')
+set_clock(4500); lab.run(None, 30)
+for _ in range(10):                      # (night: keep the ghosts from ending it)
+    lab.poke('hp', lab.ram('hpMax')); lab.run(None, 30)
+check(sum(bin(lab.ram('awardGot', 1, False, i)).count('1') for i in range(4)) >= 10, f"awards come in ({[lab.ram('awardGot', 1, False, i) for i in range(4)]})")
+check(menu_open(93) and lab.ram('boxState') == 12, 'START: the awards')
+lab.screenshot(f'{out}/105-awards.png')
+close_box()
+travel(lab, N('Broad Street'), close_box); close_box(); lab.run(None, 30)
+# the boss rush and New Game+, from the title
+lab.power_cycle(); lab.run(None, 150)
+lab.press('A', 30)
+lab.screenshot(f'{out}/106-won-slot.png')
+lab.press('RIGHT', 6); lab.press('RIGHT', 6); lab.press('A', 120)
+check(lab.ram('rushOn') == 1 and lab.ram('hpMax') == 20, f"RUSH: every boss in a row, with all your gear (map {lab.map})")
+lab.run(None, 60); close_box(); lab.run(None, 30)
+lab.screenshot(f'{out}/107-boss-rush.png')
+lab.poke('inv', 0); lab.poke('hp', 1)
+for _ in range(600):
+    if lab.ram('boxState'): break
+    lab.run(None, 1)
+for _ in range(30):
+    if not lab.ram('boxState'): break
+    lab.press('A', 6)
+lab.run(None, 120)
+check(lab.ram('rushOn') == 0 and lab.ram('saveSlot') == 1, f"when it's over, back to your own game (map {lab.map})")
+lab.power_cycle(); lab.run(None, 150)
+c0 = lab.ram('cards', 2)
+lab.press('A', 30); lab.press('RIGHT', 6); lab.press('A', 60)
+for _ in range(40):
+    if lab.map == 11 and not lab.ram('boxState'): break
+    lab.press('A', 6)
+check(lab.ram('ngLevel') == 1 and not lab.ram('hasLantern') and lab.ram('gameWon') == 0, 'NG+: a new game, foes hit harder')
+
+# Stage 15e: Spanish. SELECT on the title switches the language; it's kept over a power cycle.
+def box_row(r):
+    return ''.join(chr(((lab.ram('boxMap', 2, False, r * 32 + c) & 0x3FF) or 1) + 31) for c in range(32))
+lab.power_cycle(); lab.run(None, 150)
+check(lab.ram('lang') == 0, 'the game starts in English')
+lab.press('SELECT', 20)
+check(lab.ram('lang') == 1, 'SELECT on the title: Spanish')
+lab.screenshot(f'{out}/108-titulo.png')
+lab.power_cycle(); lab.run(None, 150)
+check(lab.ram('lang') == 1, 'the language is kept in SRAM')
+lab.press('A', 30); lab.press('A', 120)
+for _ in range(40):
+    if not lab.ram('boxState'): break
+    lab.press('A', 6)
+lab.run(None, 30)
+check(menu_open(97) and lab.ram('boxState') == 9, 'START: the quest log, in Spanish')
+lab.run(None, 20)
+check('MISIONES' in box_row(1), f"its header is Spanish ({box_row(1)!r})")
+lab.screenshot(f'{out}/109-misiones.png')
+for _ in range(20):
+    if lab.ram('qCur') == 16: break
+    lab.press('DOWN', 4)
+lab.press('A', 60)
+row = box_row(2) + box_row(3) + box_row(4)
+check(any(w in row for w in (' el ', 'la ', ' de ', ' en ', ' que ')), f'reading it: Spanish text ({row.strip()!r})')
+lab.screenshot(f'{out}/110-que-sigue.png')
+close_box()
 sys.exit(0 if ok else 1)

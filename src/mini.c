@@ -36,7 +36,7 @@ static void bg3Fill(u16 *buf, const char *s, u16 font)
     u8 c, k = 0;
     while (s[k] && k < 32) k++;
     for (c = 0; c < 32; c++) buf[c] = 0;
-    for (c = 0; c < k; c++) buf[(32 - k) / 2 + c] = (font + s[c] - 32) | 0x2000;
+    for (c = 0; c < k; c++) buf[(32 - k) / 2 + c] = (font + (u8)s[c] - 32) | 0x2000;
 }
 
 static void bg3Row(u8 r, const char *s, u16 font)
@@ -44,12 +44,13 @@ static void bg3Row(u8 r, const char *s, u16 font)
     u8 c, k = 0;
     while (s[k] && k < 32) k++;
     for (c = 0; c < 32; c++) row[c] = 0;
-    for (c = 0; c < k && c < 32; c++) row[(32 - k) / 2 + c] = (font + s[c] - 32) | 0x2000;
+    for (c = 0; c < k && c < 32; c++) row[(32 - k) / 2 + c] = (font + (u8)s[c] - 32) | 0x2000;
     dmaCopyVram((u8 *)row, VRAM_BG3_MAP + r * 32, 64);
 }
 
 static char *putStr(char *d, const char *s)
 {
+    s = uiText(s);
     while (*s) *d++ = *s++;
     *d = 0;
     return d;
@@ -382,7 +383,8 @@ static void tennisDraw(void)
     s16 x = mgHx >> 4;
     if (mgBallOn) put8(0, (mgBx >> 6) - 2, (mgBy >> 6) - 2 + MY, MT_TBALL, 1);
     else sprHide(OAM_M);
-    sprPut(OAM_HERO, 1, x - 8, 142 + MY, 2, 0, 4, 0); /* the hero from behind */
+    heroFrame(3); /* the hero from behind */
+    sprPair(OAM_HEROTOP, OAM_HERO, x - 8, 142 + MY, 0, 2 << 4);
     stick(1, x + 4, 150 + MY, tenA[mgSwing], 4, 13, 9, MT_RACKET, MT_RACKETHEAD);
 }
 
@@ -795,6 +797,7 @@ void runAlbum(void)
     u16 pad, pressed, lastPad = 0xFFFF, i;
     u8 k, r, c, n;
     char title[24], *d;
+    animStop();
     mgKind = 0;
     topDirty = msgDirty = topReady = msgReady = 0;
     top[0] = msg[0] = 0;
@@ -891,6 +894,7 @@ static void endText(void)
         d = putStr(d, "You walk away from the game.");
     else if (mgKind == MINI_BAT)
     {
+        if (mgHr >= 3) medals |= 1; /* stage 15a: the slugger medal (web st.f.slugger) */
         coinsWon = mgHits * 2 + mgHr * 5;
         score = mgHits + mgHr;
         d = putStr(d, "Ten pitches: ");
@@ -1096,6 +1100,7 @@ void runMini(u8 k)
 /* BG1 tiles, the top-left screen of its map and its palettes, in forced blank */
 void rcqMiniUpload(u8 *chr, u16 chrSize, u8 *map, u8 *pal)
 {
+    animStop();
     dmaCopyVram(chr, VRAM_BG1_CHR, chrSize);
     dmaCopyVram(map, VRAM_BG1_MAP, 2048);
     dmaCopyCGram(pal, 0, 8 * 16 * 2);
@@ -1104,6 +1109,7 @@ void rcqMiniUpload(u8 *chr, u16 chrSize, u8 *map, u8 *pal)
 /* a race course: BG1 tiles, its whole 64x64 map (it loops as it scrolls), palettes, and its sprites at tile 64 */
 void rcqRaceUpload(u8 *chr, u16 chrSize, u8 *map, u8 *pal, u8 *och, u16 ochSize, u8 *opl)
 {
+    animStop();
     dmaCopyVram(chr, VRAM_BG1_CHR, chrSize);
     dmaCopyVram(map, VRAM_BG1_MAP, 64 * 64 * 2);
     dmaCopyCGram(pal, 0, 8 * 16 * 2);

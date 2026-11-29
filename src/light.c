@@ -38,6 +38,7 @@ u8 darkLevel;           /* 0 light .. 4 full dark */
 u8 lightR1, lightR2;    /* radii drawn (0 none) */
 s16 lightX1, lightY1, lightX2, lightY2;
 u8 lightDirty;
+u8 hdmaLight, hdmaText; /* HDMA channels on: the light's (4, 5) and the text window's gradient (2, 3) */
 u8 srcMap, srcR;     /* the light chosen for window 2, in map pixels */
 s16 srcX, srcY, scanX, scanY;
 u16 scanI, scanBest;
@@ -47,14 +48,14 @@ static const u8 *hwFor(u8 r)
 {
     switch (r)
     {
-    case 15: return hw15;
-    case 32: return hw32;
-    case 38: return hw38;
-    case 44: return hw44;
-    case 46: return hw46;
-    case 48: return hw48;
-    case 54: return hw54;
-    default: return hw68;
+    case 30: return hw30;
+    case 64: return hw64;
+    case 76: return hw76;
+    case 88: return hw88;
+    case 92: return hw92;
+    case 96: return hw96;
+    case 108: return hw108;
+    default: return hw120;
     }
 }
 
@@ -63,6 +64,9 @@ void lightInit(void)
     u16 a;
     u8 k;
     dayClock = 4500; /* 9 in the morning */
+    hdmaLight = 0; /* (WRAM isn't cleared at power-on: an HDMAEN built from garbage turns on channels nobody set up) */
+    hdmaText = 0;
+    REG_HDMAEN = 0;
     darkLevel = 0;
     lightR1 = lightR2 = 255;
     lightDirty = 1;
@@ -86,8 +90,8 @@ void lightInit(void)
         lightTab1[1 + k * 2] = 0;
         lightTab1[2 + k * 2] = 255;
     }
-    lightCircle(hw15, 0, 0, 0, 0);
-    lightCircle(hw15, 1, 0, 0, 0);
+    lightCircle(hw30, 0, 0, 0, 0);
+    lightCircle(hw30, 1, 0, 0, 0);
     srcMap = 255;
 }
 
@@ -114,15 +118,19 @@ void lightFrame(void)
     u16 d;
     s16 hx, hy, x, y, bx, by;
     u8 *b;
-    if (boxState != BOX_MENU && ++dayClock >= DAY) dayClock = 0;
+    if (boxState != BOX_MENU && ++dayClock >= DAY)
+    {
+        dayClock = 0;
+        newDay(); /* stage 15d: the calendar */
+    }
     darkLevel = kind == 1 ? 0 : kind >= 2 ? 4 : nightLevel();
     r1 = r2 = 0;
-    hx = px - camX;
-    hy = py - 4 - camY;
+    hx = SX(px);
+    hy = SY(py) - 4;   /* (the middle of the 32 px hero) */
     bx = by = 0;
     if (darkLevel)
     {
-        r1 = kind >= 2 ? (hasLantern ? 68 : 38) : (hasLantern ? 54 : 32);
+        r1 = kind >= 2 ? (hasLantern ? 120 : 76) : (hasLantern ? 108 : 64);   /* (stage 13d: twice the web's, for 32 px cells) */
         /* the nearest light: lit braziers, then the map's torches, lamps and lit windows. The search
            runs a few lights a frame (it's slow C on this CPU) and commits after each full pass. */
         if (srcMap != curMap)
@@ -149,7 +157,7 @@ void lightFrame(void)
                             scanBest = d;
                             scanX = x;
                             scanY = y;
-                            scanR = 44;
+                            scanR = 88;
                         }
                     }
         }
@@ -165,6 +173,7 @@ void lightFrame(void)
             }
             b = (u8 *)lightData + scanI * 3;
             scanI++;
+            if (b[2] == 3 && !(pins & (1 << CHAL_LAMPS))) continue; /* stage 15b: Church Hill's lamps, once the Lamplighter's pin is won */
             x = b[0] << 1;
             y = b[1] << 1;
             d = ABS(x - px) + ABS(y - py);
@@ -173,14 +182,14 @@ void lightFrame(void)
                 scanBest = d;
                 scanX = x;
                 scanY = y;
-                scanR = b[2] == 0 ? 46 : b[2] == 1 ? 48 : 15;
+                scanR = b[2] == 0 ? 92 : b[2] == 2 ? 30 : 96;
             }
         }
         if (srcR)
         {
             r2 = srcR;
-            bx = srcX - camX;
-            by = srcY - camY;
+            bx = SX(srcX);
+            by = SY(srcY);
         }
     }
     if (r1 != lightR1 || (r1 && (hx != lightX1 || hy != lightY1)))
@@ -207,9 +216,19 @@ void lightVBlank(void)
     u8 kind;
     if (!lightDirty || miniOn) return; /* a minigame keeps the screen as it is */
     lightDirty = 0;
+    if (hurtT)
+    { /* stage 15b: hurt, the screen washes red and fades (web hurtT: #e83048 at up to .35) */
+        REG_CGWSEL = 0x00;
+        REG_CGADSUB = 0x01 | 0x02 | 0x10 | 0x20;
+        REG_COLDATA = 0x20 | (hurtT * 10 / 12);
+        REG_COLDATA = 0x40 | (hurtT * 2 / 12);
+        REG_COLDATA = 0x80 | (hurtT * 3 / 12);
+        return;
+    }
     if (!darkLevel)
     {
-        REG_HDMAEN = 0;
+        hdmaLight = 0;
+        REG_HDMAEN = hdmaText;
         kind = weatherTint();
         if (kind == 1)
         { /* rain: a darker, bluer sky (web rgba(28,36,64,.2)) */
@@ -262,5 +281,6 @@ void lightVBlank(void)
         REG_COLDATA = 0x40 | (darkLevel * 3);
         REG_COLDATA = 0x80 | darkLevel;
     }
-    REG_HDMAEN = 0x30;
+    hdmaLight = 0x30;
+    REG_HDMAEN = 0x30 | hdmaText;
 }

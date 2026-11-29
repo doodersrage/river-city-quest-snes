@@ -45,7 +45,7 @@ static void bg3Line(u8 r, const char *s, u16 font)
     u8 n = 0, c;
     for (c = 0; c < 32; c++) row[c] = 0;
     while (s[n]) n++;
-    for (c = 0; c < n && c < 32; c++) row[(32 - n) / 2 + c] = (font + s[c] - 32) | 0x2000;
+    for (c = 0; c < n && c < 32; c++) row[(32 - n) / 2 + c] = (font + (u8)s[c] - 32) | 0x2000;
     dmaCopyVram((u8 *)row, VRAM_BG3_MAP + r * 32, 64);
 }
 

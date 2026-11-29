@@ -57,6 +57,7 @@ const u8 baseAng[4] = {4, 12, 8, 0};
 /* RAM is not cleared at power-on, so every variable is set here. */
 void combatInit(void)
 {
+    fxReset(); /* stage 15b: WRAM isn't cleared at power-on */
     hpMax = 6;
     hp = 6;
     inv = 0;
@@ -76,6 +77,7 @@ void combatInit(void)
     hudCoins = 0xFFFF;
 }
 
+void nightSpawn(void);
 void combatLoad(u8 *ene)
 {
     u8 k, n;
@@ -112,25 +114,32 @@ void combatLoad(u8 *ene)
     spin = 0;
     charging = 0;
     kt = 0;
+    if (mapW == 32 && !chalOn && isNight()) nightSpawn();
+}
+
+/* stage 15b: after dark a bat and a ghost come out in every neighbourhood, somewhere open and not on top of you
+   (web enter(): dark() > .6, two tries in sixty) */
+#define EN_BAT 5
+#define EN_GHOST 6
+void nightSpawn(void)
+{
+    u8 i, n = 0;
+    s16 x, y, dx, dy;
+    for (i = 0; i < 60 && n < 2; i++)
+    {
+        x = (rnd() % 32) * 16 + 8;
+        y = (rnd() % 22) * 16 + 8;
+        if (solidAt(x, y) || riverAt(x, y)) continue;
+        dx = x - px;
+        dy = y - py;
+        if (ABS(dx) + ABS(dy) < 110) continue;
+        spawnEnemy(n ? EN_GHOST : EN_BAT, x, y);
+        n++;
+    }
 }
 
 /* Walls and the map edge stop walking enemies. */
-u8 riverAt(s16 x, s16 y)
-{
-    return colGrid[(y >> 4) * COL_STRIDE + (x >> 4)] == CELL_RIVER;
-}
-
-u8 enBlocked(s16 x, s16 y)
-{
-    if (x - HALF < 0 || y - HALF < 0 || x + HALF >= MAP_PX_W || y + HALF >= MAP_PX_H) return 1;
-    /* enemies never cross the river, kayak or not */
-    if (riverAt(x - HALF, y - HALF) || riverAt(x + HALF, y - HALF) || riverAt(x - HALF, y + HALF) || riverAt(x + HALF, y + HALF)) return 1;
-    if (solidAt(x - HALF, y - HALF)) return 1;
-    if (solidAt(x + HALF, y - HALF)) return 1;
-    if (solidAt(x - HALF, y + HALF)) return 1;
-    if (solidAt(x + HALF, y + HALF)) return 1;
-    return 0;
-}
+/* riverAt and enBlocked: src/collide.asm (stage 13e) */
 
 /* Move enemy k by (dx, dy) sixteenths; returns 0 if a wall stopped it. */
 u8 moveE(u8 k, s16 dx, s16 dy)
@@ -147,6 +156,20 @@ u8 moveE(u8 k, s16 dx, s16 dy)
         else ok = 0;
     }
     return ok;
+}
+
+/* the 32 px paddle's art on show (stage 13c): the angle, and a pending copy for the VBlank */
+u8 padA = 255, padPend, padGold;
+u8 *padSrc;
+
+void paddleVBlank(void)
+{
+    if (!padPend) return;
+    dmaCopyVram(padSrc, VRAM_OBJ_CHR + OBJ_PADDLE2 * 16, 128);
+    dmaCopyVram(padSrc + 128, VRAM_OBJ_CHR + (OBJ_PADDLE2 + 16) * 16, 128);
+    dmaCopyVram(padSrc + 256, VRAM_OBJ_CHR + (OBJ_PADDLE2 + 32) * 16, 128);
+    dmaCopyVram(padSrc + 384, VRAM_OBJ_CHR + (OBJ_PADDLE2 + 48) * 16, 128);
+    padPend = 0;
 }
 
 s16 dist(s16 dx, s16 dy)
@@ -320,6 +343,18 @@ static u16 partText(u8 gid)
 void collectPickup(u8 k)
 {
     u8 kind = pkKind[k];
+    if (kind == PK_SECRET)
+    {
+        pkKind[k] = 0;
+        gotSecret(pkId[k]);
+        return;
+    }
+    if (kind == PK_PAINT)
+    {
+        pkKind[k] = 0;
+        gotPainting(pkId[k]);
+        return;
+    }
     pkKind[k] = 0;
     if (kind == PK_FROG)
     {
@@ -380,6 +415,8 @@ void hitEnemy(u8 k, u8 dmg, s16 kdx, s16 kdy)
     {
         enAlive[k] = 0;
         sfx(SFX_KILL);
+        burst(enX[k] >> 4, (enY[k] >> 4) - 4, 8, FX_PUFF); /* stage 15b: a puff where it was */
+        if (mapW == 32 && isNight() && nightKills < 255) nightKills++; /* stage 15d: Night Watch */
         dropAt(enX[k] >> 4, enY[k] >> 4);
         if (enChal[k]) chalKill(k);
     }
@@ -401,6 +438,10 @@ void hurtHeroBy(s16 sx, s16 sy, u8 dmg)
     if (inv || hp == 0 || dying || hookSt == 3 || dash) return;
     riding = 0;
     sfx(SFX_HURT);
+    if (ngLevel) dmg++;                /* stage 15d: New Game+ (web st.ng) */
+    if (warmT8) dmg = (dmg + 1) >> 1; /* stage 15c: Brunswick stew toughens you up */
+    burst(px, py - 4, 6, FX_HURT); /* stage 15b: red and white sparks, and the screen washes red */
+    hurtT = 12;
     hp = hp > dmg ? hp - dmg : 0;
     inv = 50;
     dx = px - sx;
@@ -668,25 +709,41 @@ void combatDraw(void)
     if (charging && charge >= 40 && (frameCount & 4)) show = 0;
     if (show)
     {
-        sx = px - camX + paddleOx[a];
-        sy = py - camY + paddleOy[a];
-        sprPut((id) >> 2, 1, sx, sy, 3, 0, paddleTile[a], PAL_HUD);
+        /* stage 13c: 32 px, four sprites (OAM 15, 11, 12, 63); this angle's art streams in at the next VBlank */
+        if (a != padA || goldPaddle != padGold)
+        {
+            padA = a;
+            padGold = goldPaddle;
+            padSrc = (goldPaddle ? (u8 *)&paddle2g_chr : (u8 *)&paddle2_chr) + ((u16)a << 9);
+            padPend = 1;
+        }
+        sx = SX(px) + paddleOx[a] - 8;
+        sy = SY(py) + paddleOy[a] - 8;
+        sprPut(OAM_PADDLE, 1, sx, sy, 3, 0, OBJ_PADDLE2, PAL_HUD);
+        sprPut(OAM_PADDLE2, 1, sx + 16, sy, 3, 0, OBJ_PADDLE2 + 2, PAL_HUD);
+        sprPut(OAM_PADDLE3, 1, sx, sy + 16, 3, 0, OBJ_PADDLE2 + 32, PAL_HUD);
+        sprPut(OAM_PADDLE4, 1, sx + 16, sy + 16, 3, 0, OBJ_PADDLE2 + 34, PAL_HUD);
     }
     else
-        sprHide((id) >> 2);
+    {
+        sprHide(OAM_PADDLE);
+        sprHide(OAM_PADDLE2);
+        sprHide(OAM_PADDLE3);
+        sprHide(OAM_PADDLE4);
+    }
 
     for (k = 0; k < MAX_EN; k++)
     {
         id = (OAM_ENEMIES + k) * 4;
-        sx = (enX[k] >> 4) - camX - 8;
-        sy = (enY[k] >> 4) - camY - 9;
+        sx = SX(enX[k] >> 4) - 8;
+        sy = SY(enY[k] >> 4) - 9;
         if (!enAlive[k] || (enFlash[k] & 2) || sx < -16 || sx > SCREEN_W || sy < -16 || sy > SCREEN_H)
         {
             sprHide((id) >> 2);
             continue;
         }
         tile = enemyTile[enType[k]];
-        if (enType[k] == T_BAT && (frameCount & 8)) tile = BAT_TILE2;
+        if ((frameCount + k * 5) & 8) tile += 2; /* the second frame (stage 12): everything moves, a little out of step */
         sprPut((id) >> 2, 1, sx, sy, 2, enFlip[k], tile, enemyPal[enType[k]]);
     }
 
@@ -698,8 +755,20 @@ void combatDraw(void)
             sprHide((id) >> 2);
             continue;
         }
-        sx = pkX[k] - camX - 4;
-        sy = pkY[k] - camY - 5;
+        sx = SX(pkX[k]) - 4;
+        sy = SY(pkY[k]) - 5;
+        if (pkKind[k] == PK_PAINT)
+        {
+            sprPut((id) >> 2, 0, sx, sy - 2, 2, 0, OBJ_PAINT, PAL_ITEM);
+            continue;
+        }
+        if (pkKind[k] == PK_SECRET)
+        { /* a stash glints now and then when you're close (web: within 56 px) */
+            if (ABS(pkX[k] - px) + ABS(pkY[k] - py) < 70 && ((frameCount + pkX[k]) % 80) < 14)
+                sprPut((id) >> 2, 0, sx, sy - 6, 3, 0, OBJ_PART + 1, PAL_HUD);
+            else sprHide((id) >> 2);
+            continue;
+        }
         if (!pkKind[k] || (pkKind[k] < 3 && pkLife[k] < 120 && (frameCount & 4)) || sx < -8 || sx > SCREEN_W || sy < -8 || sy > SCREEN_H)
         {
             sprHide((id) >> 2);

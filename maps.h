@@ -5,86 +5,162 @@
 #define MAP_COUNT 79
 #define COL_STRIDE 32
 
-extern char m0_chr, m0_chrend, m0_map, m0_pal, m0_col, m0_wld, m0_och, m0_opl, m0_ene, m0_xtr;  /* Richmond Raceway */
-extern char m1_chr, m1_chrend, m1_map, m1_pal, m1_col, m1_wld, m1_och, m1_opl, m1_ene, m1_xtr;  /* Bryan Park */
-extern char m2_chr, m2_chrend, m2_map, m2_pal, m2_col, m2_wld, m2_och, m2_opl, m2_ene, m2_xtr;  /* Lewis Ginter Botanical Garden */
-extern char m3_chr, m3_chrend, m3_map, m3_pal, m3_col, m3_wld, m3_och, m3_opl, m3_ene, m3_xtr;  /* VCU & Court End */
-extern char m4_chr, m4_chrend, m4_map, m4_pal, m4_col, m4_wld, m4_och, m4_opl, m4_ene, m4_xtr;  /* Arthur Ashe Boulevard */
-extern char m5_chr, m5_chrend, m5_map, m5_pal, m5_col, m5_wld, m5_och, m5_opl, m5_ene, m5_xtr;  /* Scott's Addition */
-extern char m6_chr, m6_chrend, m6_map, m6_pal, m6_col, m6_wld, m6_och, m6_opl, m6_ene, m6_xtr;  /* Broad Street */
-extern char m7_chr, m7_chrend, m7_map, m7_pal, m7_col, m7_wld, m7_och, m7_opl, m7_ene, m7_xtr;  /* Jackson Ward */
-extern char m8_chr, m8_chrend, m8_map, m8_pal, m8_col, m8_wld, m8_och, m8_opl, m8_ene, m8_xtr;  /* Church Hill */
-extern char m9_chr, m9_chrend, m9_map, m9_pal, m9_col, m9_wld, m9_och, m9_opl, m9_ene, m9_xtr;  /* Chimborazo */
-extern char m10_chr, m10_chrend, m10_map, m10_pal, m10_col, m10_wld, m10_och, m10_opl, m10_ene, m10_xtr;  /* Carytown */
-extern char m11_chr, m11_chrend, m11_map, m11_pal, m11_col, m11_wld, m11_och, m11_opl, m11_ene, m11_xtr;  /* The Fan */
-extern char m12_chr, m12_chrend, m12_map, m12_pal, m12_col, m12_wld, m12_och, m12_opl, m12_ene, m12_xtr;  /* Capitol Square */
-extern char m13_chr, m13_chrend, m13_map, m13_pal, m13_col, m13_wld, m13_och, m13_opl, m13_ene, m13_xtr;  /* Shockoe Bottom */
-extern char m14_chr, m14_chrend, m14_map, m14_pal, m14_col, m14_wld, m14_och, m14_opl, m14_ene, m14_xtr;  /* Canal Walk & Brown's Island */
-extern char m15_chr, m15_chrend, m15_map, m15_pal, m15_col, m15_wld, m15_och, m15_opl, m15_ene, m15_xtr;  /* Texas Beach & Agecroft */
-extern char m16_chr, m16_chrend, m16_map, m16_pal, m16_col, m16_wld, m16_och, m16_opl, m16_ene, m16_xtr;  /* Byrd Park & Maymont */
-extern char m17_chr, m17_chrend, m17_map, m17_pal, m17_col, m17_wld, m17_och, m17_opl, m17_ene, m17_xtr;  /* Hollywood Cemetery */
-extern char m18_chr, m18_chrend, m18_map, m18_pal, m18_col, m18_wld, m18_och, m18_opl, m18_ene, m18_xtr;  /* Belle Isle */
-extern char m19_chr, m19_chrend, m19_map, m19_pal, m19_col, m19_wld, m19_och, m19_opl, m19_ene, m19_xtr;  /* Rocketts Landing */
-extern char m20_chr, m20_chrend, m20_map, m20_pal, m20_col, m20_wld, m20_och, m20_opl, m20_ene, m20_xtr;  /* Pony Pasture */
-extern char m21_chr, m21_chrend, m21_map, m21_pal, m21_col, m21_wld, m21_och, m21_opl, m21_ene, m21_xtr;  /* Forest Hill Park */
-extern char m22_chr, m22_chrend, m22_map, m22_pal, m22_col, m22_wld, m22_och, m22_opl, m22_ene, m22_xtr;  /* Manchester */
-extern char m23_chr, m23_chrend, m23_map, m23_pal, m23_col, m23_wld, m23_och, m23_opl, m23_ene, m23_xtr;  /* Ancarrow's Landing */
-extern char m24_chr, m24_chrend, m24_map, m24_pal, m24_col, m24_wld, m24_och, m24_opl, m24_ene, m24_xtr;  /* Agecroft Hall */
-extern char m25_chr, m25_chrend, m25_map, m25_pal, m25_col, m25_wld, m25_och, m25_opl, m25_ene, m25_xtr;  /* St. Luke Penny Savings Bank */
-extern char m26_chr, m26_chrend, m26_map, m26_pal, m26_col, m26_wld, m26_och, m26_opl, m26_ene, m26_xtr;  /* Black History Museum */
-extern char m27_chr, m27_chrend, m27_map, m27_pal, m27_col, m27_wld, m27_och, m27_opl, m27_ene, m27_xtr;  /* Rocketts Boathouse */
-extern char m28_chr, m28_chrend, m28_map, m28_pal, m28_col, m28_wld, m28_och, m28_opl, m28_ene, m28_xtr;  /* The Byrd Theatre */
-extern char m29_chr, m29_chrend, m29_map, m29_pal, m29_col, m29_wld, m29_och, m29_opl, m29_ene, m29_xtr;  /* Capitol Rotunda */
-extern char m30_chr, m30_chrend, m30_map, m30_pal, m30_col, m30_wld, m30_och, m30_opl, m30_ene, m30_xtr;  /* Bell Loft */
-extern char m31_chr, m31_chrend, m31_map, m31_pal, m31_col, m31_wld, m31_och, m31_opl, m31_ene, m31_xtr;  /* The Great Bell */
-extern char m32_chr, m32_chrend, m32_map, m32_pal, m32_col, m32_wld, m32_och, m32_opl, m32_ene, m32_xtr;  /* Rope Room */
-extern char m33_chr, m33_chrend, m33_map, m33_pal, m33_col, m33_wld, m33_och, m33_opl, m33_ene, m33_xtr;  /* Carillon Base */
-extern char m34_chr, m34_chrend, m34_map, m34_pal, m34_col, m34_wld, m34_och, m34_opl, m34_ene, m34_xtr;  /* Belfry Ledge */
-extern char m35_chr, m35_chrend, m35_map, m35_pal, m35_col, m35_wld, m35_och, m35_opl, m35_ene, m35_xtr;  /* Under the Dome */
-extern char m36_chr, m36_chrend, m36_map, m36_pal, m36_col, m36_wld, m36_och, m36_opl, m36_ene, m36_xtr;  /* Fern Gully */
-extern char m37_chr, m37_chrend, m37_map, m37_pal, m37_col, m37_wld, m37_och, m37_opl, m37_ene, m37_xtr;  /* Palm House */
-extern char m38_chr, m38_chrend, m38_map, m38_pal, m38_col, m38_wld, m38_och, m38_opl, m38_ene, m38_xtr;  /* Orchid Room */
-extern char m39_chr, m39_chrend, m39_map, m39_pal, m39_col, m39_wld, m39_och, m39_opl, m39_ene, m39_xtr;  /* The Hippodrome */
-extern char m40_chr, m40_chrend, m40_map, m40_pal, m40_col, m40_wld, m40_och, m40_opl, m40_ene, m40_xtr;  /* The Jefferson Hotel */
-extern char m41_chr, m41_chrend, m41_map, m41_pal, m41_col, m41_wld, m41_och, m41_opl, m41_ene, m41_xtr;  /* Cave Under Libby Hill */
-extern char m42_chr, m42_chrend, m42_map, m42_pal, m42_col, m42_wld, m42_och, m42_opl, m42_ene, m42_xtr;  /* Maymont House */
-extern char m43_chr, m43_chrend, m43_map, m43_pal, m43_col, m43_wld, m43_och, m43_opl, m43_ene, m43_xtr;  /* John Marshall House */
-extern char m44_chr, m44_chrend, m44_map, m44_pal, m44_col, m44_wld, m44_och, m44_opl, m44_ene, m44_xtr;  /* Enchanted Garden */
-extern char m45_chr, m45_chrend, m45_map, m45_pal, m45_col, m45_wld, m45_och, m45_opl, m45_ene, m45_xtr;  /* Hidden Vault */
-extern char m46_chr, m46_chrend, m46_map, m46_pal, m46_col, m46_wld, m46_och, m46_opl, m46_ene, m46_xtr;  /* The Raven's Roost */
-extern char m47_chr, m47_chrend, m47_map, m47_pal, m47_col, m47_wld, m47_och, m47_opl, m47_ene, m47_xtr;  /* Raven's Study */
-extern char m48_chr, m48_chrend, m48_map, m48_pal, m48_col, m48_wld, m48_och, m48_opl, m48_ene, m48_xtr;  /* Cellar Stair */
-extern char m49_chr, m49_chrend, m49_map, m49_pal, m49_col, m49_wld, m49_och, m49_opl, m49_ene, m49_xtr;  /* Wine Cellar */
-extern char m50_chr, m50_chrend, m50_map, m50_pal, m50_col, m50_wld, m50_och, m50_opl, m50_ene, m50_xtr;  /* Burial Vault */
-extern char m51_chr, m51_chrend, m51_map, m51_pal, m51_col, m51_wld, m51_och, m51_opl, m51_ene, m51_xtr;  /* Hall of Lamps */
-extern char m52_chr, m52_chrend, m52_map, m52_pal, m52_col, m52_wld, m52_och, m52_opl, m52_ene, m52_xtr;  /* Ossuary */
-extern char m53_chr, m53_chrend, m53_map, m53_pal, m53_col, m53_wld, m53_och, m53_opl, m53_ene, m53_xtr;  /* Heart of the Pyramid */
-extern char m54_chr, m54_chrend, m54_map, m54_pal, m54_col, m54_wld, m54_och, m54_opl, m54_ene, m54_xtr;  /* Powder Store */
-extern char m55_chr, m55_chrend, m55_map, m55_pal, m55_col, m55_wld, m55_och, m55_opl, m55_ene, m55_xtr;  /* Quarry Floor */
-extern char m56_chr, m56_chrend, m56_map, m56_pal, m56_col, m56_wld, m56_och, m56_opl, m56_ene, m56_xtr;  /* Quarry Pond */
-extern char m57_chr, m57_chrend, m57_map, m57_pal, m57_col, m57_wld, m57_och, m57_opl, m57_ene, m57_xtr;  /* Flooded Cut */
-extern char m58_chr, m58_chrend, m58_map, m58_pal, m58_col, m58_wld, m58_och, m58_opl, m58_ene, m58_xtr;  /* Your Row House */
-extern char m59_chr, m59_chrend, m59_map, m59_pal, m59_col, m59_wld, m59_och, m59_opl, m59_ene, m59_xtr;  /* Power Plant Ruins */
-extern char m60_chr, m60_chrend, m60_map, m60_pal, m60_col, m60_wld, m60_och, m60_opl, m60_ene, m60_xtr;  /* Science Museum of Virginia */
-extern char m61_chr, m61_chrend, m61_map, m61_pal, m61_col, m61_wld, m61_och, m61_opl, m61_ene, m61_xtr;  /* Carytown Goods */
-extern char m62_chr, m62_chrend, m62_map, m62_pal, m62_col, m62_wld, m62_och, m62_opl, m62_ene, m62_xtr;  /* The Siegel Center */
-extern char m63_chr, m63_chrend, m63_map, m63_pal, m63_col, m63_wld, m63_och, m63_opl, m63_ene, m63_xtr;  /* Main Street Station */
-extern char m64_chr, m64_chrend, m64_map, m64_pal, m64_col, m64_wld, m64_och, m64_opl, m64_ene, m64_xtr;  /* St. John's Church */
-extern char m65_chr, m65_chrend, m65_map, m65_pal, m65_col, m65_wld, m65_och, m65_opl, m65_ene, m65_xtr;  /* Stone House Arcade */
-extern char m66_chr, m66_chrend, m66_map, m66_pal, m66_col, m66_wld, m66_och, m66_opl, m66_ene, m66_xtr;  /* Manchester Art Studio */
-extern char m67_chr, m67_chrend, m67_map, m67_pal, m67_col, m67_wld, m67_och, m67_opl, m67_ene, m67_xtr;  /* Scott's Addition Taproom */
-extern char m68_chr, m68_chrend, m68_map, m68_pal, m68_col, m68_wld, m68_och, m68_opl, m68_ene, m68_xtr;  /* Miller & Rhoads Tea Room */
-extern char m69_chr, m69_chrend, m69_map, m69_pal, m69_col, m69_wld, m69_och, m69_opl, m69_ene, m69_xtr;  /* Furnace Hall */
-extern char m70_chr, m70_chrend, m70_map, m70_pal, m70_col, m70_wld, m70_och, m70_opl, m70_ene, m70_xtr;  /* Casting Floor */
-extern char m71_chr, m71_chrend, m71_map, m71_pal, m71_col, m71_wld, m71_och, m71_opl, m71_ene, m71_xtr;  /* Foundry Gate */
-extern char m72_chr, m72_chrend, m72_map, m72_pal, m72_col, m72_wld, m72_och, m72_opl, m72_ene, m72_xtr;  /* Pattern Shop */
-extern char m73_chr, m73_chrend, m73_map, m73_pal, m73_col, m73_wld, m73_och, m73_opl, m73_ene, m73_xtr;  /* Engine 231 */
-extern char m74_chr, m74_chrend, m74_map, m74_pal, m74_col, m74_wld, m74_och, m74_opl, m74_ene, m74_xtr;  /* Church Hill Tunnel */
-extern char m75_chr, m75_chrend, m75_map, m75_pal, m75_col, m75_wld, m75_och, m75_opl, m75_ene, m75_xtr;  /* Signal Room */
-extern char m76_chr, m76_chrend, m76_map, m76_pal, m76_col, m76_wld, m76_och, m76_opl, m76_ene, m76_xtr;  /* Flooded Siding */
-extern char m77_chr, m77_chrend, m77_map, m77_pal, m77_col, m77_wld, m77_och, m77_opl, m77_ene, m77_xtr;  /* Virginia Museum of Fine Arts */
-extern char m78_chr, m78_chrend, m78_map, m78_pal, m78_col, m78_wld, m78_och, m78_opl, m78_ene, m78_xtr;  /* Virginia Museum of History & Culture */
+extern char m0_chr, m0_ch1, m0_map, m0_grid, m0_pal, m0_col, m0_wld, m0_och, m0_opl, m0_ene, m0_xtr, m0_wle;  /* Richmond Raceway: 1256 tiles, 319 metatiles */
+extern char m1_chr, m1_ch1, m1_map, m1_grid, m1_pal, m1_col, m1_wld, m1_och, m1_opl, m1_ene, m1_xtr, m1_wle;  /* Bryan Park: 1108 tiles, 184 metatiles */
+extern char m1_ani;  /* 11 animated tiles from tile id 1097 */
+extern char m2_chr, m2_ch1, m2_map, m2_grid, m2_pal, m2_col, m2_wld, m2_och, m2_opl, m2_ene, m2_xtr, m2_wle;  /* Lewis Ginter Botanical Garden: 1252 tiles, 194 metatiles */
+extern char m2_ani;  /* 8 animated tiles from tile id 1244 */
+extern char m3_chr, m3_ch1, m3_map, m3_grid, m3_pal, m3_col, m3_wld, m3_och, m3_opl, m3_ene, m3_xtr, m3_wle;  /* VCU & Court End: 1284 tiles, 275 metatiles */
+extern char m3_ani;  /* 47 animated tiles from tile id 1237 */
+extern char m4_chr, m4_ch1, m4_map, m4_grid, m4_pal, m4_col, m4_wld, m4_och, m4_opl, m4_ene, m4_xtr, m4_wle;  /* Arthur Ashe Boulevard: 1497 tiles, 303 metatiles */
+extern char m4_ani;  /* 35 animated tiles from tile id 1462 */
+extern char m5_chr, m5_ch1, m5_map, m5_grid, m5_pal, m5_col, m5_wld, m5_och, m5_opl, m5_ene, m5_xtr, m5_wle;  /* Scott's Addition: 1737 tiles, 258 metatiles */
+extern char m6_chr, m6_ch1, m6_map, m6_grid, m6_pal, m6_col, m6_wld, m6_och, m6_opl, m6_ene, m6_xtr, m6_wle;  /* Broad Street: 1878 tiles, 313 metatiles */
+extern char m7_chr, m7_ch1, m7_map, m7_grid, m7_pal, m7_col, m7_wld, m7_och, m7_opl, m7_ene, m7_xtr, m7_wle;  /* Jackson Ward: 1086 tiles, 203 metatiles */
+extern char m7_ani;  /* 27 animated tiles from tile id 1059 */
+extern char m8_chr, m8_ch1, m8_map, m8_grid, m8_pal, m8_col, m8_wld, m8_och, m8_opl, m8_ene, m8_xtr, m8_wle;  /* Church Hill: 1118 tiles, 210 metatiles */
+extern char m8_ani;  /* 16 animated tiles from tile id 1102 */
+extern char m9_chr, m9_ch1, m9_map, m9_grid, m9_pal, m9_col, m9_wld, m9_och, m9_opl, m9_ene, m9_xtr, m9_wle;  /* Chimborazo: 1177 tiles, 218 metatiles */
+extern char m9_ani;  /* 8 animated tiles from tile id 1169 */
+extern char m10_chr, m10_ch1, m10_map, m10_grid, m10_pal, m10_col, m10_wld, m10_och, m10_opl, m10_ene, m10_xtr, m10_wle;  /* Carytown: 1402 tiles, 273 metatiles */
+extern char m10_ani;  /* 44 animated tiles from tile id 1358 */
+extern char m11_chr, m11_ch1, m11_map, m11_grid, m11_pal, m11_col, m11_wld, m11_och, m11_opl, m11_ene, m11_xtr, m11_wle;  /* The Fan: 1453 tiles, 240 metatiles */
+extern char m12_chr, m12_ch1, m12_map, m12_grid, m12_pal, m12_col, m12_wld, m12_och, m12_opl, m12_ene, m12_xtr, m12_wle;  /* Capitol Square: 1401 tiles, 210 metatiles */
+extern char m12_ani;  /* 17 animated tiles from tile id 1384 */
+extern char m13_chr, m13_ch1, m13_map, m13_grid, m13_pal, m13_col, m13_wld, m13_och, m13_opl, m13_ene, m13_xtr, m13_wle;  /* Shockoe Bottom: 1197 tiles, 207 metatiles */
+extern char m13_ani;  /* 28 animated tiles from tile id 1169 */
+extern char m14_chr, m14_ch1, m14_map, m14_grid, m14_pal, m14_col, m14_wld, m14_och, m14_opl, m14_ene, m14_xtr, m14_wle;  /* Canal Walk & Brown's Island: 1243 tiles, 254 metatiles */
+extern char m14_ani;  /* 28 animated tiles from tile id 1215 */
+extern char m15_chr, m15_ch1, m15_map, m15_grid, m15_pal, m15_col, m15_wld, m15_och, m15_opl, m15_ene, m15_xtr, m15_wle;  /* Texas Beach & Agecroft: 1752 tiles, 290 metatiles */
+extern char m15_ani;  /* 49 animated tiles from tile id 1703 */
+extern char m16_chr, m16_ch1, m16_map, m16_grid, m16_pal, m16_col, m16_wld, m16_och, m16_opl, m16_ene, m16_xtr, m16_wle;  /* Byrd Park & Maymont: 1704 tiles, 262 metatiles */
+extern char m16_ani;  /* 47 animated tiles from tile id 1657 */
+extern char m17_chr, m17_ch1, m17_map, m17_grid, m17_pal, m17_col, m17_wld, m17_och, m17_opl, m17_ene, m17_xtr, m17_wle;  /* Hollywood Cemetery: 1160 tiles, 184 metatiles */
+extern char m17_ani;  /* 13 animated tiles from tile id 1147 */
+extern char m18_chr, m18_ch1, m18_map, m18_grid, m18_pal, m18_col, m18_wld, m18_och, m18_opl, m18_ene, m18_xtr, m18_wle;  /* Belle Isle: 910 tiles, 168 metatiles */
+extern char m18_ani;  /* 44 animated tiles from tile id 866 */
+extern char m19_chr, m19_ch1, m19_map, m19_grid, m19_pal, m19_col, m19_wld, m19_och, m19_opl, m19_ene, m19_xtr, m19_wle;  /* Rocketts Landing: 882 tiles, 155 metatiles */
+extern char m19_ani;  /* 42 animated tiles from tile id 840 */
+extern char m20_chr, m20_ch1, m20_map, m20_grid, m20_pal, m20_col, m20_wld, m20_och, m20_opl, m20_ene, m20_xtr, m20_wle;  /* Pony Pasture: 1298 tiles, 242 metatiles */
+extern char m20_ani;  /* 33 animated tiles from tile id 1265 */
+extern char m21_chr, m21_ch1, m21_map, m21_grid, m21_pal, m21_col, m21_wld, m21_och, m21_opl, m21_ene, m21_xtr, m21_wle;  /* Forest Hill Park: 1072 tiles, 168 metatiles */
+extern char m21_ani;  /* 34 animated tiles from tile id 1038 */
+extern char m22_chr, m22_ch1, m22_map, m22_grid, m22_pal, m22_col, m22_wld, m22_och, m22_opl, m22_ene, m22_xtr, m22_wle;  /* Manchester: 1102 tiles, 180 metatiles */
+extern char m22_ani;  /* 32 animated tiles from tile id 1070 */
+extern char m23_chr, m23_ch1, m23_map, m23_grid, m23_pal, m23_col, m23_wld, m23_och, m23_opl, m23_ene, m23_xtr, m23_wle;  /* Ancarrow's Landing: 1040 tiles, 170 metatiles */
+extern char m23_ani;  /* 31 animated tiles from tile id 1009 */
+extern char m24_chr, m24_ch1, m24_map, m24_grid, m24_pal, m24_col, m24_wld, m24_och, m24_opl, m24_ene, m24_xtr, m24_wle;  /* Agecroft Hall: 181 tiles, 42 metatiles */
+extern char m24_ani;  /* 5 animated tiles from tile id 176 */
+extern char m25_chr, m25_ch1, m25_map, m25_grid, m25_pal, m25_col, m25_wld, m25_och, m25_opl, m25_ene, m25_xtr, m25_wle;  /* St. Luke Penny Savings Bank: 157 tiles, 41 metatiles */
+extern char m25_ani;  /* 6 animated tiles from tile id 151 */
+extern char m26_chr, m26_ch1, m26_map, m26_grid, m26_pal, m26_col, m26_wld, m26_och, m26_opl, m26_ene, m26_xtr, m26_wle;  /* Black History Museum: 135 tiles, 36 metatiles */
+extern char m26_ani;  /* 4 animated tiles from tile id 131 */
+extern char m27_chr, m27_ch1, m27_map, m27_grid, m27_pal, m27_col, m27_wld, m27_och, m27_opl, m27_ene, m27_xtr, m27_wle;  /* Rocketts Boathouse: 274 tiles, 58 metatiles */
+extern char m27_ani;  /* 14 animated tiles from tile id 260 */
+extern char m28_chr, m28_ch1, m28_map, m28_grid, m28_pal, m28_col, m28_wld, m28_och, m28_opl, m28_ene, m28_xtr, m28_wle;  /* The Byrd Theatre: 174 tiles, 37 metatiles */
+extern char m28_ani;  /* 4 animated tiles from tile id 170 */
+extern char m29_chr, m29_ch1, m29_map, m29_grid, m29_pal, m29_col, m29_wld, m29_och, m29_opl, m29_ene, m29_xtr, m29_wle;  /* Capitol Rotunda: 165 tiles, 37 metatiles */
+extern char m29_ani;  /* 5 animated tiles from tile id 160 */
+extern char m30_chr, m30_ch1, m30_map, m30_grid, m30_pal, m30_col, m30_wld, m30_och, m30_opl, m30_ene, m30_xtr, m30_wle;  /* Bell Loft: 192 tiles, 43 metatiles */
+extern char m30_ani;  /* 5 animated tiles from tile id 187 */
+extern char m31_chr, m31_ch1, m31_map, m31_grid, m31_pal, m31_col, m31_wld, m31_och, m31_opl, m31_ene, m31_xtr, m31_wle;  /* The Great Bell: 168 tiles, 44 metatiles */
+extern char m31_ani;  /* 6 animated tiles from tile id 162 */
+extern char m32_chr, m32_ch1, m32_map, m32_grid, m32_pal, m32_col, m32_wld, m32_och, m32_opl, m32_ene, m32_xtr, m32_wle;  /* Rope Room: 199 tiles, 47 metatiles */
+extern char m32_ani;  /* 6 animated tiles from tile id 193 */
+extern char m33_chr, m33_ch1, m33_map, m33_grid, m33_pal, m33_col, m33_wld, m33_och, m33_opl, m33_ene, m33_xtr, m33_wle;  /* Carillon Base: 165 tiles, 44 metatiles */
+extern char m33_ani;  /* 6 animated tiles from tile id 159 */
+extern char m34_chr, m34_ch1, m34_map, m34_grid, m34_pal, m34_col, m34_wld, m34_och, m34_opl, m34_ene, m34_xtr, m34_wle;  /* Belfry Ledge: 196 tiles, 44 metatiles */
+extern char m34_ani;  /* 4 animated tiles from tile id 192 */
+extern char m35_chr, m35_ch1, m35_map, m35_grid, m35_pal, m35_col, m35_wld, m35_och, m35_opl, m35_ene, m35_xtr, m35_wle;  /* Under the Dome: 319 tiles, 52 metatiles */
+extern char m35_ani;  /* 6 animated tiles from tile id 313 */
+extern char m36_chr, m36_ch1, m36_map, m36_grid, m36_pal, m36_col, m36_wld, m36_och, m36_opl, m36_ene, m36_xtr, m36_wle;  /* Fern Gully: 299 tiles, 62 metatiles */
+extern char m36_ani;  /* 6 animated tiles from tile id 293 */
+extern char m37_chr, m37_ch1, m37_map, m37_grid, m37_pal, m37_col, m37_wld, m37_och, m37_opl, m37_ene, m37_xtr, m37_wle;  /* Palm House: 287 tiles, 46 metatiles */
+extern char m37_ani;  /* 5 animated tiles from tile id 282 */
+extern char m38_chr, m38_ch1, m38_map, m38_grid, m38_pal, m38_col, m38_wld, m38_och, m38_opl, m38_ene, m38_xtr, m38_wle;  /* Orchid Room: 378 tiles, 62 metatiles */
+extern char m38_ani;  /* 5 animated tiles from tile id 373 */
+extern char m39_chr, m39_ch1, m39_map, m39_grid, m39_pal, m39_col, m39_wld, m39_och, m39_opl, m39_ene, m39_xtr, m39_wle;  /* The Hippodrome: 198 tiles, 47 metatiles */
+extern char m39_ani;  /* 6 animated tiles from tile id 192 */
+extern char m40_chr, m40_ch1, m40_map, m40_grid, m40_pal, m40_col, m40_wld, m40_och, m40_opl, m40_ene, m40_xtr, m40_wle;  /* The Jefferson Hotel: 218 tiles, 44 metatiles */
+extern char m40_ani;  /* 13 animated tiles from tile id 205 */
+extern char m41_chr, m41_ch1, m41_map, m41_grid, m41_pal, m41_col, m41_wld, m41_och, m41_opl, m41_ene, m41_xtr, m41_wle;  /* Cave Under Libby Hill: 187 tiles, 40 metatiles */
+extern char m41_ani;  /* 5 animated tiles from tile id 182 */
+extern char m42_chr, m42_ch1, m42_map, m42_grid, m42_pal, m42_col, m42_wld, m42_och, m42_opl, m42_ene, m42_xtr, m42_wle;  /* Maymont House: 216 tiles, 44 metatiles */
+extern char m42_ani;  /* 5 animated tiles from tile id 211 */
+extern char m43_chr, m43_ch1, m43_map, m43_grid, m43_pal, m43_col, m43_wld, m43_och, m43_opl, m43_ene, m43_xtr, m43_wle;  /* John Marshall House: 162 tiles, 42 metatiles */
+extern char m43_ani;  /* 6 animated tiles from tile id 156 */
+extern char m44_chr, m44_ch1, m44_map, m44_grid, m44_pal, m44_col, m44_wld, m44_och, m44_opl, m44_ene, m44_xtr, m44_wle;  /* Enchanted Garden: 394 tiles, 65 metatiles */
+extern char m44_ani;  /* 14 animated tiles from tile id 380 */
+extern char m45_chr, m45_ch1, m45_map, m45_grid, m45_pal, m45_col, m45_wld, m45_och, m45_opl, m45_ene, m45_xtr, m45_wle;  /* Hidden Vault: 172 tiles, 41 metatiles */
+extern char m45_ani;  /* 6 animated tiles from tile id 166 */
+extern char m46_chr, m46_ch1, m46_map, m46_grid, m46_pal, m46_col, m46_wld, m46_och, m46_opl, m46_ene, m46_xtr, m46_wle;  /* The Raven's Roost: 147 tiles, 41 metatiles */
+extern char m46_ani;  /* 5 animated tiles from tile id 142 */
+extern char m47_chr, m47_ch1, m47_map, m47_grid, m47_pal, m47_col, m47_wld, m47_och, m47_opl, m47_ene, m47_xtr, m47_wle;  /* Raven's Study: 188 tiles, 48 metatiles */
+extern char m47_ani;  /* 6 animated tiles from tile id 182 */
+extern char m48_chr, m48_ch1, m48_map, m48_grid, m48_pal, m48_col, m48_wld, m48_och, m48_opl, m48_ene, m48_xtr, m48_wle;  /* Cellar Stair: 172 tiles, 43 metatiles */
+extern char m48_ani;  /* 5 animated tiles from tile id 167 */
+extern char m49_chr, m49_ch1, m49_map, m49_grid, m49_pal, m49_col, m49_wld, m49_och, m49_opl, m49_ene, m49_xtr, m49_wle;  /* Wine Cellar: 153 tiles, 40 metatiles */
+extern char m49_ani;  /* 6 animated tiles from tile id 147 */
+extern char m50_chr, m50_ch1, m50_map, m50_grid, m50_pal, m50_col, m50_wld, m50_och, m50_opl, m50_ene, m50_xtr, m50_wle;  /* Burial Vault: 162 tiles, 41 metatiles */
+extern char m50_ani;  /* 5 animated tiles from tile id 157 */
+extern char m51_chr, m51_ch1, m51_map, m51_grid, m51_pal, m51_col, m51_wld, m51_och, m51_opl, m51_ene, m51_xtr, m51_wle;  /* Hall of Lamps: 161 tiles, 40 metatiles */
+extern char m51_ani;  /* 6 animated tiles from tile id 155 */
+extern char m52_chr, m52_ch1, m52_map, m52_grid, m52_pal, m52_col, m52_wld, m52_och, m52_opl, m52_ene, m52_xtr, m52_wle;  /* Ossuary: 184 tiles, 41 metatiles */
+extern char m52_ani;  /* 6 animated tiles from tile id 178 */
+extern char m53_chr, m53_ch1, m53_map, m53_grid, m53_pal, m53_col, m53_wld, m53_och, m53_opl, m53_ene, m53_xtr, m53_wle;  /* Heart of the Pyramid: 170 tiles, 40 metatiles */
+extern char m53_ani;  /* 6 animated tiles from tile id 164 */
+extern char m54_chr, m54_ch1, m54_map, m54_grid, m54_pal, m54_col, m54_wld, m54_och, m54_opl, m54_ene, m54_xtr, m54_wle;  /* Powder Store: 218 tiles, 44 metatiles */
+extern char m54_ani;  /* 6 animated tiles from tile id 212 */
+extern char m55_chr, m55_ch1, m55_map, m55_grid, m55_pal, m55_col, m55_wld, m55_och, m55_opl, m55_ene, m55_xtr, m55_wle;  /* Quarry Floor: 259 tiles, 48 metatiles */
+extern char m55_ani;  /* 14 animated tiles from tile id 245 */
+extern char m56_chr, m56_ch1, m56_map, m56_grid, m56_pal, m56_col, m56_wld, m56_och, m56_opl, m56_ene, m56_xtr, m56_wle;  /* Quarry Pond: 248 tiles, 49 metatiles */
+extern char m56_ani;  /* 14 animated tiles from tile id 234 */
+extern char m57_chr, m57_ch1, m57_map, m57_grid, m57_pal, m57_col, m57_wld, m57_och, m57_opl, m57_ene, m57_xtr, m57_wle;  /* Flooded Cut: 247 tiles, 55 metatiles */
+extern char m57_ani;  /* 13 animated tiles from tile id 234 */
+extern char m58_chr, m58_ch1, m58_map, m58_grid, m58_pal, m58_col, m58_wld, m58_och, m58_opl, m58_ene, m58_xtr, m58_wle;  /* Your Row House: 377 tiles, 76 metatiles */
+extern char m58_ani;  /* 5 animated tiles from tile id 372 */
+extern char m59_chr, m59_ch1, m59_map, m59_grid, m59_pal, m59_col, m59_wld, m59_och, m59_opl, m59_ene, m59_xtr, m59_wle;  /* Power Plant Ruins: 264 tiles, 53 metatiles */
+extern char m59_ani;  /* 13 animated tiles from tile id 251 */
+extern char m60_chr, m60_ch1, m60_map, m60_grid, m60_pal, m60_col, m60_wld, m60_och, m60_opl, m60_ene, m60_xtr, m60_wle;  /* Science Museum of Virginia: 171 tiles, 40 metatiles */
+extern char m60_ani;  /* 6 animated tiles from tile id 165 */
+extern char m61_chr, m61_ch1, m61_map, m61_grid, m61_pal, m61_col, m61_wld, m61_och, m61_opl, m61_ene, m61_xtr, m61_wle;  /* Carytown Goods: 186 tiles, 47 metatiles */
+extern char m61_ani;  /* 5 animated tiles from tile id 181 */
+extern char m62_chr, m62_ch1, m62_map, m62_grid, m62_pal, m62_col, m62_wld, m62_och, m62_opl, m62_ene, m62_xtr, m62_wle;  /* The Siegel Center: 156 tiles, 44 metatiles */
+extern char m62_ani;  /* 4 animated tiles from tile id 152 */
+extern char m63_chr, m63_ch1, m63_map, m63_grid, m63_pal, m63_col, m63_wld, m63_och, m63_opl, m63_ene, m63_xtr, m63_wle;  /* Main Street Station: 199 tiles, 46 metatiles */
+extern char m63_ani;  /* 5 animated tiles from tile id 194 */
+extern char m64_chr, m64_ch1, m64_map, m64_grid, m64_pal, m64_col, m64_wld, m64_och, m64_opl, m64_ene, m64_xtr, m64_wle;  /* St. John's Church: 168 tiles, 43 metatiles */
+extern char m64_ani;  /* 6 animated tiles from tile id 162 */
+extern char m65_chr, m65_ch1, m65_map, m65_grid, m65_pal, m65_col, m65_wld, m65_och, m65_opl, m65_ene, m65_xtr, m65_wle;  /* Stone House Arcade: 144 tiles, 38 metatiles */
+extern char m65_ani;  /* 5 animated tiles from tile id 139 */
+extern char m66_chr, m66_ch1, m66_map, m66_grid, m66_pal, m66_col, m66_wld, m66_och, m66_opl, m66_ene, m66_xtr, m66_wle;  /* Manchester Art Studio: 204 tiles, 42 metatiles */
+extern char m66_ani;  /* 6 animated tiles from tile id 198 */
+extern char m67_chr, m67_ch1, m67_map, m67_grid, m67_pal, m67_col, m67_wld, m67_och, m67_opl, m67_ene, m67_xtr, m67_wle;  /* Scott's Addition Taproom: 190 tiles, 44 metatiles */
+extern char m67_ani;  /* 6 animated tiles from tile id 184 */
+extern char m68_chr, m68_ch1, m68_map, m68_grid, m68_pal, m68_col, m68_wld, m68_och, m68_opl, m68_ene, m68_xtr, m68_wle;  /* Miller & Rhoads Tea Room: 198 tiles, 38 metatiles */
+extern char m68_ani;  /* 5 animated tiles from tile id 193 */
+extern char m69_chr, m69_ch1, m69_map, m69_grid, m69_pal, m69_col, m69_wld, m69_och, m69_opl, m69_ene, m69_xtr, m69_wle;  /* Furnace Hall: 151 tiles, 41 metatiles */
+extern char m69_ani;  /* 6 animated tiles from tile id 145 */
+extern char m70_chr, m70_ch1, m70_map, m70_grid, m70_pal, m70_col, m70_wld, m70_och, m70_opl, m70_ene, m70_xtr, m70_wle;  /* Casting Floor: 246 tiles, 60 metatiles */
+extern char m70_ani;  /* 6 animated tiles from tile id 240 */
+extern char m71_chr, m71_ch1, m71_map, m71_grid, m71_pal, m71_col, m71_wld, m71_och, m71_opl, m71_ene, m71_xtr, m71_wle;  /* Foundry Gate: 181 tiles, 42 metatiles */
+extern char m71_ani;  /* 6 animated tiles from tile id 175 */
+extern char m72_chr, m72_ch1, m72_map, m72_grid, m72_pal, m72_col, m72_wld, m72_och, m72_opl, m72_ene, m72_xtr, m72_wle;  /* Pattern Shop: 238 tiles, 52 metatiles */
+extern char m72_ani;  /* 6 animated tiles from tile id 232 */
+extern char m73_chr, m73_ch1, m73_map, m73_grid, m73_pal, m73_col, m73_wld, m73_och, m73_opl, m73_ene, m73_xtr, m73_wle;  /* Engine 231: 193 tiles, 46 metatiles */
+extern char m73_ani;  /* 6 animated tiles from tile id 187 */
+extern char m74_chr, m74_ch1, m74_map, m74_grid, m74_pal, m74_col, m74_wld, m74_och, m74_opl, m74_ene, m74_xtr, m74_wle;  /* Church Hill Tunnel: 239 tiles, 45 metatiles */
+extern char m74_ani;  /* 6 animated tiles from tile id 233 */
+extern char m75_chr, m75_ch1, m75_map, m75_grid, m75_pal, m75_col, m75_wld, m75_och, m75_opl, m75_ene, m75_xtr, m75_wle;  /* Signal Room: 204 tiles, 46 metatiles */
+extern char m75_ani;  /* 5 animated tiles from tile id 199 */
+extern char m76_chr, m76_ch1, m76_map, m76_grid, m76_pal, m76_col, m76_wld, m76_och, m76_opl, m76_ene, m76_xtr, m76_wle;  /* Flooded Siding: 312 tiles, 68 metatiles */
+extern char m76_ani;  /* 14 animated tiles from tile id 298 */
+extern char m77_chr, m77_ch1, m77_map, m77_grid, m77_pal, m77_col, m77_wld, m77_och, m77_opl, m77_ene, m77_xtr, m77_wle;  /* Virginia Museum of Fine Arts: 159 tiles, 39 metatiles */
+extern char m77_ani;  /* 6 animated tiles from tile id 153 */
+extern char m78_chr, m78_ch1, m78_map, m78_grid, m78_pal, m78_col, m78_wld, m78_och, m78_opl, m78_ene, m78_xtr, m78_wle;  /* Virginia Museum of History & Culture: 173 tiles, 39 metatiles */
+extern char m78_ani;  /* 6 animated tiles from tile id 167 */
 extern char sys_txt;
+extern char jour_txt;
 #define PART_GID0 7
 #define PART_GID1 8
 #define PART_GID2 11
@@ -360,6 +436,7 @@ static const u16 fishTxt[5] = {TXT_FISH0, TXT_FISH1, TXT_FISH2, TXT_FISH3, TXT_F
 static const u8 mapRiver[MAP_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};  /* sturgeon swim here */
 #define CHAL_COUNT 14
 #define CHAL_QUIZ 6
+#define CHAL_LAMPS 3
 #define CH_COLLECT 1
 #define CH_RACE 2
 #define CH_DEFEAT 3
@@ -386,18 +463,212 @@ static const u16 pinTxt[14] = {TXT_PIN1, TXT_PIN2, TXT_PIN3, TXT_PIN4, TXT_PIN5,
 static const u8 loreRef[204] = {0, 0, 51, 1, 0, 38, 2, 0, 39, 3, 0, 54, 3, 1, 55, 3, 3, 56, 4, 0, 47, 4, 1, 48, 4, 3, 49, 4, 4, 50, 5, 0, 15, 5, 1, 14, 6, 0, 13, 6, 2, 12, 7, 1, 9, 7, 2, 11, 8, 0, 1, 8, 2, 3, 8, 3, 2, 8, 4, 0, 9, 0, 40, 9, 2, 61, 10, 0, 18, 10, 2, 17, 10, 3, 16, 11, 0, 19, 11, 2, 20, 12, 0, 6, 12, 1, 5, 12, 3, 8, 13, 0, 33, 13, 2, 34, 13, 3, 41, 14, 1, 58, 14, 2, 59, 14, 3, 60, 15, 0, 52, 15, 1, 53, 16, 0, 22, 16, 2, 23, 17, 0, 25, 17, 1, 26, 17, 2, 24, 18, 0, 62, 18, 1, 28, 18, 2, 27, 19, 0, 31, 19, 2, 32, 20, 0, 35, 21, 0, 44, 22, 1, 45, 22, 2, 46, 23, 0, 36, 23, 1, 34, 24, 0, 52, 26, 0, 56, 29, 0, 7, 40, 0, 57, 43, 0, 55, 44, 0, 43, 48, 0, 42, 57, 0, 29, 60, 0, 47, 64, 0, 1, 71, 0, 30, 74, 0, 3, 77, 0, 18, 78, 0, 48};  /* map, text, story */
 static const u16 loreTxt[66] = {TXT_LORE0, TXT_LORE1, TXT_LORE2, TXT_LORE3, TXT_LORE4, TXT_LORE5, TXT_LORE6, TXT_LORE7, TXT_LORE8, TXT_LORE9, TXT_LORE10, TXT_LORE11, TXT_LORE12, TXT_LORE13, TXT_LORE14, TXT_LORE15, TXT_LORE16, TXT_LORE17, TXT_LORE18, TXT_LORE19, TXT_LORE20, TXT_LORE21, TXT_LORE22, TXT_LORE23, TXT_LORE24, TXT_LORE25, TXT_LORE26, TXT_LORE27, TXT_LORE28, TXT_LORE29, TXT_LORE30, TXT_LORE31, TXT_LORE32, TXT_LORE33, TXT_LORE34, TXT_LORE35, TXT_LORE36, TXT_LORE37, TXT_LORE38, TXT_LORE39, TXT_LORE40, TXT_LORE41, TXT_LORE42, TXT_LORE43, TXT_LORE44, TXT_LORE45, TXT_LORE46, TXT_LORE47, TXT_LORE48, TXT_LORE49, TXT_LORE50, TXT_LORE51, TXT_LORE52, TXT_LORE53, TXT_LORE54, TXT_LORE55, TXT_LORE56, TXT_LORE57, TXT_LORE58, TXT_LORE59, TXT_LORE60, TXT_LORE61, TXT_LORE62, TXT_LORE63, TXT_LORE64, TXT_LORE65};
 static const char *const loreTitle[66] = {"Named for a View", "St. John's Church", "Eliza Poe's Grave", "The Church Hill Tunnel", "The Richmond Vampire", "A Temple for a Capitol", "Capital Since 1780", "Houdon's Washington", "Civil Rights Memorial", "Harlem of the South", "St. Luke Penny Savings", "Bojangles' Traffic Light", "First Electric Streetcars", "Department Store Row", "Scott's Addition", "Baseball on the Boulevard", "Carytown", "The Byrd Theatre", "Imperial Easter Eggs", "Why It's Called the Fan", "Arthur Ashe", "Monument Avenue 10K", "The Carillon", "Maymont", "Hollywood Cemetery", "The Granite Pyramid", "The Iron Dog", "The Falls of the James", "Belle Isle", "The Quarry Pond", "Tredegar Iron Works", "Rocketts Landing", "Virginia Capital Trail", "Shockoe Bottom", "The Richmond Slave Trail", "Pony Pasture", "Ancarrow's Landing", "James River Bateaux", "Bryan Park", "Lewis Ginter Botanical Ga..", "Chimborazo", "The Old Stone House", "Poe in Richmond", "The Gold-Bug", "Forest Hill Park", "Manchester", "Mayo's Bridge", "Science Museum of Virginia", "Virginia Museum of Histor..", "Arthur Ashe Boulevard", "The Sauer's Sign", "Richmond Raceway", "Agecroft Hall", "Texas Beach", "VCU and the Rams", "John Marshall House", "Black History Museum", "The Jefferson Hotel", "The Canal Walk", "Brown's Island", "The Pipeline Walk", "The View That Named Richm..", "The Belle Isle Footbridge", "Hanover Tomatoes", "Ukrop's Rainbow Cookies", "Sally Bell's Kitchen"};
+#define MAP_ROWHOUSE 58
+#define FURN_PATCHES 25
+static const u8 furnPatch[275] = {0, 5, 4, 51, 0, 0, 0, 0, 0, 0, 0, 0, 6, 4, 52, 0, 0, 0, 0, 0, 0, 0, 0, 7, 4, 53, 0, 0, 0, 0, 0, 0, 0, 0, 8, 4, 54, 0, 0, 0, 0, 0, 0, 0, 0, 9, 4, 55, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 56, 0, 0, 0, 0, 0, 0, 0, 0, 6, 5, 57, 0, 0, 0, 0, 0, 0, 0, 0, 7, 5, 58, 0, 0, 0, 0, 0, 0, 0, 0, 8, 5, 59, 0, 0, 0, 0, 0, 0, 0, 0, 9, 5, 60, 0, 0, 0, 0, 0, 0, 0, 0, 5, 6, 61, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 62, 0, 0, 0, 0, 0, 0, 0, 0, 7, 6, 63, 0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 64, 0, 0, 0, 0, 0, 0, 0, 0, 9, 6, 65, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 66, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 67, 0, 0, 0, 0, 0, 0, 0, 2, 2, 3, 68, 0, 0, 0, 0, 0, 0, 0, 2, 3, 3, 69, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 70, 0, 0, 0, 0, 0, 0, 0, 2, 3, 4, 71, 0, 0, 0, 0, 0, 0, 0, 3, 13, 3, 72, 0, 0, 0, 0, 0, 0, 0, 3, 14, 3, 73, 0, 0, 0, 0, 0, 0, 0, 3, 13, 4, 74, 0, 0, 0, 0, 0, 0, 0, 3, 14, 4, 75, 0, 0, 0, 0, 0, 0, 0};  /* item (0 rug, 1 fern, 2 tank, 3 piano), tx, ty, 8 bytes of tilemap words */
+#define TXJ_LORE0 0
+#define TXJ_LORE1 237
+#define TXJ_LORE2 458
+#define TXJ_LORE3 625
+#define TXJ_LORE4 955
+#define TXJ_LORE5 1227
+#define TXJ_LORE6 1407
+#define TXJ_LORE7 1581
+#define TXJ_LORE8 1798
+#define TXJ_LORE9 2051
+#define TXJ_LORE10 2277
+#define TXJ_LORE11 2522
+#define TXJ_LORE12 2788
+#define TXJ_LORE13 3000
+#define TXJ_LORE14 3205
+#define TXJ_LORE15 3396
+#define TXJ_LORE16 3583
+#define TXJ_LORE17 3738
+#define TXJ_LORE18 3935
+#define TXJ_LORE19 4217
+#define TXJ_LORE20 4419
+#define TXJ_LORE21 4638
+#define TXJ_LORE22 4797
+#define TXJ_LORE23 5016
+#define TXJ_LORE24 5220
+#define TXJ_LORE25 5446
+#define TXJ_LORE26 5636
+#define TXJ_LORE27 5873
+#define TXJ_LORE28 6106
+#define TXJ_LORE29 6342
+#define TXJ_LORE30 6546
+#define TXJ_LORE31 6715
+#define TXJ_LORE32 6901
+#define TXJ_LORE33 7058
+#define TXJ_LORE34 7207
+#define TXJ_LORE35 7481
+#define TXJ_LORE36 7674
+#define TXJ_LORE37 7848
+#define TXJ_LORE38 8041
+#define TXJ_LORE39 8224
+#define TXJ_LORE40 8424
+#define TXJ_LORE41 8601
+#define TXJ_LORE42 8832
+#define TXJ_LORE43 9045
+#define TXJ_LORE44 9228
+#define TXJ_LORE45 9514
+#define TXJ_LORE46 9695
+#define TXJ_LORE47 9938
+#define TXJ_LORE48 10223
+#define TXJ_LORE49 10444
+#define TXJ_LORE50 10701
+#define TXJ_LORE51 10910
+#define TXJ_LORE52 11106
+#define TXJ_LORE53 11369
+#define TXJ_LORE54 11564
+#define TXJ_LORE55 11828
+#define TXJ_LORE56 12037
+#define TXJ_LORE57 12271
+#define TXJ_LORE58 12477
+#define TXJ_LORE59 12711
+#define TXJ_LORE60 12963
+#define TXJ_LORE61 13150
+#define TXJ_LORE62 13360
+#define TXJ_LORE63 13542
+#define TXJ_LORE64 13710
+#define TXJ_LORE65 13891
+#define TXJ_GOAL0 14104
+#define TXJ_GOAL1 14157
+#define TXJ_GOAL2 14239
+#define TXJ_GOAL3 14311
+#define TXJ_GOAL4 14368
+#define TXJ_GOAL5 14412
+#define TXJ_GOAL6 14487
+#define TXJ_GOAL7 14557
+#define TXJ_GOAL8 14630
+#define TXJ_GOAL9 14689
+#define TXJ_GOAL10 14782
+#define TXJ_GOAL11 14847
+#define TXJ_GOAL12 14924
+#define TXJ_GOAL13 15015
+#define TXJ_GOAL14 15091
+#define TXJ_GOAL15 15162
+#define TXJ_SECRET 15255
+#define TXJ_BASKET0 15294
+#define TXJ_EAT0 15381
+#define TXJ_EAT1 15464
+#define TXJ_EAT2 15513
+#define TXJ_EAT3 15603
+#define TXJ_EAT4 15655
+#define TXJ_STOVE 15725
+#define TXJ_COOK0 15842
+#define TXJ_COOK1 15906
+#define TXJ_COOK2 15973
+#define TXJ_NOBASKET 16042
+#define TXJ_BED 16135
+#define TXJ_RESTED 16172
+#define TXJ_NOMAIL 16214
+#define TXJ_MAIL0 16275
+#define TXJ_MAIL1 16394
+#define TXJ_MAIL2 16500
+#define TXJ_MAIL3 16597
+#define TXJ_MAIL4 16683
+#define TXJ_MAIL5 16789
+#define TXJ_SHELF0 16877
+#define TXJ_SHELF1 16928
+#define TXJ_SHELF2 16987
+#define TXJ_SHELF3 17046
+#define TXJ_SHELF4 17105
+#define TXJ_SHELF5 17164
+#define TXJ_SHELF6 17223
+#define TXJ_SHELF7 17282
+#define TXJ_PIANO 17341
+#define TXJ_FIREFLY 17379
+#define TXJ_TIP0 17425
+#define TXJ_TIP1 17460
+#define TXJ_TIP2 17533
+#define TXJ_TIP3 17619
+#define TXJ_TIP4 17689
+#define TXJ_TIP5 17770
+#define TXJ_PAINT 17873
+#define TXJ_AW0 17924
+#define TXJ_AW1 17964
+#define TXJ_AW2 18012
+#define TXJ_AW3 18060
+#define TXJ_AW4 18100
+#define TXJ_AW5 18140
+#define TXJ_AW6 18189
+#define TXJ_AW7 18236
+#define TXJ_AW8 18285
+#define TXJ_AW9 18329
+#define TXJ_AW10 18369
+#define TXJ_AW11 18412
+#define TXJ_AW12 18460
+#define TXJ_AW13 18504
+#define TXJ_AW14 18541
+#define TXJ_AW15 18592
+#define TXJ_AW16 18622
+#define TXJ_AW17 18668
+#define TXJ_AW18 18710
+#define TXJ_AW19 18756
+#define TXJ_AW20 18798
+#define TXJ_AW21 18844
+#define TXJ_AW22 18889
+#define TXJ_AW23 18930
+#define TXJ_AW24 18981
+#define TXJ_BUSIN 19027
+#define TXJ_BUSNEW 19072
+static const u16 eatTxt[5] = {TXJ_EAT0, TXJ_EAT1, TXJ_EAT2, TXJ_EAT3, TXJ_EAT4};
+static const u16 mailTxt[6] = {TXJ_MAIL0, TXJ_MAIL1, TXJ_MAIL2, TXJ_MAIL3, TXJ_MAIL4, TXJ_MAIL5};
+static const u16 shelfTxt[8] = {TXJ_SHELF0, TXJ_SHELF1, TXJ_SHELF2, TXJ_SHELF3, TXJ_SHELF4, TXJ_SHELF5, TXJ_SHELF6, TXJ_SHELF7};
+static const u16 tipTxt[6] = {TXJ_TIP0, TXJ_TIP1, TXJ_TIP2, TXJ_TIP3, TXJ_TIP4, TXJ_TIP5};
+#define TIP_COUNT 6
+static const u16 cookTxt[3] = {TXJ_COOK0, TXJ_COOK1, TXJ_COOK2};
+#define AWARD_COUNT 25
+static const u16 awTxtOfs[25] = {TXJ_AW0, TXJ_AW1, TXJ_AW2, TXJ_AW3, TXJ_AW4, TXJ_AW5, TXJ_AW6, TXJ_AW7, TXJ_AW8, TXJ_AW9, TXJ_AW10, TXJ_AW11, TXJ_AW12, TXJ_AW13, TXJ_AW14, TXJ_AW15, TXJ_AW16, TXJ_AW17, TXJ_AW18, TXJ_AW19, TXJ_AW20, TXJ_AW21, TXJ_AW22, TXJ_AW23, TXJ_AW24};
+static const char *const awardName[25] = {"FIRST LIGHT", "KEYSTONE KEEPER", "FOG LIFTER", "IRON WILL", "GREEN THUMB", "CITY PINNED", "LOCAL HISTORIAN", "CARD SHARK", "ANGLER", "BOAT BUILDER", "FROG COUNTER", "WHOLE HEART", "NIGHT WATCH", "DEEP POCKETS", "SPEEDRUNNER", "AGAIN!", "SECRET KEEPER", "SLUGGER", "PINBALL WIZARD", "DERBY CHAMP", "GOOD DOG", "SHUTTERBUG", "HOME COOK", "TRAIL BLAZER", "ART WALK"};
+static const u16 loreStory[66] = {TXJ_LORE0, TXJ_LORE1, TXJ_LORE2, TXJ_LORE3, TXJ_LORE4, TXJ_LORE5, TXJ_LORE6, TXJ_LORE7, TXJ_LORE8, TXJ_LORE9, TXJ_LORE10, TXJ_LORE11, TXJ_LORE12, TXJ_LORE13, TXJ_LORE14, TXJ_LORE15, TXJ_LORE16, TXJ_LORE17, TXJ_LORE18, TXJ_LORE19, TXJ_LORE20, TXJ_LORE21, TXJ_LORE22, TXJ_LORE23, TXJ_LORE24, TXJ_LORE25, TXJ_LORE26, TXJ_LORE27, TXJ_LORE28, TXJ_LORE29, TXJ_LORE30, TXJ_LORE31, TXJ_LORE32, TXJ_LORE33, TXJ_LORE34, TXJ_LORE35, TXJ_LORE36, TXJ_LORE37, TXJ_LORE38, TXJ_LORE39, TXJ_LORE40, TXJ_LORE41, TXJ_LORE42, TXJ_LORE43, TXJ_LORE44, TXJ_LORE45, TXJ_LORE46, TXJ_LORE47, TXJ_LORE48, TXJ_LORE49, TXJ_LORE50, TXJ_LORE51, TXJ_LORE52, TXJ_LORE53, TXJ_LORE54, TXJ_LORE55, TXJ_LORE56, TXJ_LORE57, TXJ_LORE58, TXJ_LORE59, TXJ_LORE60, TXJ_LORE61, TXJ_LORE62, TXJ_LORE63, TXJ_LORE64, TXJ_LORE65};
+static const u16 goalTxt[16] = {TXJ_GOAL0, TXJ_GOAL1, TXJ_GOAL2, TXJ_GOAL3, TXJ_GOAL4, TXJ_GOAL5, TXJ_GOAL6, TXJ_GOAL7, TXJ_GOAL8, TXJ_GOAL9, TXJ_GOAL10, TXJ_GOAL11, TXJ_GOAL12, TXJ_GOAL13, TXJ_GOAL14, TXJ_GOAL15};
+#define OW_COUNT 24
+static const u8 owIdx[MAP_COUNT] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};  /* outdoor number of each map, 255 indoors */
+static const u8 owMap[24] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23};
+static const u8 owCol[24] = {0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 1, 2, 3, 4};  /* bus map column 0-5, row 0-4 */
+static const u8 owRow[24] = {0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4};
+static const u8 owArrX[24] = {16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16};  /* where the bus leaves you (cell) */
+static const u8 owArrY[24] = {11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11};
+static const char *const owCode[24] = {"RCE", "BRY", "GIN", "VCU", "ASH", "SCT", "BRD", "JWD", "CHH", "CHM", "CAR", "FAN", "CAP", "SHK", "CNL", "TXB", "BYR", "HOL", "BEL", "RCK", "PNY", "FHP", "MAN", "ANC"};
+static const char *const owName[24] = {"Richmond Raceway", "Bryan Park", "Lewis Ginter Botanical G..", "VCU & Court End", "Arthur Ashe Boulevard", "Scott's Addition", "Broad Street", "Jackson Ward", "Church Hill", "Chimborazo", "Carytown", "The Fan", "Capitol Square", "Shockoe Bottom", "Canal Walk & Brown's Isl..", "Texas Beach & Agecroft", "Byrd Park & Maymont", "Hollywood Cemetery", "Belle Isle", "Rocketts Landing", "Pony Pasture", "Forest Hill Park", "Manchester", "Ancarrow's Landing"};
+static const u8 goalOw[15] = {12, 18, 17, 13, 16, 21, 11, 10, 18, 10, 8, 17, 2, 23, 16};
+#define MAP_TREDEGAR_BOSS 69
+#define MAP_CONSERV_BOSS 35
+static const u8 owSecX[OW_COUNT] = {29, 26, 3, 27, 13, 21, 15, 3, 21, 4, 4, 25, 4, 4, 2, 19, 4, 23, 20, 255, 3, 2, 3, 19};  /* stage 15c: each neighbourhood's hidden stash */
+static const u8 owSecY[OW_COUNT] = {18, 17, 15, 19, 16, 13, 5, 18, 14, 16, 19, 17, 19, 19, 14, 2, 19, 14, 6, 255, 17, 18, 18, 14};
+#define SECRET_COUNT 23
+#define TALK_CURATOR 25
+#define TALK_DOG 20
+#define MAP_BROAD 6
+#define MAP_JWARD 7
+#define MAP_CANAL 14
+#define MAP_FAN 11
+#define MAP_SHOCKOE 13
+#define MAP_CARYTOWN 10
+#define MAP_BRYAN 1
+static const u8 paintSpot[6] = {8, 9, 9, 12, 22, 8};  /* stage 15d: the curator's three paintings: map 0 Broad Street / 1 Jackson Ward, tx, ty... as map, tx, ty pairs below */
+#define TALK_SALLY 21
+#define TALK_GATOR 22
+#define TALK_TOMATO 23
+#define TALK_FEST 24
+#define BOSS_MAPS 56, 53, 46, 31, 69, 35, 73
+#define MAP_JEFFERSON 40
+#define MAP_BELLE 18
+#define MAP_TEXAS 15
 static const u8 mapSong[MAP_COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 1, 3, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1, 3, 3, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1, 3, 3, 1, 3, 1, 1, 3, 1, 1, 1, 5, 5, 5, 5, 3, 3, 3, 3, 1, 3};
 static const u8 mapDark[MAP_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 1, 1};
-static const u16 lightOff[80] = {0, 4, 4, 6, 33, 38, 60, 95, 129, 129, 131, 159, 206, 210, 240, 269, 269, 272, 275, 275, 283, 283, 283, 301, 301, 305, 309, 313, 317, 321, 325, 329, 333, 337, 341, 345, 349, 353, 357, 361, 365, 369, 373, 377, 381, 385, 389, 393, 397, 401, 405, 409, 413, 417, 421, 425, 429, 433, 437, 441, 445, 449, 453, 457, 461, 465, 469, 473, 477, 481, 485, 489, 493, 497, 501, 505, 509, 513, 517, 521};
-static const u8 lightData[1563] = {44, 106, 1, 92, 106, 1, 164, 106, 1, 212, 106, 1, 36, 58, 1, 76, 58, 1, 28, 66, 1, 228, 66, 1, 28, 106, 1, 228, 106, 1, 12, 4, 2, 60, 4, 2, 68, 4, 2, 76, 4, 2, 84, 4, 2, 92, 4, 2, 100, 4, 2, 116, 4, 2, 124, 4, 2, 132, 4, 2, 140, 4, 2, 148, 4, 2, 156, 4, 2, 164, 4, 2, 172, 4, 2, 180, 4, 2, 188, 4, 2, 196, 4, 2, 204, 4, 2, 220, 4, 2, 228, 4, 2, 236, 4, 2, 244, 4, 2, 28, 66, 1, 228, 66, 1, 28, 106, 1, 228, 106, 1, 252, 68, 2, 196, 58, 1, 28, 106, 1, 76, 106, 1, 180, 106, 1, 228, 106, 1, 12, 4, 2, 36, 4, 2, 60, 4, 2, 68, 4, 2, 76, 4, 2, 84, 4, 2, 92, 4, 2, 100, 4, 2, 188, 28, 2, 156, 36, 2, 164, 36, 2, 180, 36, 2, 4, 68, 2, 252, 68, 2, 12, 140, 2, 20, 140, 2, 28, 140, 2, 28, 58, 1, 196, 58, 1, 28, 106, 1, 92, 154, 1, 164, 154, 1, 28, 4, 2, 36, 4, 2, 44, 4, 2, 52, 4, 2, 60, 4, 2, 68, 4, 2, 84, 4, 2, 92, 4, 2, 100, 4, 2, 108, 4, 2, 116, 4, 2, 124, 4, 2, 132, 4, 2, 140, 4, 2, 156, 4, 2, 164, 4, 2, 172, 4, 2, 180, 4, 2, 188, 4, 2, 196, 4, 2, 204, 4, 2, 212, 4, 2, 220, 4, 2, 228, 4, 2, 236, 4, 2, 244, 4, 2, 92, 148, 2, 100, 148, 2, 236, 148, 2, 244, 148, 2, 92, 10, 1, 28, 106, 1, 228, 106, 1, 84, 4, 2, 100, 4, 2, 108, 4, 2, 148, 4, 2, 164, 4, 2, 188, 4, 2, 196, 4, 2, 204, 4, 2, 212, 4, 2, 220, 4, 2, 228, 4, 2, 244, 4, 2, 20, 36, 2, 28, 36, 2, 52, 36, 2, 60, 36, 2, 68, 36, 2, 252, 68, 2, 12, 140, 2, 20, 140, 2, 28, 140, 2, 36, 140, 2, 44, 140, 2, 52, 140, 2, 60, 140, 2, 68, 140, 2, 76, 140, 2, 92, 140, 2, 100, 140, 2, 156, 140, 2, 244, 140, 2, 164, 50, 1, 148, 138, 1, 36, 66, 1, 180, 66, 1, 28, 106, 1, 228, 106, 1, 20, 4, 2, 28, 4, 2, 36, 4, 2, 44, 4, 2, 60, 4, 2, 68, 4, 2, 76, 4, 2, 84, 4, 2, 92, 4, 2, 100, 4, 2, 108, 4, 2, 148, 4, 2, 156, 28, 2, 164, 28, 2, 244, 28, 2, 252, 68, 2, 52, 124, 2, 12, 132, 2, 20, 132, 2, 36, 132, 2, 212, 132, 2, 220, 132, 2, 228, 132, 2, 236, 132, 2, 36, 66, 1, 220, 66, 1, 36, 106, 1, 220, 106, 1, 12, 4, 2, 20, 4, 2, 28, 4, 2, 44, 4, 2, 52, 4, 2, 60, 4, 2, 68, 4, 2, 92, 4, 2, 100, 4, 2, 108, 4, 2, 148, 4, 2, 156, 4, 2, 164, 4, 2, 172, 4, 2, 180, 4, 2, 196, 4, 2, 204, 4, 2, 212, 4, 2, 228, 4, 2, 236, 4, 2, 244, 4, 2, 20, 36, 2, 28, 36, 2, 36, 36, 2, 44, 36, 2, 68, 36, 2, 84, 36, 2, 92, 36, 2, 156, 36, 2, 164, 36, 2, 172, 36, 2, 252, 68, 2, 36, 124, 2, 20, 132, 2, 28, 132, 2, 156, 132, 2, 164, 132, 2, 172, 132, 2, 204, 132, 2, 212, 132, 2, 220, 132, 2, 228, 132, 2, 236, 132, 2, 28, 66, 1, 220, 66, 1, 28, 106, 1, 228, 106, 1, 36, 18, 1, 12, 4, 2, 20, 4, 2, 28, 4, 2, 44, 4, 2, 60, 4, 2, 68, 4, 2, 76, 4, 2, 84, 4, 2, 92, 4, 2, 100, 4, 2, 108, 4, 2, 148, 4, 2, 156, 4, 2, 164, 4, 2, 172, 4, 2, 180, 4, 2, 188, 4, 2, 196, 4, 2, 204, 4, 2, 220, 4, 2, 228, 4, 2, 236, 4, 2, 244, 4, 2, 4, 68, 2, 252, 68, 2, 44, 132, 2, 28, 140, 2, 52, 140, 2, 68, 140, 2, 36, 26, 1, 220, 26, 1, 36, 66, 1, 148, 66, 1, 220, 66, 1, 12, 20, 2, 20, 20, 2, 28, 20, 2, 36, 20, 2, 44, 20, 2, 52, 20, 2, 60, 20, 2, 76, 20, 2, 84, 20, 2, 100, 20, 2, 116, 20, 2, 124, 20, 2, 132, 20, 2, 140, 20, 2, 156, 20, 2, 164, 20, 2, 172, 20, 2, 180, 20, 2, 196, 20, 2, 204, 20, 2, 220, 20, 2, 228, 20, 2, 236, 20, 2, 244, 20, 2, 108, 10, 1, 52, 106, 1, 140, 106, 1, 228, 124, 2, 220, 132, 2, 244, 132, 2, 36, 42, 1, 180, 42, 1, 44, 20, 2, 36, 28, 2, 52, 28, 2, 60, 28, 2, 68, 28, 2, 244, 28, 2, 28, 42, 1, 76, 42, 1, 180, 42, 1, 220, 42, 1, 44, 60, 2, 188, 60, 2, 28, 68, 2, 36, 68, 2, 52, 68, 2, 60, 68, 2, 68, 68, 2, 156, 68, 2, 172, 68, 2, 180, 68, 2, 188, 124, 2, 156, 132, 2, 164, 132, 2, 180, 132, 2, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0};
-static const u8 hw15[16] = {15, 14, 14, 14, 14, 14, 13, 13, 12, 12, 11, 10, 9, 7, 5, 0};
-static const u8 hw32[33] = {32, 31, 31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 29, 29, 28, 28, 27, 27, 26, 25, 24, 24, 23, 22, 21, 19, 18, 17, 15, 13, 11, 7, 0};
-static const u8 hw38[39] = {38, 37, 37, 37, 37, 37, 37, 37, 37, 36, 36, 36, 36, 35, 35, 34, 34, 33, 33, 32, 32, 31, 30, 30, 29, 28, 27, 26, 25, 24, 23, 21, 20, 18, 16, 14, 12, 8, 0};
-static const u8 hw44[45] = {44, 43, 43, 43, 43, 43, 43, 43, 43, 43, 42, 42, 42, 42, 41, 41, 40, 40, 40, 39, 39, 38, 38, 37, 36, 36, 35, 34, 33, 33, 32, 31, 30, 29, 27, 26, 25, 23, 22, 20, 18, 15, 13, 9, 0};
-static const u8 hw46[47] = {46, 45, 45, 45, 45, 45, 45, 45, 45, 45, 44, 44, 44, 44, 43, 43, 43, 42, 42, 41, 41, 40, 40, 39, 39, 38, 37, 37, 36, 35, 34, 33, 33, 32, 30, 29, 28, 27, 25, 24, 22, 20, 18, 16, 13, 9, 0};
-static const u8 hw48[49] = {48, 47, 47, 47, 47, 47, 47, 47, 47, 47, 46, 46, 46, 46, 45, 45, 45, 44, 44, 44, 43, 43, 42, 42, 41, 40, 40, 39, 38, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 27, 26, 24, 23, 21, 19, 16, 13, 9, 0};
-static const u8 hw54[55] = {54, 53, 53, 53, 53, 53, 53, 53, 53, 53, 53, 52, 52, 52, 52, 51, 51, 51, 50, 50, 50, 49, 49, 48, 48, 47, 47, 46, 46, 45, 44, 44, 43, 42, 41, 41, 40, 39, 38, 37, 36, 35, 33, 32, 31, 29, 28, 26, 24, 22, 20, 17, 14, 10, 0};
-static const u8 hw68[69] = {68, 67, 67, 67, 67, 67, 67, 67, 67, 67, 67, 67, 66, 66, 66, 66, 66, 65, 65, 65, 64, 64, 64, 63, 63, 63, 62, 62, 61, 61, 61, 60, 60, 59, 58, 58, 57, 57, 56, 55, 54, 54, 53, 52, 51, 50, 50, 49, 48, 47, 46, 44, 43, 42, 41, 39, 38, 37, 35, 33, 32, 30, 27, 25, 22, 19, 16, 11, 0};
+static const u16 lightOff[80] = {0, 4, 4, 6, 22, 27, 43, 64, 86, 91, 93, 116, 140, 144, 151, 173, 173, 176, 177, 177, 184, 184, 184, 201, 201, 209, 217, 225, 233, 241, 249, 257, 265, 273, 281, 289, 297, 305, 313, 321, 329, 337, 345, 353, 361, 369, 377, 385, 393, 401, 409, 417, 425, 433, 441, 449, 457, 465, 473, 481, 489, 497, 505, 513, 521, 529, 537, 545, 553, 561, 569, 577, 585, 593, 601, 609, 617, 625, 633, 641};
+static const u8 lightData[1923] = {44, 106, 1, 92, 106, 1, 164, 106, 1, 212, 106, 1, 36, 58, 1, 76, 58, 1, 28, 66, 1, 228, 66, 1, 28, 106, 1, 228, 106, 1, 20, 4, 2, 28, 4, 2, 36, 4, 2, 44, 4, 2, 52, 4, 2, 60, 4, 2, 100, 4, 2, 108, 4, 2, 140, 4, 2, 156, 4, 2, 212, 4, 2, 244, 4, 2, 28, 66, 1, 228, 66, 1, 28, 106, 1, 228, 106, 1, 252, 60, 2, 196, 58, 1, 28, 106, 1, 76, 106, 1, 180, 106, 1, 228, 106, 1, 20, 4, 2, 44, 4, 2, 76, 4, 2, 172, 28, 2, 204, 28, 2, 172, 36, 2, 252, 68, 2, 28, 132, 2, 60, 132, 2, 36, 140, 2, 44, 140, 2, 28, 58, 1, 196, 58, 1, 28, 106, 1, 92, 154, 1, 164, 154, 1, 20, 4, 2, 76, 4, 2, 116, 4, 2, 148, 4, 2, 172, 4, 2, 204, 4, 2, 212, 4, 2, 236, 4, 2, 252, 68, 2, 84, 140, 2, 180, 140, 2, 196, 140, 2, 220, 140, 2, 244, 140, 2, 12, 148, 2, 156, 148, 2, 92, 10, 1, 28, 106, 1, 228, 106, 1, 92, 4, 2, 172, 4, 2, 180, 4, 2, 196, 4, 2, 204, 4, 2, 228, 4, 2, 20, 28, 2, 44, 28, 2, 12, 36, 2, 36, 36, 2, 52, 36, 2, 4, 68, 2, 12, 132, 2, 156, 132, 2, 212, 132, 2, 76, 140, 2, 84, 140, 2, 156, 140, 2, 236, 140, 2, 68, 34, 3, 140, 50, 3, 196, 66, 3, 36, 122, 3, 180, 154, 3, 164, 50, 1, 148, 138, 1, 36, 66, 1, 180, 66, 1, 28, 106, 1, 228, 106, 1, 12, 4, 2, 52, 4, 2, 76, 4, 2, 92, 4, 2, 156, 20, 2, 164, 20, 2, 188, 20, 2, 220, 20, 2, 244, 28, 2, 252, 60, 2, 20, 124, 2, 60, 124, 2, 76, 124, 2, 84, 124, 2, 36, 132, 2, 212, 132, 2, 228, 132, 2, 236, 132, 2, 244, 132, 2, 36, 66, 1, 220, 66, 1, 36, 106, 1, 220, 106, 1, 36, 4, 2, 76, 4, 2, 84, 4, 2, 212, 4, 2, 68, 28, 2, 188, 28, 2, 236, 28, 2, 52, 36, 2, 92, 36, 2, 100, 36, 2, 156, 36, 2, 180, 36, 2, 188, 36, 2, 28, 124, 2, 52, 124, 2, 188, 124, 2, 20, 132, 2, 44, 132, 2, 52, 132, 2, 180, 132, 2, 28, 66, 1, 220, 66, 1, 28, 106, 1, 228, 106, 1, 36, 18, 1, 36, 4, 2, 52, 4, 2, 60, 4, 2, 76, 36, 2, 4, 68, 2, 60, 140, 2, 36, 26, 1, 220, 26, 1, 36, 66, 1, 148, 66, 1, 220, 66, 1, 44, 12, 2, 60, 12, 2, 92, 12, 2, 100, 12, 2, 108, 12, 2, 132, 12, 2, 140, 12, 2, 148, 12, 2, 156, 12, 2, 164, 12, 2, 196, 12, 2, 68, 20, 2, 84, 20, 2, 108, 20, 2, 188, 20, 2, 212, 20, 2, 244, 20, 2, 108, 10, 1, 52, 106, 1, 140, 106, 1, 236, 132, 2, 36, 42, 1, 180, 42, 1, 36, 20, 2, 68, 20, 2, 236, 20, 2, 28, 28, 2, 52, 28, 2, 28, 42, 1, 76, 42, 1, 180, 42, 1, 220, 42, 1, 28, 60, 2, 180, 60, 2, 188, 60, 2, 228, 60, 2, 236, 60, 2, 4, 68, 2, 60, 68, 2, 164, 68, 2, 36, 124, 2, 156, 124, 2, 180, 124, 2, 228, 124, 2, 172, 132, 2, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0, 12, 4, 0, 44, 4, 0, 76, 4, 0, 108, 4, 0};
+static const u8 hw30[31] = {30, 29, 29, 29, 29, 29, 29, 29, 28, 28, 28, 27, 27, 27, 26, 25, 25, 24, 24, 23, 22, 21, 20, 19, 18, 16, 14, 13, 10, 7, 0};
+static const u8 hw64[65] = {64, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 62, 62, 62, 62, 61, 61, 61, 61, 60, 60, 60, 59, 59, 58, 58, 58, 57, 57, 56, 55, 55, 54, 54, 53, 52, 52, 51, 50, 49, 49, 48, 47, 46, 45, 44, 43, 42, 41, 39, 38, 37, 35, 34, 32, 30, 29, 27, 24, 22, 19, 15, 11, 0};
+static const u8 hw76[77] = {76, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 74, 74, 74, 74, 74, 73, 73, 73, 73, 72, 72, 72, 71, 71, 71, 70, 70, 69, 69, 68, 68, 67, 67, 66, 66, 65, 65, 64, 63, 63, 62, 61, 61, 60, 59, 58, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 47, 46, 45, 43, 42, 40, 39, 37, 35, 33, 31, 29, 27, 24, 21, 17, 12, 0};
+static const u8 hw88[89] = {88, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 87, 86, 86, 86, 86, 86, 85, 85, 85, 85, 84, 84, 84, 84, 83, 83, 83, 82, 82, 81, 81, 81, 80, 80, 79, 79, 78, 78, 77, 77, 76, 76, 75, 75, 74, 73, 73, 72, 71, 70, 70, 69, 68, 67, 67, 66, 65, 64, 63, 62, 61, 60, 59, 58, 57, 55, 54, 53, 51, 50, 49, 47, 46, 44, 42, 40, 38, 36, 34, 31, 29, 26, 22, 18, 13, 0};
+static const u8 hw92[93] = {92, 91, 91, 91, 91, 91, 91, 91, 91, 91, 91, 91, 91, 91, 90, 90, 90, 90, 90, 90, 89, 89, 89, 89, 88, 88, 88, 87, 87, 87, 86, 86, 86, 85, 85, 85, 84, 84, 83, 83, 82, 82, 81, 81, 80, 80, 79, 79, 78, 77, 77, 76, 75, 75, 74, 73, 72, 72, 71, 70, 69, 68, 67, 67, 66, 65, 64, 63, 61, 60, 59, 58, 57, 55, 54, 53, 51, 50, 48, 47, 45, 43, 41, 39, 37, 35, 32, 29, 26, 23, 19, 13, 0};
+static const u8 hw96[97] = {96, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 94, 94, 94, 94, 94, 94, 93, 93, 93, 93, 92, 92, 92, 92, 91, 91, 91, 90, 90, 90, 89, 89, 88, 88, 88, 87, 87, 86, 86, 85, 85, 84, 84, 83, 83, 82, 81, 81, 80, 80, 79, 78, 77, 77, 76, 75, 74, 74, 73, 72, 71, 70, 69, 68, 67, 66, 65, 64, 63, 62, 61, 59, 58, 57, 55, 54, 53, 51, 49, 48, 46, 44, 42, 40, 38, 35, 33, 30, 27, 23, 19, 13, 0};
+static const u8 hw108[109] = {108, 107, 107, 107, 107, 107, 107, 107, 107, 107, 107, 107, 107, 107, 107, 106, 106, 106, 106, 106, 106, 105, 105, 105, 105, 105, 104, 104, 104, 104, 103, 103, 103, 102, 102, 102, 101, 101, 101, 100, 100, 99, 99, 99, 98, 98, 97, 97, 96, 96, 95, 95, 94, 94, 93, 92, 92, 91, 91, 90, 89, 89, 88, 87, 86, 86, 85, 84, 83, 83, 82, 81, 80, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 69, 67, 66, 65, 63, 62, 61, 59, 58, 56, 54, 53, 51, 49, 47, 45, 43, 40, 38, 35, 32, 29, 25, 20, 14, 0};
+static const u8 hw120[121] = {120, 119, 119, 119, 119, 119, 119, 119, 119, 119, 119, 119, 119, 119, 119, 119, 118, 118, 118, 118, 118, 118, 117, 117, 117, 117, 117, 116, 116, 116, 116, 115, 115, 115, 115, 114, 114, 114, 113, 113, 113, 112, 112, 112, 111, 111, 110, 110, 109, 109, 109, 108, 108, 107, 107, 106, 106, 105, 105, 104, 103, 103, 102, 102, 101, 100, 100, 99, 98, 98, 97, 96, 96, 95, 94, 93, 92, 92, 91, 90, 89, 88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78, 77, 75, 74, 73, 72, 70, 69, 67, 66, 64, 63, 61, 59, 58, 56, 54, 52, 50, 47, 45, 43, 40, 37, 34, 30, 26, 21, 15, 0};
 static const u8 carLane[MAP_COUNT * 2] = {0, 0, 0, 0, 0, 0, 10, 0, 74, 0, 10, 0, 138, 76, 9, 0, 0, 0, 0, 0, 0, 0, 73, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static const u8 birdTx[MAP_COUNT * 2] = {255, 255, 23, 255, 21, 255, 255, 255, 8, 255, 28, 4, 7, 24, 5, 255, 4, 255, 7, 255, 25, 255, 3, 255, 9, 7, 24, 23, 26, 255, 255, 255, 255, 255, 255, 255, 14, 255, 4, 255, 30, 255, 255, 255, 4, 255, 3, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
 static const u8 birdTy[MAP_COUNT * 2] = {255, 255, 16, 255, 19, 255, 255, 255, 20, 255, 5, 19, 14, 14, 19, 255, 19, 255, 17, 255, 19, 255, 19, 255, 3, 18, 8, 20, 19, 255, 255, 255, 255, 255, 255, 255, 6, 255, 13, 255, 13, 255, 255, 255, 18, 255, 18, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
@@ -415,7 +686,8 @@ static const u16 bossInTxt[8] = {0, TXT_FOREMAN_IN, TXT_TURTLE_IN, TXT_WRAITH_IN
 static const u16 bossOutTxt[8] = {0, TXT_FOREMAN_OUT, TXT_TURTLE_OUT, TXT_WRAITH_OUT, TXT_RAVEN_OUT, TXT_BELL_OUT, TXT_ARUM_OUT, TXT_VAMPIRE_OUT};
 static const u16 pieceTxt[4] = {TXT_PIECE4, TXT_PIECE1, TXT_PIECE2, TXT_PIECE3};  /* by pieces % 4 */
 
-extern char shops_bin;
+extern char shops_bin, shops_es_bin, sys_es_txt, jour_es_txt;
+extern u8 lang;
 #define SHOP_HEAD 26
 #define SHOP_ITEM 36
 #define SHOP_NAME 21
@@ -424,6 +696,7 @@ extern char shops_bin;
 #define SHOP_REPEAT 1
 #define SHOP_LOCKED 2
 #define SHOP_NEEDS 3
+#define SHOP_SEASON 4
 #define EFFECT_HEART 1
 #define EFFECT_BALLS 2
 #define EFFECT_KEGS 3
@@ -455,12 +728,26 @@ extern char shops_bin;
 #define DOOR_CARKEY 2
 #define DOOR_LATER 3
 
+extern char bossbg1_chr, bossbg1_map;
+#define BOSSBG1_N 114
 extern char boss1_chr, boss1_chrend, boss1_pal;
+extern char bossbg2_chr, bossbg2_map;
+#define BOSSBG2_N 111
 extern char boss2_chr, boss2_chrend, boss2_pal;
+extern char bossbg3_chr, bossbg3_map;
+#define BOSSBG3_N 77
 extern char boss3_chr, boss3_chrend, boss3_pal;
+extern char bossbg4_chr, bossbg4_map;
+#define BOSSBG4_N 35
 extern char boss4_chr, boss4_chrend, boss4_pal;
+extern char bossbg5_chr, bossbg5_map;
+#define BOSSBG5_N 28
 extern char boss5_chr, boss5_chrend, boss5_pal;
+extern char bossbg6_chr, bossbg6_map;
+#define BOSSBG6_N 89
 extern char boss6_chr, boss6_chrend, boss6_pal;
+extern char bossbg7_chr, bossbg7_map;
+#define BOSSBG7_N 27
 extern char boss7_chr, boss7_chrend, boss7_pal;
 static const u16 boss1Tile[36] = {0, 384, 386, 388, 390, 392, 394, 396, 398, 0, 384, 386, 388, 390, 392, 416, 418, 420, 422, 424, 426, 428, 430, 448, 450, 452, 454, 456, 458, 460, 388, 462, 392, 394, 480, 398};  /* foreman: frame*9 + cell, 0 = empty */
 static const u16 boss2Tile[36] = {0, 0, 0, 384, 386, 388, 390, 392, 394, 0, 0, 0, 396, 398, 416, 418, 420, 394, 0, 0, 0, 422, 424, 426, 428, 430, 448, 0, 0, 0, 450, 452, 454, 456, 458, 460};  /* turtle: frame*9 + cell, 0 = empty */
@@ -492,8 +779,11 @@ static const u16 boss7Tile[9] = {0, 0, 0, 0, 384, 0, 0, 386, 0};  /* vampire: fr
 #define PICKUP_COUNT 14
 #define PAL_BLOCK 3
 
+extern char paddle2_chr, paddle2g_chr;
+extern char boom2_chr;
+extern char block2_chr;
 extern char items_chr, items_chrend, block_pal;
-extern char town_chr, town_chrend;
+extern char town_chr, town_chrend, townb_chr, townb_chrend;
 #define TOWN_CAR 0
 #define TOWN_BUS 6
 #define TOWN_SIT 9
@@ -505,12 +795,13 @@ extern char town_chr, town_chrend;
 #define TOWN_FLAG 16
 #define TOWN_BANG 18
 #define TOWN_CAMERA 19
-static const u16 townTile[20] = {384, 386, 388, 390, 392, 394, 396, 398, 416, 418, 420, 422, 424, 426, 428, 430, 448, 450, 452, 454};  /* OBJ tile of each town cell */
+static const u16 townTile[20] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 456, 458, 460, 462, 480, 482, 484, 486, 488, 490, 492};  /* OBJ tile of each town cell (cars: see carTile) */
+static const u16 carTile[20] = {384, 386, 388, 390, 392, 394, 396, 398, 416, 418, 420, 422, 424, 426, 428, 430, 448, 450, 452, 454};  /* stage 13c: OBJ tile of each 32 px vehicle's quarter (piece p, quarter q at 4p + q; car colour c at 8c, the bus at 8) */
 static const u8 chalPal[14] = {7, 7, 2, 7, 3, 7, 7, 7, 2, 7, 2, 7, 7, 7};  /* the token's sprite palette */
-extern char combat_chr, combat_chrend, combat_pal;
+extern char combat_chr, combat_chrend, combat_pal, enemy_chr, enemy_chrend;
 
 /* Combat tables (generated). */
-#define OBJ_ENEMY 128
+#define OBJ_ENEMY 64
 #define OBJ_PADDLE 160
 #define OBJ_HUD 224
 #define HUD_HEART 224
@@ -531,15 +822,19 @@ extern char combat_chr, combat_chrend, combat_pal;
 #define OBJ_SNOW 249
 #define HUD_SLASH 250
 #define HUD_BOBBER 251
+#define OBJ_PART 252
+#define OBJ_DOG 128
+#define OBJ_GATOR 136
+#define OBJ_FLY 142
+#define OBJ_PAINT 143
 #define ENEMY_TYPES 7
 /* 0=rat 1=squirrel 2=goose 3=scooter 4=crab 5=bat 6=ghost */
 static const u8 enemyHp[7] = {1, 1, 2, 2, 2, 1, 2};
-static const u16 enemyTile[7] = {128, 130, 132, 134, 136, 138, 142};
-static const u8 enemyPal[7] = {5, 5, 5, 5, 6, 6, 6};
-#define BAT_TILE2 140
+static const u16 enemyTile[7] = {64, 68, 72, 76, 96, 100, 104};   /* frame a; frame b is +2 */
+static const u8 enemyPal[7] = {5, 5, 6, 5, 5, 6, 6};
 static const u16 paddleTile[16] = {160, 162, 164, 166, 168, 170, 172, 174, 192, 194, 196, 198, 200, 202, 204, 206};
-static const s16 paddleOx[16] = {4, 3, 1, -2, -7, -12, -15, -18, -19, -18, -15, -12, -7, -2, 1, 3};
-static const s16 paddleOy[16] = {-10, -5, -2, 0, 1, 0, -2, -5, -10, -15, -18, -21, -22, -21, -18, -15};
+static const s16 paddleOx[16] = {16, 14, 10, 4, -6, -16, -22, -28, -30, -28, -22, -16, -6, 4, 10, 14};
+static const s16 paddleOy[16] = {-14, -4, 2, 6, 8, 6, 2, -4, -14, -24, -30, -36, -38, -36, -30, -24};
 static const u8 swingStep[15] = {3, 3, 3, 3, 3, 3, 3, 2, 1, 1, 0, 15, 15, 14, 13};  /* by atk */
 static const u8 spinStep[23] = {0, 15, 15, 14, 13, 12, 12, 11, 10, 9, 9, 8, 7, 7, 6, 5, 4, 4, 3, 2, 1, 1, 0};   /* by spin */
 /* 0..63 -> sin * 64 */
@@ -569,7 +864,7 @@ static const s8 sinTab[64] = {0, 6, 12, 19, 24, 30, 36, 41, 45, 49, 53, 56, 59, 
 #define OBJ_I_OAR 362
 #define OBJ_I_ROD 364
 #define OBJ_I_FROG 366
-#define PAL_FROG 5
+#define PAL_FROG 6
 #define OBJ_I_KEYSTONE OBJ_I_GRANITE  /* +2 per keystone: granite, iron, brick, bronze */
 
 
@@ -583,16 +878,17 @@ extern char hero_chr, hero_chrend, hero_pal, hero_palend, font_chr, font_chrend;
 #define NPC_REC 15
 #define BOX_COLS 28
 #define FONT_WHITE 1  /* tile for char c is FONT_WHITE + c - 32 */
-#define FONT_GOLD 97
-#define FRAME_TL 193
-#define FRAME_T 194
-#define FRAME_TR 195
-#define FRAME_L 196
-#define FRAME_R 197
-#define FRAME_BL 198
-#define FRAME_B 199
-#define FRAME_BR 200
-#define FRAME_MORE 201
+#define FONT_GOLD (1 + 0x400)  /* the same glyphs on text palette 1 */
+#define FRAME_TL 97
+#define FRAME_T 98
+#define FRAME_TR 99
+#define FRAME_L 100
+#define FRAME_R 101
+#define FRAME_BL 102
+#define FRAME_B 103
+#define FRAME_BR 104
+#define FRAME_MORE 105
+#define TEXT_FILL_BGR 9379  /* the fills' resting colour, for the window gradient */
 
 static const u8 nbN[MAP_COUNT] = {255, 255, 255, 255, 0, 1, 2, 3, 255, 255, 5, 6, 7, 8, 9, 255, 10, 11, 12, 13, 16, 17, 18, 19, 255, 255, 255, 255, 255, 255, 255, 255, 31, 32, 255, 255, 35, 36, 255, 255, 255, 255, 255, 255, 255, 44, 255, 46, 47, 255, 255, 50, 255, 52, 255, 54, 255, 56, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 69, 70, 255, 255, 73, 255, 75, 255, 255};
 static const u8 nbS[MAP_COUNT] = {4, 5, 6, 7, 255, 10, 11, 12, 13, 14, 16, 17, 18, 19, 255, 255, 20, 21, 22, 23, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 32, 33, 255, 255, 36, 37, 255, 255, 255, 255, 255, 255, 255, 45, 255, 47, 48, 255, 255, 51, 255, 53, 255, 55, 255, 57, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 70, 71, 255, 255, 74, 255, 76, 255, 255, 255};
@@ -602,13 +898,13 @@ static const u8 nbW[MAP_COUNT] = {255, 0, 1, 2, 255, 4, 5, 6, 7, 8, 255, 10, 11,
 #define MAP_START 11  /* The Fan */
 
 extern char mini0_chr, mini0_chrend, mini0_map, mini0_pal;  /* bat: 97 tiles, 8 palettes */
-extern char mini1_chr, mini1_chrend, mini1_map, mini1_pal;  /* hoops: 91 tiles, 8 palettes */
+extern char mini1_chr, mini1_chrend, mini1_map, mini1_pal;  /* hoops: 98 tiles, 8 palettes */
 extern char mini2_chr, mini2_chrend, mini2_map, mini2_pal;  /* tennis: 24 tiles, 1 palettes */
-extern char mini6_chr, mini6_chrend, mini6_map, mini6_pal;  /* pin: 129 tiles, 3 palettes */
-extern char mini10_chr, mini10_chrend, mini10_map, mini10_pal;  /* title: 477 tiles, 7 palettes */
-extern char mini11_chr, mini11_chrend, mini11_map, mini11_pal;  /* name: 402 tiles, 7 palettes */
+extern char mini6_chr, mini6_chrend, mini6_map, mini6_pal;  /* pin: 128 tiles, 8 palettes */
+extern char mini10_chr, mini10_chrend, mini10_map, mini10_pal;  /* title: 487 tiles, 8 palettes */
+extern char mini11_chr, mini11_chrend, mini11_map, mini11_pal;  /* name: 386 tiles, 8 palettes */
 extern char race0_chr, race0_chrend, race0_map, race0_pal, race0_och, race0_ochend, race0_opl;  /* derby: 18 tiles */
-extern char race1_chr, race1_chrend, race1_map, race1_pal, race1_och, race1_ochend, race1_opl;  /* trail: 17 tiles */
+extern char race1_chr, race1_chrend, race1_map, race1_pal, race1_och, race1_ochend, race1_opl;  /* trail: 18 tiles */
 extern char race2_chr, race2_chrend, race2_map, race2_pal, race2_och, race2_ochend, race2_opl;  /* race: 34 tiles */
 static const u16 raceTile[48] = {64, 66, 68, 70, 72, 74, 76, 78, 96, 98, 100, 102, 104, 106, 108, 110, 64, 66, 68, 70, 72, 74, 76, 78, 96, 98, 100, 102, 104, 106, 108, 110, 64, 66, 68, 70, 72, 74, 76, 78, 96, 98, 100, 102, 104, 106, 108, 110};  /* course, object (0 player), corner */
 static const u8 racePal[12] = {2, 2, 2, 3, 2, 3, 2, 3, 2, 2, 2, 2};
@@ -628,7 +924,7 @@ static const s8 pinUY[18] = {28, 21, 14, 7, 0, -7, -14, -21, -28, 28, 21, 14, 7,
 static const u8 arcadeAt[2] = {65, 0};  /* map, text */
 extern char album_chr, album_chrend, album_map, album_pal;
 #define PHOTO_COUNT 30
-static const u16 albumBlank[24] = {536, 537, 537, 537, 537, 16920, 538, 539, 540, 541, 539, 16922, 538, 539, 542, 16926, 539, 16922, 33304, 33305, 33305, 33305, 33305, 49688};  /* the placeholder, 6 x 4 tilemap words */
+static const u16 albumBlank[24] = {566, 567, 567, 567, 567, 16950, 568, 569, 570, 571, 569, 16952, 568, 569, 572, 16956, 569, 16952, 33334, 33335, 33335, 33335, 33335, 49718};  /* the placeholder, 6 x 4 tilemap words */
 static const char *const photoCap1[30] = {"The Diamond, home of the Flying", "The old Broad Street department", "", "", "", "", "", "", "The old Capitol Square bell", "", "", "", "", "The granite pyramid in", "", "The power plant ruins on Belle", "", "", "", "The Science Museum in old Broad", "The Virginia Museum of History", "", "The tennis courts on Arthur", "", "Agecroft Hall, shipped from", "The Siegel Center, home of the", "", "", "", ""};
 static const char *const photoCap2[30] = {"Squirrels", "stores", "A bus shelter on Broad Street", "The Hippodrome on Second Street", "St. John's Church on Church Hill", "The Virginia Museum of Fine Arts", "The Byrd Theatre in Carytown", "The Virginia State Capitol", "tower", "Main Street Station", "The 17th Street Market", "The Carillon in Byrd Park", "Maymont House", "Hollywood Cemetery", "President Monroe's tomb", "Isle", "A steamboat at Rocketts Landing", "Forest Hill's Stone House", "An old Forest Hill trolley", "Street Station", "& Culture", "The Sauer's vanilla sign", "Ashe Boulevard", "Richmond Raceway", "England", "Rams", "The John Marshall House", "Sally Bell's Kitchen", "The Leigh Street Armory", "The stage on Brown's Island"};
 static const char *const photoWrap[30] = {"The Diamond, home of the\nFlying Squirrels", "The old Broad Street\ndepartment stores", "A bus shelter on Broad\nStreet", "The Hippodrome on Second\nStreet", "St. John's Church on Church\nHill", "The Virginia Museum of Fine\nArts", "The Byrd Theatre in Carytown", "The Virginia State Capitol", "The old Capitol Square bell\ntower", "Main Street Station", "The 17th Street Market", "The Carillon in Byrd Park", "Maymont House", "The granite pyramid in\nHollywood Cemetery", "President Monroe's tomb", "The power plant ruins on\nBelle Isle", "A steamboat at Rocketts\nLanding", "Forest Hill's Stone House", "An old Forest Hill trolley", "The Science Museum in old\nBroad Street Station", "The Virginia Museum of\nHistory & Culture", "The Sauer's vanilla sign", "The tennis courts on Arthur\nAshe Boulevard", "Richmond Raceway", "Agecroft Hall, shipped from\nEngland", "The Siegel Center, home of\nthe Rams", "The John Marshall House", "Sally Bell's Kitchen", "The Leigh Street Armory", "The stage on Brown's Island"};  /* for the text box: 28 a line */

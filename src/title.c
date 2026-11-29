@@ -27,6 +27,8 @@ static u8 used[3];
 static char slotName[3][9];
 static u8 slotHearts[3];
 static u16 slotMins[3];
+static u8 slotWon[3]; /* stage 15d */
+extern u16 wonOfs;
 static u16 lastPad;
 
 static void tFrame(void)
@@ -52,12 +54,14 @@ static u16 *rowBuf(u8 r)
 
 static void putAt(u16 *b, u8 c, const char *s, u16 font)
 {
-    while (*s && c < 32) b[c++] = (font + *s++ - 32) | 0x2000;
+    s = uiText(s);
+    while (*s && c < 32) b[c++] = (font + (u8)*s++ - 32) | 0x2000;
 }
 
 static u8 len(const char *s)
 {
     u8 n = 0;
+    s = uiText(s);
     while (s[n]) n++;
     return n;
 }
@@ -107,6 +111,7 @@ static void loadScreen(u8 k)
 /* ---- the slots ---- */
 static char *put(char *d, const char *s)
 {
+    s = uiText(s);
     while (*s) *d++ = *s++;
     *d = 0;
     return d;
@@ -137,6 +142,7 @@ static void readSlots(void)
         slotName[s][8] = 0;
         slotMins[s] = saveBuf[11] | (saveBuf[12] << 8);
         slotHearts[s] = saveBuf[13] / 2;
+        slotWon[s] = saveBuf[wonOfs];
     }
 }
 
@@ -190,6 +196,9 @@ static void drawChoices(u8 r, const char *lead, const char *const *opt, u8 n, u8
 }
 
 static const char *const slotOpt[3] = {"CONTINUE", "ERASE", "BACK"};
+static const char *const wonOpt[4] = {"CONTINUE", "NG+", "RUSH", "ERASE"}; /* stage 15d (B backs out) */
+void newGamePlus(u8 slot);
+void rushStart(u8 slot);
 static const char *const yesNo[2] = {"NO", "YES"};
 
 /* pick from a row of choices: the choice, or 255 for B */
@@ -317,7 +326,7 @@ static void titleScreen(u8 cur)
     loadScreen(10);
     readSlots();
     drawSlots(cur);
-    rowText(ROW_HINT, "A: CHOOSE A SLOT", FONT_WHITE);
+    rowText(ROW_HINT, "A: SLOT   SELECT: ESPANOL", FONT_WHITE);
     tFrame();
 }
 
@@ -340,6 +349,14 @@ u8 runTitle(void)
         old = cur;
         if ((p & KEY_UP) && cur) cur--;
         if ((p & KEY_DOWN) && cur < 2) cur++;
+        if (p & KEY_SELECT)
+        { /* stage 15e: English / Spanish */
+            sfx(SFX_MENU);
+            langToggle();
+            drawSlots(cur);
+            rowText(ROW_HINT, "A: SLOT   SELECT: ESPANOL", FONT_WHITE);
+            continue;
+        }
         if (cur != old)
         {
             sfx(SFX_MENU);
@@ -361,7 +378,23 @@ u8 runTitle(void)
             fade(1);
             continue;
         }
-        k = choose(ROW_HINT, "", slotOpt, 3, 0);
+        if (slotWon[cur])
+        { /* stage 15d: a slot that beat the game can start New Game+ or a boss rush */
+            k = choose(ROW_HINT, "", wonOpt, 4, 0);
+            if (k == 1)
+            {
+                newGamePlus(cur + 1);
+                break; /* a new game, with the hero's name */
+            }
+            if (k == 2)
+            {
+                rushStart(cur + 1);
+                fade(0);
+                return 1;
+            }
+            if (k == 3) k = 1; /* erase */
+        }
+        else k = choose(ROW_HINT, "", slotOpt, 3, 0);
         if (k == 0)
         {
             loadGame(cur + 1);
@@ -375,7 +408,7 @@ u8 runTitle(void)
             readSlots();
             drawSlot(cur, 1);
         }
-        rowText(ROW_HINT, "A: CHOOSE A SLOT", FONT_WHITE);
+        rowText(ROW_HINT, "A: SLOT   SELECT: ESPANOL", FONT_WHITE);
     }
     fade(0);
     return 0;
@@ -386,6 +419,7 @@ u8 runTitle(void)
 void openNamed(u8 *s)
 {
     u8 *d = saveBuf, k;
+    s = langText(s);
     do *d++ = *s; while (*s++); /* the title */
     while (*s)
     {

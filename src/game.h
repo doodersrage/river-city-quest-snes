@@ -41,9 +41,17 @@ extern u8 mapW, mapH; /* in 16px cells: 32x22 outdoors, 16x11 in rooms */
 /* OAM slots (lower slots draw on top). pvsneslib ids are slot * 4. */
 #define OAM_HEARTS 0  /* 10 */
 #define OAM_COIN 10
-#define OAM_DIGITS 11 /* 3 */
+#define OAM_DIGITS 60 /* 3 (stage 12: moved up, the hero's head takes 13) */
 #define OAM_HERO 14
 #define OAM_PADDLE 15
+#define OAM_PADDLE2 11 /* stage 13c: the paddle's other three quarters */
+#define OAM_PADDLE3 12
+#define OAM_PADDLE4 63
+#define OBJ_PADDLE2 160 /* its art, streamed: tiles 160-163, 176-179, 192-195, 208-211 */
+void paddleVBlank(void);
+void bossBgLoad(void);
+void bossBgVBlank(void);
+void boomVBlank(void);
 #define OAM_NPCS 16   /* MAX_NPCS */
 #define OAM_ENEMIES 20
 #define OAM_PICKUPS 26
@@ -54,9 +62,13 @@ extern u8 mapW, mapH; /* in 16px cells: 32x22 outdoors, 16x11 in rooms */
 #define OAM_BOOM 82   /* 4 */
 #define OAM_BICON 86  /* 3: item icon and count */
 #define OAM_BUG 89
+#define OAM_BLOCK2 100 /* stage 13d: 4 sprites a block, 100-115 */
+#define OBJ_BLOCK2 164
 #define OAM_BLOCKS 90 /* 4 */
 #define OAM_BALLS 94  /* 3 */
 #define OAM_BIKE 97
+#define OAM_NPCTOP 36  /* 4: their heads (stage 12) */
+#define OAM_HEROTOP 13 /* the hero's head (stage 12: 16x32), just above his body */
 #define MAX_EN 6
 #define MAX_PK 10 /* room for a challenge's eight tokens */
 #define PK_TOKEN 15
@@ -167,6 +179,8 @@ void spawnEnemy(u8 type, s16 x, s16 y);
 u8 enemyCount(u8 type);
 extern u8 *brazPtr, *pickPtr;
 extern u8 pickupGot[];
+extern u8 carAny;
+extern u8 blkN;
 extern u8 hasBug, hasCarkey, pieces, hasKayak, tradeItem, melonTaken;
 extern u8 parts, bateauDone, hasLure;   /* stage 9: the bateau quest */
 /* stage 9: town life (life.c) */
@@ -186,6 +200,7 @@ void collectPickup(u8 k);
 u8 bugStunsEnemy(s16 x, s16 y);
 void gotKeystone(u8 id);
 u8 enBlocked(s16 x, s16 y);
+u8 riverAt(s16 x, s16 y);
 u8 enemiesAlive(void);
 u8 hookHitsEnemy(s16 x, s16 y, s16 kx, s16 ky);
 void hookGrabsPickup(s16 x, s16 y);
@@ -224,6 +239,91 @@ void boxText(u8 row, u8 col, u8 *s, u16 font);
 void boxTextRight(u8 row, u8 right, u8 *s, u16 font);
 void boxNum(u8 row, u8 right, u16 v);
 void closeText(void);
+/* stage 15a (quest.c) */
+extern u8 medals;
+void drawQuests(void);
+void drawJournal(void);
+void drawBus(void);
+void openQuests(void);
+void openJournal(void);
+void openBus(void);
+void updateQuests(u16 pressed);
+void updateJournal(u16 pressed);
+void updateBus(u16 pressed);
+u8 goalStep(void);
+/* stage 15b (fx.c) */
+#define FX_HURT 0
+#define FX_LEAF 1
+#define FX_PUFF 2
+#define FX_CLANK 3
+extern u8 hurtT, partAny;
+void burst(s16 x, s16 y, u8 n, u8 kind);
+void fxTick(void);
+void fxReset(void);
+/* stage 15c (home.c) */
+#define PK_SECRET 18
+#define ASK_DOG 4
+#define ASK_EAT 5
+#define ASK_COOK 6
+#define ASK_BED 7
+#define ASK_SALLY 8
+extern u8 secretGot[], dogName, foodN[], ingr[], gatorSeen, fireflyDone, tipEnc, galleryDone, warmT8, askTextBase;
+extern u16 zoomT;
+extern const char *askOpt[];
+void drawAsk(void);
+void boxDrawFrame(void);
+void boxText(u8 row, u8 col, u8 *s, u16 font);
+u8 secretCount(void);
+u8 hasBasket(void);
+void openBasket(void);
+u8 homeInteract(s16 fx, s16 fy);
+void homeAsk(u8 i);
+void homeLoad(void);
+void homeTick(void);
+void homeReset(void);
+void homeVisual(void);
+/* stage 15d (calendar.c) */
+#define PK_PAINT 19
+extern u8 rushOn, ngLevel, nightKills, cookedBits, galleryAsk, paintGot, awardGot[];
+extern u16 dayNum;
+u8 season(void);
+u8 month(void);
+u8 firstFriday(void);
+void dateText(char *d);
+/* stage 15e: Spanish (src/lang.c) */
+const char *uiText(const char *s);
+u8 *langText(u8 *p);
+u8 *shopsBin(void);
+void langLoad(void);
+void langToggle(void);
+void toast(const char *s);
+void toastVB(void);
+void toastVBlank(void);
+extern u8 inLoop;
+void awardTick(void);
+void drawAwards(void);
+void openAwards(void);
+void updateAwards(u16 pressed);
+u8 awardCount(void);
+u8 calendarTalk(u8 *rec);
+void calendarLoad(void);
+void calendarReset(void);
+void paintSpawn(void);
+void gotPainting(u8 k);
+void newDay(void);
+void rushStart(u8 slot);
+void rushBoss(void);
+void rushDied(void);
+void rushTick(void);
+void newGamePlus(u8 slot);
+void boxPut(u8 row, u8 col, u16 tile);
+void boxNum(u8 row, u8 right, u16 v);
+void roomVisual(void);
+void gotSecret(u8 ow);
+void tipTick(u16 pad, u16 pressed);
+void tipShow(void);
+u8 specialTalk(u8 *rec);
+u8 goalOwMap(void);
 void checkExits(void);
 void checkCells(void);
 void settle(void);
@@ -264,6 +364,27 @@ void openIntro(void);
 void openNamed(u8 *s);
 void dungeonEntered(void);
 void rcqNmi(void);
+void heroFrame(u8 f);
+void heroVBlank(void);
+void npcVBlank(void);
+void animVBlank(void);
+void textVBlank(void);
+void animStop(void);
+void rcqAnim(u8 *frames, u16 first, u16 count);
+/* stage 13: the streamed map (src/stream.c) */
+extern u8 sLive;
+void streamInit(u8 *ts0, u8 *ts1, u8 *meta, u8 *grid, u8 w, u8 h);
+u16 streamPin(u16 first, u16 count);
+void streamFull(void);
+void streamUpdate(void);
+void streamCell(u8 cx, u8 cy, u16 meta);
+void streamStop(void);
+void streamVBlank(void);
+/* the screen shows the map at double size: a map point's place on screen */
+#define SX(x) ((s16)(((x) - camX) << 1))
+#define SY(y) ((s16)(((y) - camY) << 1))
+void drawHero(void);
+void sprPair(u8 top, u8 bot, s16 x, s16 y, u16 tile, u8 attr); /* src/sprpair.asm: a 16x32 character */
 void runEnding(void);
 
 #endif

@@ -97,8 +97,8 @@ void drawBalls(void)
     s16 sx, sy;
     for (i = 0; i < MAX_BALL; i++)
     {
-        sx = (ballX[i] >> 4) - camX - 8;
-        sy = (ballY[i] >> 4) - camY - 8;
+        sx = SX(ballX[i] >> 4) - 8;
+        sy = SY(ballY[i] >> 4) - 8;
         if (!ballOn[i] || sx < -16 || sx > SCREEN_W || sy < -16 || sy > SCREEN_H) sprHide(OAM_BALLS + i);
         else sprPut(OAM_BALLS + i, 1, sx, sy, 3, 0, OBJ_I_BALL, PAL_ITEM);
     }
@@ -128,7 +128,7 @@ void updDash(void)
 
 void drawBike(void)
 {
-    s16 sx = px - camX - 8, sy = py - camY - 4;
+    s16 sx = SX(px) - 8, sy = SY(py) - 4;
     if (!riding || dying)
     {
         sprHide(OAM_BIKE);
@@ -198,15 +198,24 @@ static const char *const itemName[13] = {"", "Grappling Hook", "Blasting Powder"
                                           "Watering Can", "Baseballs", "Running Shoes", "Bicycle", "Ginger Beer", "Fishing Rod", "Camera"};
 #define MENU_CARDS 99 /* the last lines of the menu: your landmark cards, your photos */
 #define MENU_ALBUM 98
+#define MENU_QUEST 97 /* stage 15a */
+#define MENU_JOUR 96
+#define MENU_BUS 95
+#define MENU_BASKET 94 /* stage 15c */
+#define MENU_AWARDS 93 /* stage 15d */
 /* the web game's menu order */
 static const u8 menuOrder[11] = {ITEM_LANTERN, ITEM_BALLS, ITEM_POWDER, ITEM_BUG, ITEM_SHOES, ITEM_HOOK, ITEM_CAN, ITEM_BIKE, ITEM_BOTTLE, ITEM_ROD, ITEM_CAMERA};
-u8 menuList[13], menuN, menuCur, menuTop;
+u8 menuList[19], menuN, menuCur, menuTop;
+static char dateBuf[12];
+void boxTextRight(u8 row, u8 right, u8 *s, u16 font);
 
 void drawMenu(void)
 {
     u8 r, j, it;
     boxDrawFrame();
     boxText(1, 2, (u8 *)"ITEMS", FONT_GOLD);
+    dateText(dateBuf); /* stage 15d: the day on the calendar */
+    boxTextRight(1, 29, (u8 *)dateBuf, FONT_WHITE);
     for (r = 0; r < 4; r++)
     {
         j = menuTop + r;
@@ -219,6 +228,34 @@ void drawMenu(void)
             boxNum(2 + r, 29, PHOTO_COUNT);
             boxPut(2 + r, 27, FONT_GOLD + '/' - 32);
             boxNum(2 + r, 26, photoCount());
+            continue;
+        }
+        if (it == MENU_QUEST)
+        {
+            boxText(2 + r, 3, (u8 *)"Quest Log", FONT_WHITE);
+            continue;
+        }
+        if (it == MENU_JOUR)
+        {
+            boxText(2 + r, 3, (u8 *)"Journal", FONT_WHITE);
+            continue;
+        }
+        if (it == MENU_AWARDS)
+        {
+            boxText(2 + r, 3, (u8 *)"Awards", FONT_WHITE);
+            boxNum(2 + r, 29, AWARD_COUNT);
+            boxPut(2 + r, 27, FONT_GOLD + '/' - 32);
+            boxNum(2 + r, 26, awardCount());
+            continue;
+        }
+        if (it == MENU_BASKET)
+        {
+            boxText(2 + r, 3, (u8 *)"Picnic Basket", FONT_WHITE);
+            continue;
+        }
+        if (it == MENU_BUS)
+        {
+            boxText(2 + r, 3, (u8 *)"Bus Map", FONT_WHITE);
             continue;
         }
         if (it == MENU_CARDS)
@@ -249,10 +286,15 @@ void openMenu(void)
             if (menuOrder[i] == eqItem) menuCur = menuN;
             menuList[menuN++] = menuOrder[i];
         }
+    if (hasBasket()) menuList[menuN++] = MENU_BASKET;
+    menuList[menuN++] = MENU_QUEST;
+    menuList[menuN++] = MENU_JOUR;
+    if (owIdx[curMap] != 255 && !chalOn) menuList[menuN++] = MENU_BUS;
     menuList[menuN++] = MENU_CARDS;
     if (hasCamera) menuList[menuN++] = MENU_ALBUM;
+    menuList[menuN++] = MENU_AWARDS;
     menuTop = menuCur > 3 ? menuCur - 3 : 0;
-    boxTop = (py - camY > 120) ? 0 : 20;
+    boxTop = (SY(py) > 120) ? 0 : 20;
     drawMenu();
 }
 
@@ -272,6 +314,16 @@ void updateMenu(u16 pressed)
         if (menuCur >= menuTop + 4) menuTop = menuCur - 3;
         drawMenu();
     }
+    else if ((pressed & KEY_A) && menuList[menuCur] == MENU_AWARDS)
+        openAwards();
+    else if ((pressed & KEY_A) && menuList[menuCur] == MENU_BASKET)
+        openBasket();
+    else if ((pressed & KEY_A) && menuList[menuCur] == MENU_QUEST)
+        openQuests();
+    else if ((pressed & KEY_A) && menuList[menuCur] == MENU_JOUR)
+        openJournal();
+    else if ((pressed & KEY_A) && menuList[menuCur] == MENU_BUS)
+        openBus();
     else if ((pressed & KEY_A) && menuList[menuCur] == MENU_CARDS)
         openCards();
     else if ((pressed & KEY_A) && menuList[menuCur] == MENU_ALBUM)

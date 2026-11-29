@@ -29,10 +29,13 @@ void weatherInit(void)
     wxShown = 1;
 }
 
+/* stage 15d: by the season (web pickWeather): clear, rain, fog, snow in hundredths */
+static const u8 wxOdds[4][3] = {{40, 60, 75}, {50, 85, 100}, {60, 90, 100}, {50, 75, 95}};
 static u8 pickWeather(void)
 {
     u16 r = rnd() % 100;
-    return r < 50 ? WX_CLEAR : r < 80 ? WX_RAIN : r < 95 ? WX_FOG : WX_SNOW;
+    const u8 *o = wxOdds[season()];
+    return r < o[0] ? WX_CLEAR : r < o[1] ? WX_RAIN : r < o[2] ? WX_FOG : WX_SNOW;
 }
 
 /* once a game frame (web wxTick) */
@@ -66,8 +69,8 @@ void weatherFrame(void)
     if (n > DROPS) n = DROPS;
     if (darkLevel) n >>= 1; /* at night the dark hides most of the sky: half as many */
     if (!n && !wxShown) return;
-    dx = camX - wxCamX;
-    dy = camY - wxCamY;
+    dx = (camX - wxCamX) << 1;
+    dy = (camY - wxCamY) << 1;
     wxCamX = camX;
     wxCamY = camY;
     for (i = 0; i < DROPS; i++)

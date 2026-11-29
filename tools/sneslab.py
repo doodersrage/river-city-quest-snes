@@ -73,7 +73,7 @@ class Lab:
         """Map index by its name, from the comments in the generated maps.h."""
         import re
         for line in open(os.path.join(self.root, 'maps.h')):
-            m = re.match(r'extern char m(\d+)_chr.*/\* (.*) \*/', line)
+            m = re.match(r'extern char m(\d+)_chr.*/\* (.*?)(: \d+ tiles, \d+ metatiles)? \*/', line)
             if m and m.group(2) == name:
                 return int(m.group(1))
         raise KeyError(name)
@@ -163,6 +163,10 @@ class Lab:
             if ok:
                 self.run(None, 2)
                 return
+            # a message that popped up on the way (a frog caught in the rain, say): read it through
+            for _ in range(30):
+                if self.ram('boxState') not in (1, 2, 3): break
+                self.run('A', 1); self.run(None, 5)
             # something in the way: an animal close by gets the paddle, otherwise wait for traffic
             x, y = self.pos
             near = [k for k in range(self.ram('enCount')) if self.enemy(k)['alive']
@@ -181,8 +185,9 @@ class Lab:
         for _ in range(4):   # a one-frame tap can fall in a long frame: check it took
             self.run(DIRS[d], 1)
             self.steer_to(x, y, 20)
+            self.run(None, 3)      # let the step back finish before the turn (else the tap can land in its frame)
             self.run(DIRS[d], 1)
-            self.run(None, 1)
+            self.run(None, 2)
             if want is None or self.ram('heroDir') == want:
                 break
 
@@ -219,6 +224,10 @@ class Lab:
         w, h = self.ram('mapW'), self.ram('mapH')
         if nx < 0 or ny < 0 or nx >= w * 16 or ny >= h * 16:
             return True
+        if self.ram('colRam', 1, False, (y // 16) * MAP_W + x // 16) in (2, 3):
+            # knocked onto the stairs already: only a step toward the middle of the room takes him off them
+            cx, cy = w * 8, h * 8
+            return abs(nx - cx) + abs(ny - cy) >= abs(x - cx) + abs(y - cy)
         return self.ram('colRam', 1, False, (ny // 16) * MAP_W + nx // 16) in (2, 3)
 
     def run_safe(self, d, frames):
@@ -235,6 +244,8 @@ class Lab:
             e = self.enemy(k)
             if not e['alive']:
                 return f
+            if getattr(self, 'heal', False) and self.ram('hp') <= 2:
+                self.poke('hp', self.ram('hpMax'))   # (a play test checks the game, not our dodging)
             x, y = self.pos
             dx, dy = e['x'] - x, e['y'] - y
             if abs(dx) + abs(dy) < 20 and (abs(dx) < 8 or abs(dy) < 8):

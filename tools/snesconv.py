@@ -8,7 +8,8 @@ Sprites: 4bpp 16x16 frames laid out 8 per row as the PPU expects, plus one palet
 Usage: snesconv.py <export-heroDir> <repo-root>
 Writes <repo-root>/data/*, maps.asm, maps.h and src/maploader.c for the ROM build.
 """
-import json, os, sys
+import json
+import struct, os, sys
 from PIL import Image
 
 MAX_PALS, PAL_COLORS, MAX_TILES = 8, 15, 1024
@@ -17,7 +18,12 @@ MAX_PALS, PAL_COLORS, MAX_TILES = 8, 15, 1024
 # colours are fixed in every map: box fill, gold (titles and frame), white (text).
 def hexc(h):
     return (int(h[1:3], 16) >> 3, int(h[3:5], 16) >> 3, int(h[5:7], 16) >> 3)
-TEXT_COLORS = [hexc('#1e2230'), hexc('#f2c14e'), hexc('#f4f1e8')]
+# The text layer (BG3, 2bpp) owns BG palette 0's first seven colours (stage 12): text palette 0 is fill, shadow,
+# white (CGRAM 1-3); text palette 1 is fill, shadow, gold (CGRAM 5-7). CGRAM 4 is free for the map (a spare grey).
+# While a window is open, an HDMA gradient rewrites the two fills line by line.
+TEXT_FILL, TEXT_SHADOW = hexc('#1e2848'), hexc('#0a0c1a')
+TEXT_COLORS = [TEXT_FILL, TEXT_SHADOW, hexc('#f4f1e8'), hexc('#3a3644'), TEXT_FILL, TEXT_SHADOW, hexc('#f2c14e')]
+TEXT_DUP = len(TEXT_COLORS) - len(set(TEXT_COLORS))   # entries palette 0 spends twice
 
 
 def c15(rgb):
@@ -37,6 +43,26 @@ def dist(a, b):
 
 def nearest(c, pal):
     return min(range(len(pal)), key=lambda i: dist(c, pal[i]))
+
+
+def untile4bpp(b):
+    """32 bytes SNES 4bpp -> 64 palette indices, row-major."""
+    return [sum(((b[y * 2 + (p & 1) + (16 if p >= 2 else 0)] >> (7 - x)) & 1) << p for p in range(4)) for y in range(8) for x in range(8)]
+
+
+def scale2x_idx(rows):
+    """Scale2x on a 2-D list of palette indices."""
+    H, W = len(rows), len(rows[0])
+    at = lambda x, y: rows[min(H - 1, max(0, y))][min(W - 1, max(0, x))]
+    out = [[0] * (W * 2) for _ in range(H * 2)]
+    for y in range(H):
+        for x in range(W):
+            B, D, E, F, Hh = at(x, y - 1), at(x - 1, y), at(x, y), at(x + 1, y), at(x, y + 1)
+            out[2 * y][2 * x] = D if D == B and B != F and D != Hh else E
+            out[2 * y][2 * x + 1] = F if B == F and B != D and F != Hh else E
+            out[2 * y + 1][2 * x] = D if D == Hh and D != B and Hh != F else E
+            out[2 * y + 1][2 * x + 1] = F if Hh == F and D != Hh and B != F else E
+    return out
 
 
 def tile4bpp(idx):
@@ -81,7 +107,7 @@ def pack_palettes(tiles, allow_remap):
         best, cost = None, None
         for i, p in enumerate(pals):
             u = len(p | s)
-            if u <= PAL_COLORS and (cost is None or u - len(p) < cost):
+            if u <= PAL_COLORS - (TEXT_DUP if i == 0 else 0) and (cost is None or u - len(p) < cost):
                 best, cost = i, u - len(p)
         if best is None and len(pals) < MAX_PALS and len(s) <= PAL_COLORS:
             pals.append(set(s)); best = len(pals) - 1
@@ -104,24 +130,129 @@ def pack_palettes(tiles, allow_remap):
     return out, [assign[s] for s in sets]
 
 
-def convert_bg(path, extra=(), flip_dedup=True):
+def cluster_palettes(tiles, iters=10):
+    """Stage 12: tiles into MAX_PALS palettes of PAL_COLORS colours by clustering, as SNES graphics tools do.
+    Each palette's colours are fitted (weighted k-means, snapped to colours the art really uses) to the tiles that use
+    it, every tile moves to the palette that reproduces it best, and round again. Shaded art has too many colour
+    combinations to pack exactly; this spreads the loss thin instead of forcing whole tiles into a wrong palette.
+    Palette 0 keeps the text layer's three colours. Returns (palettes, assignment) like pack_palettes."""
+    import numpy as np
+    W = np.array([3.0, 4.0, 2.0])
+    # unique tiles by their colour histogram: (colours, counts)
+    sig = {}
+    for t in tiles:
+        cs = {}
+        for c in t: cs[c] = cs.get(c, 0) + 1
+        k = tuple(sorted(cs.items()))
+        sig.setdefault(k, 0); sig[k] += 1
+    uniq = list(sig.items())
+    U = [(np.array([c for c, _ in k], float), np.array([n for _, n in k], float) * mult) for k, mult in uniq]
+    allc = sorted({c for t in tiles for c in t})
+    A = np.array(allc, float)
+    text = np.array(TEXT_COLORS, float)
+
+    def tile_err(cols, cnt, pal):
+        d = (((cols[:, None, :] - pal[None, :, :]) ** 2) * W).sum(2).min(1)
+        return float((d * cnt).sum())
+
+    # start: group tiles by their average colour (k-means on the averages, k = MAX_PALS)
+    avg = np.array([(c * n[:, None]).sum(0) / n.sum() for c, n in U])
+    wt = np.array([n.sum() for _, n in U])
+    cent = avg[np.argsort(-wt)[:MAX_PALS]].copy()
+    for _ in range(8):
+        lab = (((avg[:, None, :] - cent[None, :, :]) ** 2) * W).sum(2).argmin(1)
+        for j in range(len(cent)):
+            m = lab == j
+            if m.any(): cent[j] = (avg[m] * wt[m, None]).sum(0) / wt[m].sum()
+    assign = list(lab)
+    pals = None
+    for it in range(iters):
+        pals = []
+        for j in range(MAX_PALS):
+            fixed = text if j == 0 else np.zeros((0, 3))
+            room = PAL_COLORS - len(fixed)
+            hist = {}
+            for (c, n), a in zip(U, assign):
+                if a != j: continue
+                for ci, ni in zip(map(tuple, c), n): hist[ci] = hist.get(ci, 0) + ni
+            if not hist:
+                pals.append(np.vstack([fixed, A[:1]]) if len(fixed) else A[:1]); continue
+            C = np.array(list(hist.keys()), float); N = np.array(list(hist.values()), float)
+            if len(C) <= room:
+                P = C
+            else:
+                P = C[np.argsort(-N)[:room]].copy()     # weighted k-means from the most used colours
+                for _ in range(6):
+                    l2 = (((C[:, None, :] - P[None, :, :]) ** 2) * W).sum(2).argmin(1)
+                    for q in range(room):
+                        m = l2 == q
+                        if m.any(): P[q] = (C[m] * N[m, None]).sum(0) / N[m].sum()
+                # snap each centre to the nearest colour the art uses (keeps ramps exact, no muddy in-betweens)
+                P = np.array([C[(((C - p) ** 2) * W).sum(1).argmin()] for p in P])
+                P = np.unique(P, axis=0)
+            pals.append(np.vstack([fixed, P]) if len(fixed) else P)
+        new = [min(range(MAX_PALS), key=lambda j: tile_err(c, n, pals[j])) for c, n in U]
+        if new == assign and it: break
+        assign = new
+    # back to the per-tile lists this module uses
+    key_of = {k: i for i, (k, _) in enumerate(uniq)}
+    out_pals = []
+    for j, P in enumerate(pals):
+        cols = [tuple(int(v) for v in row) for row in P]
+        if j == 0: cols = TEXT_COLORS + sorted(set(cols) - set(TEXT_COLORS))
+        else: cols = sorted(set(cols))
+        out_pals.append(cols)
+    res = []
+    for t in tiles:
+        cs = {}
+        for c in t: cs[c] = cs.get(c, 0) + 1
+        res.append(assign[key_of[tuple(sorted(cs.items()))]])
+    return out_pals, res
+
+
+ANIM_MAX = 160     # animated tiles a map may have (four frames each; the ROM copies 32 a VBlank)
+LAST_ANIM = None   # (first tile, count, four frames of tile data) for the last convert_bg call
+
+
+def convert_bg(path, extra=(), flip_dedup=True, frames=()):
     """Tiles, 64x64 tilemap and palettes for one map. Tile 0 is left blank (colour 0, so the
     backdrop shows) for the area outside rooms smaller than the screen. `extra` is a list of
     8x8 tiles (64 15-bit colours each) to add with the same palettes, e.g. opened chests;
     their tilemap entries are returned in the same order."""
+    global LAST_ANIM
+    LAST_ANIM = None
     src = Image.open(path).convert('RGB')
+    # Stage 12: the animation frames (water, flames) go through the same colour reduction, stacked under the map
+    fims = [Image.open(f).convert('RGB') for f in frames if os.path.exists(f)]
+    if len(fims) != 3 or any(f.size != src.size for f in fims): fims = []
+    W0, H0 = src.size
+    if fims:
+        stack = Image.new('RGB', (W0, H0 * 4))
+        for k, f in enumerate([src] + fims): stack.paste(f, (0, H0 * k))
+        src = stack
+    def split(im):
+        if not fims: return tiles_of(im)
+        parts = [tiles_of(im.crop((0, H0 * k, W0, H0 * (k + 1)))) for k in range(4)]
+        return [p[0] for p in parts], parts[0][1], parts[0][2]
+    def joined(fr):   # for choosing palettes: an animated tile needs the colours of all its frames
+        if not fims: return fr
+        return [f0 if f0 == f1 == f2 == f3 else f0 + f1 + f2 + f3 for f0, f1, f2, f3 in zip(*fr)]
     result = None
-    for n in (128, 112, 96, 84, 72, 64, 56, 48):
-        im = src if n == 128 and len({c15(c) for _, c in src.getcolors(1 << 24)}) <= 120 else reduce_colors(src, n)
-        tiles, tw, th = tiles_of(im)
-        r = pack_palettes(tiles, allow_remap=False)
-        if r:
-            result = (tiles, tw, th, r); break
+    im = src if len({c15(c) for _, c in src.getcolors(1 << 24)}) <= 120 else None
+    if im:
+        fr, tw, th = split(im)
+        r = pack_palettes(joined(fr), allow_remap=False)
+        if r: result = (fr, tw, th, r)
     if not result:
-        im = reduce_colors(src, 48)
-        tiles, tw, th = tiles_of(im)
-        result = (tiles, tw, th, pack_palettes(tiles, allow_remap=True))
-    tiles, tw, th, (pals, assign) = result
+        # too many colour combinations to pack exactly (the stage 12 shaded art, on most maps): cluster instead,
+        # from the art's own colours (64 at most, so the k-means stays quick)
+        im = src if len({c15(c) for _, c in src.getcolors(1 << 24)}) <= 64 else reduce_colors(src, 64)
+        fr, tw, th = split(im)
+        result = (fr, tw, th, cluster_palettes(joined(fr)))
+    fr, tw, th, (pals, assign) = result
+    tiles = fr[0] if fims else fr
+    animated = [i for i in range(len(tiles)) if fims and not (fr[0][i] == fr[1][i] == fr[2][i] == fr[3][i])]
+    if len(animated) > 4 * ANIM_MAX: animated = []   # (a map that changes everywhere: keep it still)
 
     chr_data, lookup = [bytes(32)], {}
 
@@ -143,14 +274,31 @@ def convert_bg(path, extra=(), flip_dedup=True):
         n, hf, vf = add(idx)
         return n | (pi << 10) | (hf << 14) | (vf << 15)
 
+    def ix(t, pal):
+        return [pal.index(c) + 1 if c in pal else nearest(c, pal) + 1 for c in t]
+    anim_set = set(animated)
     entries = []
-    for t, pi in zip(tiles, assign):
-        pal = pals[pi]
-        entries.append(entry([pal.index(c) + 1 if c in pal else nearest(c, pal) + 1 for c in t], pi))
+    for i, (t, pi) in enumerate(zip(tiles, assign)):
+        entries.append(None if i in anim_set else entry(ix(t, pals[pi]), pi))
     extra_entries = []
     for t in extra:
         pi = min(range(len(pals)), key=lambda i: sum(min(dist(c, q) for q in pals[i]) for c in t))
         extra_entries.append(entry([nearest(c, pals[pi]) + 1 for c in t], pi))
+    # animated tiles last, one slot per different four-frame tile, so the ROM can rewrite them as one block
+    if animated:
+        first, slots, frames_data = len(chr_data), {}, [[], [], [], []]
+        for i in animated:
+            pal = pals[assign[i]]
+            key = (assign[i],) + tuple(tuple(ix(fr[k][i], pal)) for k in range(4))
+            if key not in slots:
+                if len(slots) >= ANIM_MAX:   # out of slots: this one stays still (frame 0)
+                    entries[i] = entry(list(key[1]), assign[i]); continue
+                slots[key] = len(chr_data)
+                chr_data.append(tile4bpp(list(key[1])))
+                for k in range(4): frames_data[k].append(tile4bpp(list(key[1 + k])))
+            entries[i] = slots[key] | (assign[i] << 10)
+        if slots:
+            LAST_ANIM = (first, len(slots), b''.join(b''.join(f) for f in frames_data))
     if len(chr_data) > MAX_TILES:
         raise SystemExit(f'{path}: {len(chr_data)} tiles, over the {MAX_TILES} limit')
 
@@ -168,6 +316,125 @@ def convert_bg(path, extra=(), flip_dedup=True):
         for j in range(PAL_COLORS):
             palbin += bgr555(p[j] if j < len(p) else (0, 0, 0))
     return b''.join(chr_data), bytes(tm), bytes(palbin), len(chr_data), len(pals), extra_entries
+
+
+# ---------- Stage 13: maps at double size, as metatiles ----------
+TILE_IDS = 2048    # a map entry keeps 11 bits of tile number (plus 3 of palette and 2 of flips)
+
+
+def scale2x(im):
+    """EPX/Scale2x: double a pixel-art image, rounding diagonals instead of making blocks."""
+    import numpy as np
+    a = np.array(im.convert('RGB'))
+    H, W, _ = a.shape
+    p = np.pad(a, ((1, 1), (1, 1), (0, 0)), mode='edge')
+    B, D, E, F, Hh = p[0:H, 1:W + 1], p[1:H + 1, 0:W], p[1:H + 1, 1:W + 1], p[1:H + 1, 2:W + 2], p[2:H + 2, 1:W + 1]
+    eq = lambda x, y: (x == y).all(-1)
+    c = lambda m: m[..., None]
+    out = np.zeros((H * 2, W * 2, 3), a.dtype)
+    out[0::2, 0::2] = np.where(c(eq(D, B) & ~eq(B, F) & ~eq(D, Hh)), D, E)
+    out[0::2, 1::2] = np.where(c(eq(B, F) & ~eq(B, D) & ~eq(F, Hh)), F, E)
+    out[1::2, 0::2] = np.where(c(eq(D, Hh) & ~eq(D, B) & ~eq(Hh, F)), D, E)
+    out[1::2, 1::2] = np.where(c(eq(Hh, F) & ~eq(D, Hh) & ~eq(B, F)), F, E)
+    return Image.fromarray(out)
+
+
+def convert_map2x(path, w, h, swaps=(), alt=None, opened=None, frames=()):
+    """A map for the streaming engine (stage 13). Cells are 32 px: 4x4 tiles, one metatile each.
+    Returns dict: tiles (bytes, 32 a tile), meta (16 words a metatile), grid (a metatile number a cell), pal,
+    swap_meta (the metatile for each (key, cx, cy) in swaps), anim (first id, count, frames bytes) or None."""
+    def big(p):
+        im = Image.open(p).convert('RGB')
+        return im if im.width >= w * 32 else scale2x(im)   # (stage 13b art comes from the exporter at full size)
+    base = big(path)
+    fims = [big(f) for f in frames if os.path.exists(f)]
+    if len(fims) != 3: fims = []
+    imgs = {'alt': big(alt) if alt else None, 'open': big(opened) if opened else None}
+    # every 8x8 tile we need: the map's (with its frames) and the swap cells'
+    def tiles_at(im, x0, y0):
+        px = im.load()
+        return [c15(px[x0 + x, y0 + y]) for y in range(8) for x in range(8)]
+    cells = []   # per cell: 16 lists of frames
+    for cy in range(h):
+        for cx in range(w):
+            ts = []
+            for ty in range(4):
+                for tx in range(4):
+                    x0, y0 = cx * 32 + tx * 8, cy * 32 + ty * 8
+                    fr = [tiles_at(base, x0, y0)] + [tiles_at(f, x0, y0) for f in fims]
+                    ts.append(fr)
+            cells.append(ts)
+    # animated tiles are pinned in VRAM and copied in VBlank: too many and the map stays still
+    moving = {tuple(map(tuple, fr)) for c in cells for fr in c if any(f != fr[0] for f in fr[1:])}
+    if len(moving) > 96:
+        print(f'{path}: {len(moving)} animated tiles, over 96: no animation')
+        cells = [[[fr[0]] for fr in c] for c in cells]
+    swap_cells = []
+    for key, cx, cy in swaps:
+        im = imgs[key]
+        swap_cells.append([[tiles_at(im, cx * 32 + tx * 8, cy * 32 + ty * 8)] for ty in range(4) for tx in range(4)])
+    all_tiles = [fr for c in cells + swap_cells for fr in c]
+    joined = [fr[0] if all(f == fr[0] for f in fr) else sum(fr, []) for fr in all_tiles]
+    # palettes: exact if they pack, else clustered
+    r = pack_palettes(joined, allow_remap=False) if len(set(c for t in joined for c in t)) <= 120 else None
+    if not r:
+        cols = sorted(set(c for t in joined for c in t))
+        if len(cols) > 64:   # bring the colour count down first so the clustering stays quick
+            im = Image.new('RGB', (len(joined) * 8, 8 * max(1, max(len(t) for t in joined) // 64)))
+            red = reduce_colors(base, 64)
+            keep = {c15(c) for _, c in red.getcolors(1 << 24)}
+            remap = {c: min(keep, key=lambda k: dist(c, k)) for c in cols}
+            all_tiles = [[[remap[c] for c in f] for f in fr] for fr in all_tiles]
+            joined = [fr[0] if all(f == fr[0] for f in fr) else sum(fr, []) for fr in all_tiles]
+        r = cluster_palettes(joined)
+    pals, assign = r
+    def ix(t, pal):
+        return [pal.index(c) + 1 if c in pal else nearest(c, pal) + 1 for c in t]
+    tiles, lookup, anim_keys, anim_frames = [bytes(32)], {(0,) * 64: (0, 0, 0)}, {}, [[], [], [], []]   # tile 0 blank
+    def static_id(idx):
+        key = tuple(idx)
+        if key in lookup: return lookup[key]
+        n = len(tiles); tiles.append(tile4bpp(idx)); lookup[key] = (n, 0, 0)
+        rows = [idx[y * 8:(y + 1) * 8] for y in range(8)]
+        lookup.setdefault(tuple(v for rr in rows for v in rr[::-1]), (n, 1, 0))
+        lookup.setdefault(tuple(v for rr in rows[::-1] for v in rr), (n, 0, 1))
+        lookup.setdefault(tuple(v for rr in rows[::-1] for v in rr[::-1]), (n, 1, 1))
+        return lookup[key]
+    entries = []
+    for fr, pi in zip(all_tiles, assign):
+        pal = pals[pi]
+        if all(f == fr[0] for f in fr):
+            n, hf, vf = static_id(ix(fr[0], pal))
+            entries.append(['s', n, pi, hf, vf])
+        else:
+            key = (pi,) + tuple(tuple(ix(f, pal)) for f in fr)
+            anim_keys.setdefault(key, len(anim_keys))
+            entries.append(['a', anim_keys[key], pi, 0, 0])
+    nstatic = len(tiles)
+    for key, k in sorted(anim_keys.items(), key=lambda kv: kv[1]):
+        tiles.append(tile4bpp(list(key[1])))
+        for f in range(4): anim_frames[f].append(tile4bpp(list(key[1 + f])))
+    if len(tiles) > TILE_IDS: raise SystemExit(f'{path}: {len(tiles)} tiles, over the {TILE_IDS} a map can name')
+    def word(e):
+        n = e[1] + (nstatic if e[0] == 'a' else 0)
+        return n | (e[2] << 11) | (e[3] << 14) | (e[4] << 15)
+    metas, meta_of = [], {}
+    def meta(ents):
+        key = tuple(word(e) for e in ents)
+        if key not in meta_of: meta_of[key] = len(metas); metas.append(key)
+        return meta_of[key]
+    grid = [meta(entries[i * 16:(i + 1) * 16]) for i in range(len(cells))]
+    off = len(cells) * 16
+    swap_meta = [meta(entries[off + k * 16: off + (k + 1) * 16]) for k in range(len(swap_cells))]
+    palbin = bytearray()
+    for i in range(MAX_PALS):
+        pl = pals[i] if i < len(pals) else []
+        palbin += bgr555((0, 0, 0))
+        for j in range(PAL_COLORS):
+            palbin += bgr555(pl[j] if j < len(pl) else (0, 0, 0))
+    return {'tiles': b''.join(tiles), 'ntiles': len(tiles), 'meta': b''.join(struct.pack('<16H', *m) for m in metas),
+            'nmeta': len(metas), 'grid': struct.pack(f'<{len(grid)}H', *grid), 'pal': bytes(palbin), 'swap_meta': swap_meta,
+            'anim': (nstatic, len(anim_keys), b''.join(b''.join(f) for f in anim_frames)) if anim_keys else None}
 
 
 def tm_offset(cx, cy):
@@ -197,6 +464,27 @@ def convert_sprite_strip(path):
     return b''.join(sheet), pal
 
 
+def convert_hero32(path):
+    """Stage 12: the 16x32 hero, streamed a frame at a time. Each frame is two 128-byte chunks, laid out for OBJ
+    tiles 0-3 (the top and bottom sprites' upper rows) and 16-19 (their lower rows): the ROM copies the chunks to
+    those two places when the frame changes. Returns (chr, pal, frames)."""
+    im = Image.open(path).convert('RGBA')
+    px = im.load()
+    colors = sorted({c15(px[x, y]) for x in range(im.width) for y in range(im.height) if px[x, y][3] > 0})
+    if len(colors) > 15:
+        raise SystemExit(f'{path}: {len(colors)} colours, over 15')
+    def t(f, x0, y0):
+        return tile4bpp([colors.index(c15(px[f * 16 + x0 + x, y0 + y])) + 1 if px[f * 16 + x0 + x, y0 + y][3] > 0 else 0
+                         for y in range(8) for x in range(8)])
+    out = b''
+    frames = im.width // 16
+    for f in range(frames):
+        out += t(f, 0, 0) + t(f, 8, 0) + t(f, 0, 16) + t(f, 8, 16)     # chunk A: tiles 0-3
+        out += t(f, 0, 8) + t(f, 8, 8) + t(f, 0, 24) + t(f, 8, 24)     # chunk B: tiles 16-19
+    pal = bgr555((0, 0, 0)) + b''.join(bgr555(c) for c in colors) + bgr555((0, 0, 0)) * (15 - len(colors))
+    return out, pal, frames
+
+
 # ---------- Stage 2: text, signs, NPCs, font ----------
 BOX_COLS, BOX_LINES = 28, 4
 WLD_GRID, WLD_NNPC, WLD_NTXT, WLD_NPCS, MAX_NPCS = 0, 704, 705, 706, 4
@@ -204,7 +492,91 @@ WLD_TOFS = WLD_NPCS + MAX_NPCS * 15   # NPC_REC
 ASCII_FIX = {'‘': "'", '’': "'", '“': '"', '”': '"', '—': '-', '–': '-', '…': '...', 'é': 'e'}
 
 
+# stage 15e: Spanish. LANG is 'es' while the converter writes the Spanish twin of a text; accented letters are
+# the font's extra glyphs (codes 137 on, tiles 106 on: convert_font); capitals lose their accents (8x8 letters
+# fill the cell).
+LANG = 'en'
+ES_DICT, ESX_DICT, ESP_PATS, ES_FRAG = {}, {}, [], []
+ES_CODES = {'á': 137, 'é': 138, 'í': 139, 'ó': 140, 'ú': 141, 'ñ': 142, 'ü': 143, '¿': 144, '¡': 145}
+ES_PLAIN = {'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ñ': 'N', 'Ü': 'U', 'à': 'a', 'è': 'e', 'ò': 'o', 'º': 'o', 'ª': 'a', '«': '"', '»': '"'}
+
+
+LANG_H = []
+
+
+def c_lit(t):
+    out = ''
+    for ch in t.encode('latin-1'):
+        out += {10: '\\n', 12: '\\f', 34: '\\"', 92: '\\\\'}.get(ch) or (chr(ch) if 32 <= ch < 127 else '\\%03o' % ch)
+    return '"' + out + '"'
+
+
+def ui_tables(root):
+    """src/lang_es.h: every C literal of the ROM's own with a Spanish twin, sorted for L()'s binary search"""
+    import re, glob
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from ui_es import UI_ES, UI_KEEP
+    global LANG
+    lits = set()
+    for f in glob.glob(os.path.join(root, 'src', '*.c')) + [os.path.join(root, 'maps.h')]:
+        if os.path.basename(f) in ('maploader.c',): continue
+        for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', open(f).read()):
+            t = m.group(1).replace('\\n', '\n').replace('\\f', '\f').replace('\\"', '"')
+            if re.search('[A-Za-z]{2}', t) and not t.endswith('.h') and t not in UI_KEEP: lits.add(t)
+    pairs = {}
+    for t in lits:
+        es = UI_ES.get(t)
+        if es is None:
+            for k in (t, t.title(), t.capitalize()):
+                if k in ESX_DICT or k in ES_DICT: es = ES_DICT.get(k) or ESX_DICT[k]; break
+            if es is not None and t.isupper(): es = es.upper()
+        if es is None or es == t: continue
+        LANG = 'es'; e = ascii_text(es); LANG = 'en'
+        pairs[ascii_text(t).encode('latin-1')] = e.encode('latin-1')
+    keys = sorted(pairs)
+    LANG_H.extend([f'#define UI_N {len(keys)}',
+                   'static const char *const uiEn[%d] = {%s};' % (len(keys), ', '.join(c_lit(k.decode('latin-1')) for k in keys)),
+                   'static const char *const uiEs[%d] = {%s};' % (len(keys), ', '.join(c_lit(pairs[k].decode('latin-1')) for k in keys))])
+    return len(keys)
+
+
+def load_es(exp):
+    import re
+    d = json.load(open(os.path.join(exp, 'es.json')))
+    ES_DICT.update(d['ES']); ESX_DICT.update(d['ESX'])
+    for src, to in d['ESP']:
+        ESP_PATS.append((re.compile(src), re.sub(r'\$(\d)', r'\\\1', to)))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from ui_es import SYS_ES
+    ESX_DICT.update(SYS_ES)
+    ES_FRAG.extend(sorted((k for k in ESX_DICT if len(k) >= 10), key=len, reverse=True))
+
+
+def tr(t):
+    """web tr(): the exact string, else a pattern, else as it was"""
+    if LANG != 'es' or not isinstance(t, str): return t
+    if t in ES_DICT: return ES_DICT[t]
+    if t in ESX_DICT: return ESX_DICT[t]
+    for rx, to in ESP_PATS:
+        if rx.search(t): return rx.sub(to, t)
+    return t
+
+
+def tr_long(t):
+    """web trLong(): tr(), else the longer known sentences inside it"""
+    if LANG != 'es': return t
+    u = tr(t)
+    if u != t: return u
+    for k in ES_FRAG:
+        if k in t: t = t.replace(k, ESX_DICT[k])
+    return t
+
+
 def ascii_text(t):
+    if LANG == 'es':
+        t = ''.join(ES_PLAIN.get(c, c) for c in t)
+        t = ''.join(chr(ES_CODES[c]) if c in ES_CODES else ASCII_FIX.get(c, c) for c in t)
+        return ''.join(c if 32 <= ord(c) < 127 or 137 <= ord(c) <= 145 else '?' for c in t)
     t = ''.join(ASCII_FIX.get(c, c) for c in t)
     return ''.join(c if 32 <= ord(c) < 127 else '?' for c in t)
 
@@ -224,10 +596,12 @@ def wrap(text):
 
 
 def encode_text(title, pages):
-    """title NUL, then pages: lines joined by 0x0A, pages by 0x0C, end NUL."""
-    out = bytearray(ascii_text(title)[:BOX_COLS].encode() + b'\0')
+    """title NUL, then pages: lines joined by 0x0A, pages by 0x0C, end NUL. (In Spanish, translated first.)"""
+    if LANG == 'es':
+        title, pages = tr(title), [tr_long(p) for p in pages]
+    out = bytearray(ascii_text(title)[:BOX_COLS].encode('latin-1') + b'\0')
     allp = [pg for p in pages for pg in wrap(p)]
-    out += b'\x0c'.join(b'\n'.join(l.encode() for l in pg) for pg in allp) + b'\0'
+    out += b'\x0c'.join(b'\n'.join(l.encode('latin-1') for l in pg) for pg in allp) + b'\0'
     return bytes(out)
 
 
@@ -238,7 +612,147 @@ MINIS = ['bat', 'hoops', 'tennis', 'derby', 'trail', 'race', 'pin']   # minigame
 MINI_BUILT = ['bat', 'hoops', 'tennis', 'derby', 'trail', 'race']
 RACES = ['derby', 'trail', 'race']   # the scrolling-road games, MINI_DERBY on
 CHAL_IDS = ['flies', 'bus', 'taps', 'lamps', 'melons', 'tenk', 'quiz', 'rats', 'lures', 'ghosts', 'cleanup', 'crabs', 'trolley', 'murals']
-RADII = [15, 32, 38, 44, 46, 48, 54, 68]   # windows, night, dark room, brazier, torch, lamp, night+lantern, dark+lantern
+RADII = [30, 64, 76, 88, 92, 96, 108, 120]   # stage 13d, the web's radii doubled for 32 px cells (the last capped): windows, night, dark room, brazier, torch, lamp, night+lantern, dark+lantern
+
+
+# stage 15a: the bus map. Three letters a neighbourhood (the web game's SHORT names won't fit a 28-column box).
+OW_CODE = {'ow:-1,-1': 'RCE', 'ow:0,-1': 'BRY', 'ow:1,-1': 'GIN', 'ow:2,-1': 'VCU',
+           'ow:-1,0': 'ASH', 'ow:0,0': 'SCT', 'ow:1,0': 'BRD', 'ow:2,0': 'JWD', 'ow:3,0': 'CHH', 'ow:4,0': 'CHM',
+           'ow:0,1': 'CAR', 'ow:1,1': 'FAN', 'ow:2,1': 'CAP', 'ow:3,1': 'SHK', 'ow:4,1': 'CNL',
+           'ow:-1,2': 'TXB', 'ow:0,2': 'BYR', 'ow:1,2': 'HOL', 'ow:2,2': 'BEL', 'ow:3,2': 'RCK',
+           'ow:0,3': 'PNY', 'ow:1,3': 'FHP', 'ow:2,3': 'MAN', 'ow:3,3': 'ANC'}
+SOLID_WEB = 'TBCwrxfWPMLHjJcoYGQVhOZ%bUg~XRliaquyte_+z1'
+# web goalScene(), in the order of the ROM's goalStep()
+GOAL_MAPS = ['ow:2,1', 'ow:2,2', 'ow:1,2', 'ow:3,1', 'ow:0,2', 'ow:1,3', 'ow:1,1', 'ow:0,1', 'ow:2,2', 'ow:0,1',
+             'ow:3,0', 'ow:1,2', 'ow:1,-1', 'ow:3,3', 'ow:0,2']
+GOAL_TEXT = ['Talk to the archivist beside the Capitol.',
+             'Cross the footbridge south of Capitol Square to the Belle Isle quarry.',
+             'Blast the rubble off the pyramid door in Hollywood Cemetery.',
+             'Find the Poe Museum cellar in Shockoe Bottom.',
+             'Climb the Carillon in Byrd Park.',
+             'Paddle south to Forest Hill Park and look for the Carillon key.',
+             'Someone hungry in the Fan might trade for that watermelon.',
+             'The organist at the Byrd Theatre would love that sheet music.',
+             'The kayaker on Belle Isle wants that river map.',
+             'Ask the Carillon caretaker in Byrd Park, then visit the melon vendor in Carytown.',
+             'Take all four keystones to the tunnel on Church Hill.',
+             'Explore Tredegar Iron Works, in the corner of Hollywood Cemetery.',
+             'Explore the conservatory at Lewis Ginter Botanical Garden, north of Bryan Park.',
+             "Help the river historian at Ancarrow's Landing rebuild a bateau.",
+             'Count frogs for the naturalist in Byrd Park on a rainy day.',
+             "You've done everything the story asks. Explore, find secrets, and collect it all!"]
+
+
+# stage 15c: food (web FOODS: name, hearts), the order of the ROM's foodN[]
+FOOD_TXT = [('Carytown Cupcake', 'One heart back, and a spring in your step.'), ('Ham Biscuit', 'Three hearts back.'),
+            ('Brunswick Stew', 'Every heart back, and it toughens you up for a while.'), ('Rainbow Cookie', 'One heart back.'),
+            ("Sally Bell's Box Lunch", 'Four hearts back.')]
+LETTERS = [('The Archivist', 'The journal you finished is in the Library of Virginia now. Your name is on the first page.'),
+           ('The Historian', 'Heard you quieted Tredegar. The old ironworkers would have bought you a round.'),
+           ('The River Historian', 'The bateau floated on her first try. Come see her on the James!'),
+           ('The Naturalist', 'Final frog count: 112. You found five of them. Thank you!'),
+           ('The Derby Kid', 'Your gold time is still on the chalkboard on Libby Hill. Nobody has beaten it.'),
+           ('The Curator', 'The three paintings you found are hanging in our front window.')]
+TIPS = ['Move with the control pad.', 'Walk up to the archivist beside the Capitol and press A to talk.',
+        'Press A away from people to swing your paddle. Hold it, then let go, to spin.',
+        'Press B to use the item on B. Right now that is your lantern.',
+        'Press START for your items, the quest log, your journal and the bus map.',
+        "In the quest log, 'What next?' tells you where the story goes. On the bus map, the ! marks it."]
+
+
+# stage 15d: web ACH, the order of the ROM's award bits
+AWARDS = [('First Light', 'Get the gas lantern'), ('Keystone Keeper', 'Find all four keystones'), ('Fog Lifter', 'Beat the thing in the tunnel'),
+          ('Iron Will', 'Beat the Iron Foreman'), ('Green Thumb', 'Beat the Titan Arum'), ('City Pinned', 'Win all 14 neighborhood pins'),
+          ('Local Historian', 'Fill the whole journal'), ('Card Shark', 'Collect all 12 landmark cards'), ('Angler', 'Catch all five kinds of fish'),
+          ('Boat Builder', 'Rebuild the bateau'), ('Frog Counter', 'Finish the frog count'), ('Whole Heart', 'Find all eight heart pieces'),
+          ('Night Watch', 'Beat 25 foes after dark'), ('Deep Pockets', 'Carry 999 coins'), ('Speedrunner', 'Beat the game in under an hour'),
+          ('Again!', 'Beat New Game+'), ('Secret Keeper', 'Find every hidden stash'), ('Slugger', 'Hit 3 homers in one round'),
+          ('Pinball Wizard', 'Score 8,000 at pinball'), ('Derby Champ', 'Win gold in the derby'), ('Good Dog', 'Adopt a dog from the shelter'),
+          ('Shutterbug', 'Photograph every landmark'), ('Home Cook', 'Cook all three recipes'), ('Trail Blazer', 'Win gold on the Capital Trail'),
+          ('Art Walk', "Find the curator's paintings")]
+
+
+def travel_texts(lore):
+    """jour.txt: the journal's stories, then the quest log's hints. Offsets as TXJ_* defines."""
+    blob, defs = bytearray(), []
+    def add(name, title, pages):
+        defs.append(f'#define TXJ_{name} {len(blob)}')
+        blob.extend(encode_text(title, pages))
+    for k, l in enumerate(lore): add(f'LORE{k}', l['title'], [ascii_text(l.get('story') or l['quote'])])
+    for k, t in enumerate(GOAL_TEXT): add(f'GOAL{k}', 'What next?', [t])
+    # stage 15c: stashes, the basket, cooking, home
+    add('SECRET', 'Hidden Stash', ['A hidden stash! 25 coins.'])
+    add('BASKET0', 'Picnic Basket', ['The basket is empty. Buy food at the 17th Street Market or cook at home.'])
+    for k, (nm, what) in enumerate(FOOD_TXT): add(f'EAT{k}', nm, ['Mmm. ' + nm + '! ' + what])
+    add('STOVE', 'Stove', ['The stove is warm.', 'Recipes: ham + flour = Ham Biscuit. Tomato + ham = Brunswick Stew. Flour + sugar = Cupcake.'])
+    for k, nm in enumerate(['Ham Biscuit', 'Brunswick Stew', 'Carytown Cupcake']): add(f'COOK{k}', 'Stove', [f'You cooked a {nm}! Into the picnic basket it goes.'])
+    add('NOBASKET', 'Stove', ["You'll want a picnic basket to carry what you cook. The 17th Street Market sells them."])
+    add('BED', 'Your Bed', ['Your own bed. Rest until...'])
+    add('RESTED', 'Your Bed', ['You wake up rested. Hearts full.'])
+    add('NOMAIL', 'Mail', ["No mail yet. Help people around town and they'll write."])
+    for k, (who, what) in enumerate(LETTERS): add(f'MAIL{k}', 'Mail', [f'From {who}: "{what}"'])
+    for k in range(8): add(f'SHELF{k}', 'Trophy Shelf', ['Your trophy shelf holds ' + str(k) + ' of 7 boss trophies.' if k else 'An empty shelf, waiting for trophies.'])
+    add('PIANO', 'Upright Piano', ['You play a little tune.'])
+    add('FIREFLY', 'Fireflies', ['Ten fireflies! You let them all go.'])
+    for k, t in enumerate(TIPS): add(f'TIP{k}', f'Tip {k + 1}/{len(TIPS)}', [t])
+    add('PAINT', 'A Painting', ["One of the curator's missing paintings!"])
+    from ui_es import AWARD_ES
+    for k, (nm, desc) in enumerate(AWARDS):
+        es = AWARD_ES.get(nm)
+        if es: ESX_DICT[nm + '! ' + desc + '.'] = (es[0] if es[0].endswith('!') else '¡' + es[0] + '!') + ' ' + es[1] + '.'
+        add(f'AW{k}', 'Award', [nm + '! ' + desc + '.'])
+    add('BUSIN', 'GRTC Pulse', ['Head back outside to catch a bus.'])
+    add('BUSNEW', 'GRTC Pulse', ["You haven't been there yet."])
+    J = lambda a: ', '.join(map(str, a))
+    defs += [f'static const u16 eatTxt[{len(FOOD_TXT)}] = {{{J(f"TXJ_EAT{k}" for k in range(len(FOOD_TXT)))}}};',
+             f'static const u16 mailTxt[{len(LETTERS)}] = {{{J(f"TXJ_MAIL{k}" for k in range(len(LETTERS)))}}};',
+             f'static const u16 shelfTxt[8] = {{{J(f"TXJ_SHELF{k}" for k in range(8))}}};',
+             f'static const u16 tipTxt[{len(TIPS)}] = {{{J(f"TXJ_TIP{k}" for k in range(len(TIPS)))}}};', f'#define TIP_COUNT {len(TIPS)}',
+             f'static const u16 cookTxt[3] = {{TXJ_COOK0, TXJ_COOK1, TXJ_COOK2}};',
+             f'#define AWARD_COUNT {len(AWARDS)}', f'static const u16 awTxtOfs[{len(AWARDS)}] = {{{J(f"TXJ_AW{k}" for k in range(len(AWARDS)))}}};',
+             'static const char *const awardName[%d] = {%s};' % (len(AWARDS), ', '.join('"%s"' % ascii_text(a[0]).upper() for a in AWARDS))]
+    defs += [f'static const u16 loreStory[{len(lore)}] = {{{J(f"TXJ_LORE{k}" for k in range(len(lore)))}}};',
+             f'static const u16 goalTxt[{len(GOAL_TEXT)}] = {{{J(f"TXJ_GOAL{k}" for k in range(len(GOAL_TEXT)))}}};']
+    return None, defs, bytes(blob)
+
+
+def travel_tables(maps, index_of):
+    """Per outdoor map: its place on the bus map, its code and full name, and where the bus leaves you
+    (web arrivalFor: the open cell nearest the middle with at least three open sides)."""
+    ow = [m for m in maps if m['ow']]
+    idx = [255] * len(maps)
+    ax, ay, arx, ary, codes, names = [], [], [], [], [], []
+    for k, m in enumerate(ow):
+        idx[index_of[m['id']]] = k
+        g, w, h = m['grid'], m['w'], m['h']
+        cx, cy, best = w >> 1, h >> 1, None
+        ok = lambda x, y: g[y][x] not in SOLID_WEB and g[y][x] not in 'DE~#'
+        for y in range(2, h - 2):
+            for x in range(2, w - 2):
+                if not ok(x, y): continue
+                if sum(1 for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)) if g[y + b][x + a] not in SOLID_WEB) < 3: continue
+                d = abs(x - cx) + abs(y - cy)
+                if best is None or d < best[0]: best = (d, x, y)
+        bx, by = (best[1], best[2]) if best else (cx, cy)
+        ax.append(m['ax'] + 1); ay.append(m['ay'] + 1); arx.append(bx); ary.append(by)
+        codes.append(OW_CODE.get(m['id'], m['name'][:3].upper()))
+        nm = ascii_text(m['name']); names.append(nm if len(nm) <= 26 else nm[:24] + '..')
+    J = lambda a: ', '.join(map(str, a))
+    return [f'#define OW_COUNT {len(ow)}',
+            f'static const u8 owIdx[MAP_COUNT] = {{{J(idx)}}};  /* outdoor number of each map, 255 indoors */',
+            f'static const u8 owMap[{len(ow)}] = {{{J(index_of[m["id"]] for m in ow)}}};',
+            f'static const u8 owCol[{len(ow)}] = {{{J(ax)}}};  /* bus map column 0-5, row 0-4 */',
+            f'static const u8 owRow[{len(ow)}] = {{{J(ay)}}};',
+            f'static const u8 owArrX[{len(ow)}] = {{{J(arx)}}};  /* where the bus leaves you (cell) */',
+            f'static const u8 owArrY[{len(ow)}] = {{{J(ary)}}};',
+            'static const char *const owCode[%d] = {%s};' % (len(ow), ', '.join(f'"{c}"' for c in codes)),
+            'static const char *const owName[%d] = {%s};' % (len(ow), ', '.join('"%s"' % n.replace('"', "'") for n in names)),
+            f'static const u8 goalOw[{len(GOAL_MAPS)}] = {{{J(idx[index_of[g_]] for g_ in GOAL_MAPS)}}};',
+            f'#define MAP_TREDEGAR_BOSS {index_of["tredegar:0,0"]}', f'#define MAP_CONSERV_BOSS {index_of["conserv:0,0"]}']
+
+
+FURN_BOX = [(5, 4, 9, 6), (1, 0, 1, 2), (2, 3, 3, 5), (13, 3, 14, 5)]   # stage 15c: rug, fern, fish tank, piano (the shop's order)
+FURN_PATCH, FURN_MAP = [], []
 
 
 def light_tables(maps):
@@ -248,8 +762,8 @@ def light_tables(maps):
     for m in maps:
         offs.append(len(data) // 3)
         L = m.get('lights') or {}
-        church = m['id'] == 'ow:3,0'          # web litLamp: Church Hill's lamps stay dark (the lamplighter challenge)
-        for kind, pts in ((0, L.get('torches', [])), (1, [] if church else L.get('lamps', [])), (2, L.get('wins', []))):
+        church = m['id'] == 'ow:3,0'          # web litLamp: Church Hill's lamps stay dark until the Lamplighter's challenge is won (kind 3)
+        for kind, pts in ((0, L.get('torches', [])), (3 if church else 1, L.get('lamps', [])), (2, L.get('wins', []))):
             for x, y in pts:
                 data += [min(255, int(x) // 2), min(255, int(y) // 2), kind]
     offs.append(len(data) // 3)
@@ -263,6 +777,72 @@ def light_tables(maps):
 LIT_AREAS = {'bank', 'byrd', 'capitol', 'vmfa', 'taproom', 'tearoom', 'hippo', 'stjohn', 'shop', 'rowhouse', 'station',
              'mansion', 'boathouse', 'studio'}   # web maps with lit:true (the Conservatory is lit but plays the dungeon song)
 TRADE = {'none': 0, 'melon': 1, 'music': 2, 'rivermap': 3, 'kayak': 4, 'bib': 5, 'shoes': 6, 'parts': 7, 'bateau': 8, 'frogs': 9, 'maymont': 10}
+
+
+DOGNAMES = ['BISCUIT', 'JAMES', 'PEANUT', 'ROSIE']
+# stage 15c (web life.js / rva.js TALK): code, then the texts the ROM picks from
+SPECIAL_TALK = {
+    'shelter': (20, [[f'{d} is yours! {d} will follow you, sniff out hidden stashes, chase small pests and dig up treats now and then.'] for d in DOGNAMES] +
+                [['How is your dog doing?', 'Dogs love the parks along the river.']]),
+    'sallybell': (21, [['Box lunches, made fresh every morning since the 1920s. One is 6 coins. Want one?'],
+                       ['Tied up with string, right into the basket.'], ["You'll need 6 coins for a box lunch."]]),
+    'bellhop': (22, [["Old Pompey, we call him. He seems happy. He doesn't eat guests.", 'Mostly he just likes the warm marble.']]),
+    'tomato': (23, [["It's tomato festival month! Hanover tomatoes, the best in the world.", 'Take three, on the house. Brunswick stew needs a tomato.'],
+                    ['Enjoy those tomatoes!', "Salt, pepper, white bread and mayo. That's all a Hanover tomato needs."]]),
+    'curator': (25, [["Disaster! Three paintings for tonight's show went missing on the way over.", 'Two must be somewhere on Broad Street, and one blew over to Jackson Ward. Find them before the night is over?'],
+                     ['You found all three! I can hang the show tonight after all.', 'Please, take 50 coins. And come back next First Friday.'],
+                     ['Welcome back! Those three paintings are the talk of the art walk.'],
+                     ['Any luck with the paintings? Two on Broad Street, one over in Jackson Ward.']]),
+    'festival': (24, [['Welcome to the Richmond Folk Festival!', "Bands from all over the world, right here on Brown's Island. And it's free!", 'Here, festival money. 30 coins. Go get a funnel cake.'],
+                      ['Welcome to Dominion Riverrock!', 'Climbing, kayaking, dogs leaping into pools, and bands at night.', 'Here, festival money. 30 coins. Go get a funnel cake.'],
+                      ['Enjoy the Folk Festival!', 'The stage runs till late. Listen for it all over downtown.'],
+                      ['Enjoy Riverrock!', 'The stage runs till late. Listen for it all over downtown.']]),
+}
+
+
+def paint_spots(maps, world, index_of):
+    """Stage 15d: where the curator's paintings lie: two on Broad Street, one in Jackson Ward (open cells you can
+    walk to, away from people; the web game picks them at random, the ROM keeps them fixed). tx, ty a painting."""
+    out = []
+    for mid, n in (('ow:1,0', 2), ('ow:2,0', 1)):
+        m = next(x for x in maps if x['id'] == mid)
+        g, w, h = m['grid'], m['w'], m['h']
+        busy = {(q['tx'], q['ty']) for q in world[mid].get('npcs', [])}
+        cells = [(x, y) for y in range(3, h - 3) for x in range(3, w - 3) if g[y][x] in 's.p' and (x, y) not in busy and
+                 all(g[y + b][x + a] not in SOLID_WEB for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        for k in range(n):
+            c = cells[(len(cells) * (2 * k + 1)) // (2 * n + 1)]
+            out += list(c)
+    return out
+
+
+def secret_cells(maps, world):
+    """Stage 15c (web placeSecrets): one hidden stash per neighbourhood, on an open cell you can walk to from the
+    edges or a door, next to a tree, bush or rock, away from people and pickups."""
+    out = []
+    for m in maps:
+        if not m['ow']: continue
+        g, w, h = m['grid'], m['w'], m['h']
+        ok = lambda x, y: 0 <= x < w and 0 <= y < h and g[y][x] not in SOLID_WEB and g[y][x] not in 'DE~#'
+        seen, q = set(), []
+        for y in range(h):
+            for x in range(w):
+                if (y == 0 or x == 0 or y == h - 1 or x == w - 1) and ok(x, y): seen.add((x, y)); q.append((x, y))
+        for d in m.get('doors') or []:
+            r = tuple(d['ret'])
+            if ok(*r): seen.add(r); q.append(r)
+        while q:
+            x, y = q.pop()
+            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if (x + a, y + b) not in seen and ok(x + a, y + b): seen.add((x + a, y + b)); q.append((x + a, y + b))
+        busy = {(n['tx'], n['ty']) for n in world[m['id']].get('npcs', [])} | {tuple(sp) for sp in m.get('spots') or []}
+        busy |= {(pk['x'] // 16, pk['y'] // 16) for pk in m.get('pickups') or []}
+        cands = sorted(c for c in seen if c not in busy and 1 < c[0] < w - 2 and 1 < c[1] < h - 2 and
+                       any(g[c[1] + b][c[0] + a] in 'Tbr' for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))))
+        if not cands: out.append((255, 255)); continue
+        k = sum(ord(ch) * (i + 7) for i, ch in enumerate(m['id'])) % len(cands)
+        out.append(cands[k])
+    return out
 
 
 def build_world(w, extra_texts=()):
@@ -304,6 +884,10 @@ def build_world(w, extra_texts=()):
             texts.append(encode_text(n['who'], q['pages']))
             if q.get('after'):   # the historian afterwards: the next text
                 texts.append(encode_text(n['who'], q['after']))
+        # stage 15c: people with something of their own to do (q_need 20 and up; their texts from q_text on)
+        if n.get('talk') in SPECIAL_TALK:
+            q_need, q_text = SPECIAL_TALK[n['talk']][0], len(texts)
+            for pg in SPECIAL_TALK[n['talk']][1]: texts.append(encode_text(n['who'], pg))
         # coming back with the bottle empty or the balls low (the Brewer, the Ballplayer)
         refill = 255
         if n.get('refill'):
@@ -336,28 +920,32 @@ def sprite_palette(colors):
     return bgr555((0, 0, 0)) + b''.join(bgr555(c) for c in colors) + bgr555((0, 0, 0)) * (15 - len(colors))
 
 
+NPC_FRAME_BYTES = 256      # one 16x32 frame: two 128-byte chunks (OBJ tiles 32+4k and 48+4k)
+NPC_FRAMES = 9
+
+
+def frame_chunks(im, colors):
+    """A 16x32 frame as the two 128-byte chunks the ROM streams (as for the hero)."""
+    px = im.load()
+    def t(x0, y0):
+        return tile4bpp([nearest(c15(px[x0 + x, y0 + y]), colors) + 1 if px[x0 + x, y0 + y][3] > 0 else 0
+                         for y in range(8) for x in range(8)])
+    return t(0, 0) + t(8, 0) + t(0, 16) + t(8, 16) + t(0, 8) + t(8, 8) + t(0, 24) + t(8, 24)
+
+
 def convert_npcs(exp, npcs):
-    """Up to 8 NPCs x 3 frames (down, up, side) as 16x16 OBJs from tile 32 on; one palette each."""
-    sheet = [bytes(32)] * (16 * 6)   # 6 tile rows = 3 rows of 16x16 frames, 8 per row
-    pals = b''
-    for k, n in enumerate(npcs):
-        im = Image.open(os.path.join(exp, n['file'])).convert('RGBA'); px = im.load()
-        colors = sorted({c15(px[x, y]) for x in range(48) for y in range(16) if px[x, y][3] > 0})
-        if len(colors) > 15:
-            colors = colors[:15]
+    """Stage 12: townspeople at 16x32 in the hero's style (tools/art/hero32.py), nine frames each, streamed by the
+    ROM a frame at a time; one palette each."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'art'))
+    import hero32
+    out, pals = b'', b''
+    for n in npcs:
+        fs = hero32.person(n['look'])
+        colors = sorted({c15(p) for f in fs for p in f.getdata() if p[3] > 0})[:15]
         pals += sprite_palette(colors)
-        for f in range(3):
-            idx_ = k * 3 + f
-            col, row = (idx_ % 8) * 2, (idx_ // 8) * 2
-            for qx, qy in ((0, 0), (1, 0), (0, 1), (1, 1)):
-                idx = []
-                for y in range(8):
-                    for x in range(8):
-                        p = px[f * 16 + qx * 8 + x, qy * 8 + y]
-                        idx.append(nearest(c15(p), colors) + 1 if p[3] > 0 else 0)
-                sheet[(row + qy) * 16 + col + qx] = tile4bpp(idx)
+        for f in fs: out += frame_chunks(f, colors)
     pals += bytes(32) * (MAX_NPCS - len(npcs))
-    return b''.join(sheet), pals[:MAX_NPCS * 32]
+    return out or bytes(NPC_FRAME_BYTES), pals[:MAX_NPCS * 32]   # (an empty file can't be included)
 
 
 def tile2bpp(idx):
@@ -371,33 +959,50 @@ def tile2bpp(idx):
 
 
 def convert_font(path):
-    """BG3 2bpp: tile 0 transparent, 1-96 white glyphs, 97-192 gold glyphs, 193-201 box frame."""
+    """BG3 2bpp (stage 12): tile 0 transparent, 1-96 the glyphs, 97-105 the window frame and the more-arrow.
+    Colours: 1 fill, 2 shadow, 3 ink. A glyph's shadow falls one pixel down and right, which also opens a dark row
+    between lines. Gold text is the same tiles on text palette 1 (FONT_GOLD carries the palette bit)."""
     im = Image.open(path).convert('L'); px = im.load()
     tiles = [bytes(16)]
-    for ink in (3, 2):
-        for i in range(96):
-            gx, gy = (i % 16) * 8, (i // 16) * 8
-            tiles.append(tile2bpp([ink if px[gx + x, gy + y] > 127 else 1 for y in range(8) for x in range(8)]))
+    for i in range(96):
+        gx, gy = (i % 16) * 8, (i // 16) * 8
+        ink = lambda x, y: 0 <= x < 8 and 0 <= y < 8 and px[gx + x, gy + y] > 127
+        tiles.append(tile2bpp([3 if ink(x, y) else 2 if ink(x - 1, y - 1) or ink(x, y - 1) and y == 7 else 1
+                               for y in range(8) for x in range(8)]))
 
     def frame(fn):
         return tile2bpp([fn(x, y) for y in range(8) for x in range(8)])
-    # 1 = fill, 2 = gold border line two pixels in from the edge, 0 = outside the rounded corner
+    # a bevelled frame: a dark outline, two rows of white, a dark inner shadow, then the fill; corners rounded
+    BAND = {0: 2, 1: 3, 2: 3, 3: 2}
     def edge(x, y, top, bot, left, right):
-        if (top and y == 0) or (bot and y == 7) or (left and x == 0) or (right and x == 7): return 0
-        if (top and y == 2) or (bot and y == 5) or (left and x == 2) or (right and x == 5): return 2
-        if (top and y < 2) or (bot and y > 5) or (left and x < 2) or (right and x > 5): return 1
-        return 1
+        d = min([v for v, on in ((y, top), (7 - y, bot), (x, left), (7 - x, right)) if on] + [9])
+        return BAND.get(d, 1)
     def corner(top, left):
         def fn(x, y):
             cx, cy = (x if left else 7 - x), (y if top else 7 - y)
             if cx + cy < 2: return 0
-            if (cy == 2 and cx >= 2) or (cx == 2 and cy >= 2): return 2
-            return 1
+            d = min(cx, cy)
+            if cx + cy == 2: return 2
+            return BAND.get(d, 1) if d < 4 else 1
         return fn
+    more = lambda x, y: 3 if (2 <= y <= 5 and abs(x - 3.5) <= (5 - y)) else 2 if (3 <= y <= 6 and abs(x - 4.5) <= (6 - y)) else 1
     tiles += [frame(corner(True, True)), frame(lambda x, y: edge(x, y, 1, 0, 0, 0)), frame(corner(True, False)),
               frame(lambda x, y: edge(x, y, 0, 0, 1, 0)), frame(lambda x, y: edge(x, y, 0, 0, 0, 1)),
               frame(corner(False, True)), frame(lambda x, y: edge(x, y, 0, 1, 0, 0)), frame(corner(False, False)),
-              tile2bpp([3 if (y >= 2 and y <= 5 and abs(x - 3.5) <= (5 - y)) else 1 for y in range(8) for x in range(8)])]
+              frame(more)]
+    # stage 15e: á é í ó ú ñ ü from their plain letters with a mark in the two empty rows on top; ¿ ¡ upside down
+    def glyph(ch, mark=None, flip=False):
+        i = ord(ch) - 32; gx, gy = (i % 16) * 8, (i // 16) * 8
+        on = [[px[gx + x, gy + y] > 127 for x in range(8)] for y in range(8)]
+        if flip: on = [r for r in on[6::-1]] + [on[7]]
+        if mark:
+            for y in (0, 1): on[y] = [False] * 8
+            for x, y in mark: on[y][x] = True
+        ink = lambda x, y: 0 <= x < 8 and 0 <= y < 8 and on[y][x]
+        return tile2bpp([3 if ink(x, y) else 2 if ink(x - 1, y - 1) or ink(x, y - 1) and y == 7 else 1 for y in range(8) for x in range(8)])
+    acute, tilde, dots = [(4, 0), (3, 1)], [(1, 1), (2, 0), (3, 1), (4, 1), (5, 0)], [(1, 0), (5, 0)]
+    tiles += [glyph('a', acute), glyph('e', acute), glyph('i', [(3, 0), (2, 1)]), glyph('o', acute), glyph('u', acute),
+              glyph('n', tilde), glyph('u', dots), glyph('?', flip=True), glyph('!', flip=True)]
     return b''.join(tiles)
 
 
@@ -405,7 +1010,7 @@ def convert_font(path):
 ENEMY_TYPES = ['rat', 'squirrel', 'goose', 'scooter', 'crab', 'bat', 'ghost']
 ENEMY_HP = [1, 1, 2, 2, 2, 1, 2]          # HPS in the web game
 ENEMY_FRAME_OF = [0, 1, 2, 3, 4, 5, 7]    # bat animates between frames 5 and 6
-OBJ_ENEMY, OBJ_PADDLE, OBJ_HUD = 128, 160, 224
+OBJ_ENEMY, OBJ_PADDLE, OBJ_HUD = 64, 160, 224   # enemies: 64-127 since stage 12 (two frames each)
 HUD_HEART, HUD_HALF, HUD_EMPTY, HUD_COIN, HUD_DIGIT = 0, 1, 2, 3, 5
 
 
@@ -429,6 +1034,9 @@ def pack_sprite_palettes(sets, n):
     return [sorted(p) for p in pals], which
 
 
+PADDLE2 = []   # 16 angles x 16 tiles: rows of four (see paddleVBlank)
+
+
 def convert_combat(exp):
     """OBJ tiles 128-255 (enemies, paddle angles, HUD) and sprite palettes 5-7."""
     d = os.path.join(exp, 'combat')
@@ -437,17 +1045,33 @@ def convert_combat(exp):
         for qx, qy in ((0, 0), (1, 0), (0, 1), (1, 1)):
             sheet[tile - 128 + qy * 16 + qx] = tile4bpp([idx16[(qy * 8 + y) * 16 + qx * 8 + x] for y in range(8) for x in range(8)])
 
-    en = Image.open(os.path.join(d, 'enemies.png')).convert('RGBA')
-    frames = [[en.getpixel((i * 16 + x, y)) for y in range(16) for x in range(16)] for i in range(8)]
-    sets = [frozenset(c15(p) for p in f if p[3]) for f in frames]
-    epals, ewhich = pack_sprite_palettes(sets, 2)
+    # Stage 12: the SNES edition's own enemies (tools/art/enemies.py), two frames a type, at OBJ tiles 64-127
+    en = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'art', 'enemies.png')).convert('RGBA')
+    nfr = en.width // 16
+    frames = [[en.getpixel((i * 16 + x, y)) for y in range(16) for x in range(16)] for i in range(nfr)]
+    # two palettes as drawn: warm (rat, squirrel, scooter, crab) and cool (goose, bat, ghost)
+    ewhich = [0 if ENEMY_TYPES[i // 2] in ('rat', 'squirrel', 'scooter', 'crab') else 1 for i in range(nfr)]
+    epals = [sorted(set().union(*[{c15(p) for p in f if p[3]} for i, f in enumerate(frames) if ewhich[i] == w])) for w in (0, 1)]
+    # the frog (an item, caught in the rain) borrows an enemy palette: give the cool one its greens
+    icons = Image.open(os.path.join(d, 'icons.png')).convert('RGBA')
+    fi = 19   # 'frog' in convert_items' icon order
+    greens = sorted({c15(q) for q in icons.crop((fi * 16, 0, fi * 16 + 16, 16)).getdata() if q[3] > 96} - set(epals[1]),
+                    key=lambda c: -sum(1 for q in icons.crop((fi * 16, 0, fi * 16 + 16, 16)).getdata() if q[3] > 96 and c15(q) == c))
+    epals[1] = sorted(set(epals[1]) | set(greens[:15 - len(epals[1])]))
+    if max(map(len, epals)) > 15: raise SystemExit(f'enemy palettes: {list(map(len, epals))} colours')
+    esheet = [bytes(32)] * 64
     for i, f in enumerate(frames):
         pal = epals[ewhich[i]]
-        put16(obj_tile_of_frame(OBJ_ENEMY, i), [pal.index(c15(p)) + 1 if p[3] else 0 for p in f])
+        idx16 = [pal.index(c15(p)) + 1 if p[3] else 0 for p in f]
+        t0 = obj_tile_of_frame(0, i)
+        for qx, qy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            esheet[t0 + qy * 16 + qx] = tile4bpp([idx16[(qy * 8 + y) * 16 + qx * 8 + x] for y in range(8) for x in range(8)])
+    global ENEMY_CHR
+    ENEMY_CHR = b''.join(esheet)
 
     # Palette 7: paddle, hearts, coins, digits.
     pd = Image.open(os.path.join(d, 'paddles.png')).convert('RGBA')
-    hud = Image.open(os.path.join(d, 'hud.png')).convert('RGBA')
+    hud = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'art', 'hud8.png')).convert('RGBA')   # stage 12: tools/art/hud.py
     p7 = sorted({c15(p) for im in (pd, hud) for p in im.getdata() if p[3]} | {(0, 0, 0), (31, 31, 31)})
     if len(p7) > 15: raise SystemExit(f'palette 7 has {len(p7)} colours')
     ix = lambda p: p7.index(c15(p)) + 1 if p[3] else 0
@@ -466,16 +1090,22 @@ def convert_combat(exp):
         px_ = [crop.getpixel((x0 + x, y0 + y)) if 0 <= x0 + x < 40 and 0 <= y0 + y < 40 else (0, 0, 0, 0)
                for y in range(16) for x in range(16)]
         put16(obj_tile_of_frame(OBJ_PADDLE, a), [ix(p) for p in px_])
-        pad_ox.append(x0 - 20); pad_oy.append(y0 - 23)
+        # stage 13c: the paddle at 32 px (Scale2x), streamed into tiles 160-163, 176-179, 192-195, 208-211 as it turns
+        one = Image.new('RGBA', (16, 16)); one.putdata(px_)
+        big = scale2x_rgba(one)
+        for ty_ in range(4):
+            for tx_ in range(4):
+                PADDLE2.append(tile4bpp([ix(big.getpixel((tx_ * 8 + x, ty_ * 8 + y))) for y in range(8) for x in range(8)]))
+        # stage 13c: the world is drawn twice as big, so the paddle swings twice as far out from the hero's middle
+        # (screen (0, -2) from his position), where its hits land
+        pad_ox.append(2 * (x0 + 8 - 20) - 8); pad_oy.append(2 * (y0 + 8 - 23) - 2 - 8)
 
     # 8x8 HUD tiles: heart, half heart, empty heart, coin x2, digits 0-9.
     def hud8(ox):
-        cols = [c for c in range(9) if c != 4]   # 9px hearts -> 8px by dropping the middle column
-        return [[hud.getpixel((ox + c, y)) for c in cols] for y in range(8)]
-    full, empty = hud8(0), hud8(9)
-    half = [r[:4] + e[4:] for r, e in zip(full, empty)]
-    coin0 = [[hud.getpixel((18 + x, y)) for x in range(8)] for y in range(8)]
-    coin1 = [[hud.getpixel((27 + x, y)) for x in range(8)] for y in range(8)]
+        return [[hud.getpixel((ox + x, y)) for x in range(8)] for y in range(8)]
+    full, empty = hud8(0), hud8(8)
+    half = [r[:3] + [r[3] if y < 6 else e[3]] + e[4:] for y, (r, e) in enumerate(zip(full, empty))]   # the left half lit
+    coin0, coin1 = hud8(16), hud8(24)
     hud_tiles = [full, half, empty, coin0, coin1]
     font = Image.open(os.path.join(exp, 'font.png')).convert('L')
     white, black = (255, 255, 255, 255), (0, 0, 0, 255)
@@ -503,6 +1133,29 @@ def convert_combat(exp):
         for x in range(5): bob[y][x] = K
     for x in range(1, 4): bob[1][x] = Rd; bob[2][x] = Rd; bob[3][x] = Wh
     sheet[OBJ_HUD - 128 + 27] = tile4bpp([nearest(c15(p), p7) + 1 if p[3] else 0 for r in bob for p in r])
+    # stage 15b: particles (web burst()): 4 px dots at 32 px scale, centred in the tile. 28 red, 29 white,
+    # 30 a grey puff, 31 green (palette-6 indices: drawn with the cool enemy palette)
+    def dot(ci, cr=None):
+        t_ = [0] * 64
+        for y in range(2, 6):
+            for x in range(2, 6):
+                if (x in (2, 5)) and (y in (2, 5)): continue
+                t_[y * 8 + x] = ci if cr is None or (x, y) != (3, 3) else cr
+        return tile4bpp(t_)
+    p7i = lambda hx: nearest(hexc(hx), p7) + 1
+    sheet[OBJ_HUD - 128 + 28] = dot(p7i('#e83048'), p7i('#f88098'))
+    sheet[OBJ_HUD - 128 + 29] = dot(p7i('#f8f8f8'))
+    sheet[OBJ_HUD - 128 + 30] = dot(p7i('#686878') if len(p7) < 15 else p7i('#584868'), p7i('#f8f8f8'))
+    sheet[OBJ_HUD - 128 + 31] = dot(8, 3)   # palette 6 (convert_combat's order): #68b850 round a #287838 centre
+    # stage 15c: the dog, Old Pompey and a firefly (tools/art/critters.py) in the empty tiles 128-159
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'art'))
+    import critters
+    cr = critters.sheet()
+    for c in range(8):
+        pal_ = epals[1] if 4 <= c <= 6 else p7          # the alligator in the cool enemy palette (6), the rest in 7
+        idx = [(nearest(c15(q), pal_) + 1 if q[3] > 96 else 0) for q in
+               (cr.getpixel((c * 16 + x, y)) for y in range(16) for x in range(16))]
+        put16(128 + c * 2, idx)
     # spark shot x2, hook head, chain link (nearest palette-7 colours)
     sm = Image.open(os.path.join(d, 'small.png')).convert('RGBA')
     for i in range(11):
@@ -528,13 +1181,12 @@ def convert_combat(exp):
               f'#define HUD_EMPTY {OBJ_HUD + HUD_EMPTY}', f'#define HUD_COIN {OBJ_HUD + HUD_COIN}',
               f'#define HUD_DIGIT {OBJ_HUD + HUD_DIGIT}', '#define PAL_HUD 7',
               f'#define OBJ_SPARK {OBJ_HUD + 15}', f'#define OBJ_HOOK {OBJ_HUD + 17}', f'#define OBJ_CHAIN {OBJ_HUD + 18}',
-              f'#define OBJ_ORB {OBJ_HUD + 19}', f'#define OBJ_REFL {OBJ_HUD + 20}', f'#define OBJ_FEATHER {OBJ_HUD + 21}', f'#define OBJ_RING {OBJ_HUD + 22}', f'#define OBJ_SEED {OBJ_HUD + 23}', f'#define OBJ_RAIN {OBJ_HUD + 24}', f'#define OBJ_SNOW {OBJ_HUD + 25}', f'#define HUD_SLASH {OBJ_HUD + 26}', f'#define HUD_BOBBER {OBJ_HUD + 27}',
+              f'#define OBJ_ORB {OBJ_HUD + 19}', f'#define OBJ_REFL {OBJ_HUD + 20}', f'#define OBJ_FEATHER {OBJ_HUD + 21}', f'#define OBJ_RING {OBJ_HUD + 22}', f'#define OBJ_SEED {OBJ_HUD + 23}', f'#define OBJ_RAIN {OBJ_HUD + 24}', f'#define OBJ_SNOW {OBJ_HUD + 25}', f'#define HUD_SLASH {OBJ_HUD + 26}', f'#define HUD_BOBBER {OBJ_HUD + 27}', f'#define OBJ_PART {OBJ_HUD + 28}', '#define OBJ_DOG 128', '#define OBJ_GATOR 136', '#define OBJ_FLY 142', '#define OBJ_PAINT 143',
               f'#define ENEMY_TYPES {len(ENEMY_TYPES)}',
               '/* ' + ' '.join(f'{i}={t}' for i, t in enumerate(ENEMY_TYPES)) + ' */',
               f'static const u8 enemyHp[{len(ENEMY_TYPES)}] = {{{", ".join(map(str, ENEMY_HP))}}};',
-              f'static const u16 enemyTile[{len(ENEMY_TYPES)}] = {{{", ".join(str(obj_tile_of_frame(OBJ_ENEMY, f)) for f in ENEMY_FRAME_OF)}}};',
-              f'static const u8 enemyPal[{len(ENEMY_TYPES)}] = {{{", ".join(str(5 + ewhich[f]) for f in ENEMY_FRAME_OF)}}};',
-              f'#define BAT_TILE2 {obj_tile_of_frame(OBJ_ENEMY, 6)}',
+              f'static const u16 enemyTile[{len(ENEMY_TYPES)}] = {{{", ".join(str(obj_tile_of_frame(OBJ_ENEMY, 2 * t)) for t in range(len(ENEMY_TYPES)))}}};   /* frame a; frame b is +2 */',
+              f'static const u8 enemyPal[{len(ENEMY_TYPES)}] = {{{", ".join(str(5 + ewhich[2 * t]) for t in range(len(ENEMY_TYPES)))}}};',
               f'static const u16 paddleTile[16] = {{{", ".join(str(obj_tile_of_frame(OBJ_PADDLE, a)) for a in range(16))}}};',
               f'static const s16 paddleOx[16] = {{{", ".join(map(str, pad_ox))}}};',
               f'static const s16 paddleOy[16] = {{{", ".join(map(str, pad_oy))}}};']
@@ -651,10 +1303,72 @@ def convert_bosses(exp):
     return blobs, pals, defs
 
 
+def convert_boss_bg(exp):
+    """Stage 13e: each boss at 96x96 (Scale2x of its 48x48 frames), drawn on BG2. Per boss: its distinct 8x8 tiles
+    (loaded into the map's tile cache when the room loads) and, per frame, 144 bytes (12x12 tiles, row by row): 0 for
+    empty, else the tile's number from 1. Colours are the boss's sprite palette, loaded as BG palette 7."""
+    d = os.path.join(exp, 'combat')
+    out = []
+    for name in BOSSES:
+        im = Image.open(os.path.join(d, f'{name}.png')).convert('RGBA')
+        nframes = im.width // 48
+        pal = sorted({c15(p) for p in im.getdata() if p[3]})
+        big = scale2x_rgba(im)
+        seen, chr_, mp = {}, [], bytearray()
+        for f in range(nframes):
+            for ty in range(12):
+                for tx in range(12):
+                    idx = tuple(pal.index(c15(p)) + 1 if p[3] else 0
+                                for p in (big.getpixel((f * 96 + tx * 8 + x, ty * 8 + y)) for y in range(8) for x in range(8)))
+                    if not any(idx): mp.append(0); continue
+                    if idx not in seen:
+                        seen[idx] = len(chr_) + 1
+                        chr_.append(tile4bpp(list(idx)))
+                    mp.append(seen[idx])
+        if len(chr_) > 200: raise SystemExit(f'{name}: {len(chr_)} BG tiles')
+        out.append((b''.join(chr_), bytes(mp), len(chr_)))
+    return out
+
+
 # ---------- Stage 9: town life ----------
 # Cars, the Pulse bus and pigeons load into the boss area (cell 32 on) on outdoor maps, which never have a boss.
 TOWN_CELLS = {'car': 0, 'bus': 6, 'sit': 9, 'fly': 10, 'tap': 12, 'melon': 13, 'lure': 14, 'trash': 15, 'flag': 16, 'bang': 18, 'camera': 19}
 TOWN_N = 20   # car colour c at 2c; bus 3 cells; fly 2 frames; flag 2 colours; then challenge tokens and the '!'
+
+
+def remap4bpp(blob, m):
+    """4bpp tiles with colour indices swapped by m."""
+    out = bytearray(blob)
+    for t in range(len(blob) // 32):
+        b = blob[t * 32:t * 32 + 32]
+        idx = []
+        for y in range(8):
+            for x in range(8):
+                bit = 7 - x
+                v = ((b[y * 2] >> bit) & 1) | (((b[y * 2 + 1] >> bit) & 1) << 1) | (((b[16 + y * 2] >> bit) & 1) << 2) | (((b[16 + y * 2 + 1] >> bit) & 1) << 3)
+                idx.append(m.get(v, v))
+        out[t * 32:t * 32 + 32] = tile4bpp(idx)
+    return bytes(out)
+
+
+def scale2x_rgba(im):
+    """Scale2x keeping transparency (transparent pixels go through as a key colour)."""
+    key = (255, 0, 254)
+    rgb = Image.new('RGB', im.size, key)
+    rgb.paste(im.convert('RGB'), mask=im.split()[3].point(lambda a: 255 if a > 96 else 0))
+    big = scale2x(rgb)
+    out = big.convert('RGBA')
+    px = out.load()
+    for y in range(out.size[1]):
+        for x in range(out.size[0]):
+            if px[x, y][:3] == key: px[x, y] = (0, 0, 0, 0)
+    return out
+
+
+# Stage 13c: cars and the bus at 32 px tall (Scale2x), each 16x16 cell of the old art now four. The boss area holds
+# 32 cells, so a map loads one of two sheets: A, two car colours (cells 0-15); B, one car colour (0-7) and the bus
+# (8-19). The pigeons, tokens, flags and '!' (town cells 9-19) sit at cells 20-30 in both.
+TOWN2_OTHER = 20
 
 
 def convert_town(exp, tok_pal={}):
@@ -664,21 +1378,47 @@ def convert_town(exp, tok_pal={}):
     im.paste(im0, (0, 0)); im.paste(tok, (16 * 12, 0))
     pal = TOWN_PAL   # palette 7 (set by convert_combat), so night and weather tint them
     first = obj_tile_of_frame(0, BOSS_FIRST_CELL)
-    sheet = [bytes(32)] * 128
-    for c in range(TOWN_N):
-        t = obj_tile_of_frame(0, BOSS_FIRST_CELL + c)
+
+    def put(sheet, v, cell_im, palk):
+        t = obj_tile_of_frame(0, BOSS_FIRST_CELL + v)
         for qx, qy in ((0, 0), (1, 0), (0, 1), (1, 1)):
             idx = []
             for y in range(8):
                 for x in range(8):
-                    p_ = im.getpixel((c * 16 + qx * 8 + x, qy * 8 + y))
-                    idx.append(nearest(c15(p_), tok_pal.get(c, pal)) + 1 if p_[3] > 96 else 0)
+                    p_ = cell_im.getpixel((qx * 8 + x, qy * 8 + y))
+                    idx.append(nearest(c15(p_), tok_pal.get(palk, pal)) + 1 if p_[3] > 96 else 0)
             sheet[t - first + qy * 16 + qx] = tile4bpp(idx)
-    used = obj_tile_of_frame(0, BOSS_FIRST_CELL + TOWN_N - 1) - first + 18
+
+    # stage 14: the vehicles are drawn at 32 px (tools/art/vehicles.py), not the web game's cells through Scale2x
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'art'))
+    import vehicles
+    vart = vehicles.sheet()
+    VX = {0: 0, 2: 64, 6: 128}   # first town cell -> x in the vehicle sheet (red car, the cab, the bus)
+
+    def vehicle(sheet, v0, cells):   # cells: town cells left to right; each becomes 4 VRAM cells (piece p: v0 + 4p + q)
+        big = vart.crop((VX[cells[0]], 0, VX[cells[0]] + 32 * len(cells), 32))
+        for i in range(len(cells)):
+            for q, (qx, qy) in enumerate(((0, 0), (1, 0), (0, 1), (1, 1))):
+                put(sheet, v0 + i * 4 + q, big.crop((i * 32 + qx * 16, qy * 16, i * 32 + qx * 16 + 16, qy * 16 + 16)), -1)
+
+    sheets = []
+    for kind in 'AB':
+        sheet = [bytes(32)] * 128
+        vehicle(sheet, 0, [0, 1])                      # car colour 0
+        if kind == 'A': vehicle(sheet, 8, [2, 3])      # car colour 1
+        else: vehicle(sheet, 8, [6, 7, 8])             # the bus
+        for c in range(9, TOWN_N):
+            put(sheet, TOWN2_OTHER + c - 9, im.crop((c * 16, 0, c * 16 + 16, 16)), c)
+        used = obj_tile_of_frame(0, BOSS_FIRST_CELL + TOWN2_OTHER + TOWN_N - 10) - first + 18
+        sheets.append(b''.join(sheet[:used]))
+    vt = lambda v: 256 + obj_tile_of_frame(0, BOSS_FIRST_CELL + v)
+    tiles = [vt(TOWN2_OTHER + c - 9) if c >= 9 else 0 for c in range(TOWN_N)]
     defs = [f'#define TOWN_{n.upper()} {c}' for n, c in TOWN_CELLS.items()]
-    defs.append('static const u16 townTile[%d] = {%s};  /* OBJ tile of each town cell */'
-                % (TOWN_N, ', '.join(str(256 + obj_tile_of_frame(0, BOSS_FIRST_CELL + c)) for c in range(TOWN_N))))
-    return b''.join(sheet[:used]), defs
+    defs.append('static const u16 townTile[%d] = {%s};  /* OBJ tile of each town cell (cars: see carTile) */'
+                % (TOWN_N, ', '.join(map(str, tiles))))
+    defs.append('static const u16 carTile[20] = {%s};  /* stage 13c: OBJ tile of each 32 px vehicle\'s quarter (piece p, quarter q at 4p + q; car colour c at 8c, the bus at 8) */'
+                % ', '.join(str(vt(v)) for v in range(20)))
+    return sheets, defs
 
 
 def town_tables(maps):
@@ -932,7 +1672,7 @@ def convert_races(exp, out, asm, hdr):
 
 # ---------- Stage 4: shops ----------
 SHOP_NAME, SHOP_LOCK, SHOP_HEAD, SHOP_ITEM = 21, 9, 26, 36
-ONCE, REPEAT, LOCKED, NEEDS = 0, 1, 2, 3
+ONCE, REPEAT, LOCKED, NEEDS, SEASON = 0, 1, 2, 3, 4
 EFFECT_NONE, EFFECT_HEART, EFFECT_BALLS, EFFECT_KEGS, EFFECT_GINGER, EFFECT_SATCHEL = 0, 1, 2, 3, 4, 5
 
 
@@ -945,7 +1685,7 @@ def convert_shops(extra):
     for key in order:
         sh = extra['shops'][key]
         offsets[key] = len(blob)
-        head = ascii_text(sh['title'])[:23].encode().ljust(24, b'\0') + bytes((len(sh['items']), 0))
+        head = ascii_text(tr(sh['title']))[:23].encode('latin-1').ljust(24, b'\0') + bytes((len(sh['items']), 0))
         blob += head
         names = [it['name'] for it in sh['items']]
         for it in sh['items']:
@@ -956,25 +1696,29 @@ def convert_shops(extra):
             needs = {'10 Baseballs': (7, EFFECT_BALLS), '4 Powder Kegs': (2, EFFECT_KEGS), 'Ginger Beer': (10, EFFECT_GINGER)}
             if it['name'] in needs:
                 kind, req, lock = NEEDS, needs[it['name']][0], why    # lock text until you have the item
-            if it['name'] == 'Cupcake':
+            if it['name'] in ('Cupcake', 'Rainbow Cookie'):
                 kind, req, lock = REPEAT, names.index('Picnic Basket'), '???'
+            elif it['name'] == 'Hanover Tomato':
+                kind, lock = SEASON, 'SUMMER'      # stage 15d: June to August on the ROM's calendar
             elif why and kind != NEEDS:
                 kind, lock = LOCKED, why           # needs something from a later stage
             msg = it['msg']
             if it['name'] == 'Heart Charm': msg = 'A heart charm! Your hearts grew by one.'
             if it['name'] == 'Landmark Card Pack': msg = 'You got a landmark card!'
-            effect = {'Heart Charm': EFFECT_HEART, 'Big Satchel': EFFECT_SATCHEL, 'Fishing Rod': 6, 'Landmark Card Pack': 7, 'Camera': 8}.get(it['name'], EFFECT_NONE)
+            effect = {'Heart Charm': EFFECT_HEART, 'Big Satchel': EFFECT_SATCHEL, 'Fishing Rod': 6, 'Landmark Card Pack': 7, 'Camera': 8,
+                      # stage 15c: the picnic basket and what goes in it, and what you cook with
+                      'Picnic Basket': 10, 'Cupcake': 11, 'Virginia Ham': 12, 'Bag of Flour': 13, 'Bag of Sugar': 14, 'Rainbow Cookie': 15, 'Hanover Tomato': 16}.get(it['name'], EFFECT_NONE)
             if kind == NEEDS: effect = needs[it['name']][1]
             if not msg: msg = {EFFECT_BALLS: 'Ten baseballs.', EFFECT_KEGS: 'Four powder kegs.', EFFECT_GINGER: 'Your bottle is full of ginger beer.',
                                EFFECT_SATCHEL: 'A big satchel. You can carry more baseballs and kegs now.'}.get(effect, '')
             msg = msg.split(' You have ')[0] or 'Thank you!'
             mo = len(msgs)
             msgs += encode_text(it['name'], [msg])
-            blob += (ascii_text(it['name'])[:SHOP_NAME - 1].encode().ljust(SHOP_NAME, b'\0') +
-                     ascii_text(lock)[:SHOP_LOCK - 1].encode().ljust(SHOP_LOCK, b'\0') +
+            blob += (ascii_text(tr(it['name']))[:SHOP_NAME - 1].encode('latin-1').ljust(SHOP_NAME, b'\0') +
+                     ascii_text(tr(lock) if lock != 'SUMMER' or LANG != 'es' else 'VERANO')[:SHOP_LOCK - 1].encode('latin-1').ljust(SHOP_LOCK, b'\0') +
                      bytes((min(255, it['price']), kind, req, effect, mo & 0xFF, mo >> 8)))
     defs = [f'#define SHOP_HEAD {SHOP_HEAD}', f'#define SHOP_ITEM {SHOP_ITEM}', f'#define SHOP_NAME {SHOP_NAME}',
-            f'#define SHOP_LOCK {SHOP_LOCK}', '#define SHOP_ONCE 0', '#define SHOP_REPEAT 1', '#define SHOP_LOCKED 2', '#define SHOP_NEEDS 3',
+            f'#define SHOP_LOCK {SHOP_LOCK}', '#define SHOP_ONCE 0', '#define SHOP_REPEAT 1', '#define SHOP_LOCKED 2', '#define SHOP_NEEDS 3', '#define SHOP_SEASON 4',
             '#define EFFECT_HEART 1', '#define EFFECT_BALLS 2', '#define EFFECT_KEGS 3', '#define EFFECT_GINGER 4', '#define EFFECT_SATCHEL 5', '#define EFFECT_ROD 6', '#define EFFECT_CARD 7', '#define EFFECT_CAMERA 8', f'#define SHOP_OFS_SHOP {offsets["shop"]}', f'#define SHOP_OFS_MARKET {offsets["market"]}',
             f'#define SHOP_MSGS {len(blob)}', '#define MAX_SHOP_ITEMS 16']
     return bytes(blob + msgs), defs
@@ -985,6 +1729,7 @@ CELL_OPEN, CELL_SOLID, CELL_DOOR, CELL_EXIT, CELL_COUNTER, CELL_BUSH, CELL_POST,
 
 
 def main():
+    global LANG
     exp, root = sys.argv[1], sys.argv[2]
     out = os.path.join(root, 'data')
     os.makedirs(out, exist_ok=True)
@@ -996,11 +1741,13 @@ def main():
     pos = {(m['ax'], m['ay']): i for i, m in enumerate(maps) if m['ow']}
     index_of = {m['id']: i for i, m in enumerate(maps)}
     extra = json.load(open(os.path.join(exp, 'extra.json')))
+    load_es(exp)
     chest_gid = {}
     dungeon_areas = sorted({m['area'] for m in maps if not m['ow'] and sum(1 for q in maps if q['area'] == m['area']) > 1})
     area_id = {a: i + 1 for i, a in enumerate(dungeon_areas)}   # 0 = not a dungeon
     link_flag = {}
     pickup_gid = {}
+    map_anim = {}   # stage 12: map -> (first animated tile, count, frames)
     items_list = GIFT_ITEMS
 
     asm = ['.include "hdr.asm"', '']
@@ -1027,18 +1774,34 @@ def main():
             for c in d['cells']: swaps.append(('alt', c[0], c[1]))
         for c in stairs: swaps.append(('alt', c[0], c[1]))
         for c in braz: swaps.append(('alt', c[0], c[1]))
-        extra_tiles = []
-        if swaps:
-            imgs = {'alt': Image.open(os.path.join(exp, m['altFile'])).convert('RGB'),
-                    'open': Image.open(os.path.join(exp, m['openFile'])).convert('RGB')}
-            for key, cx_, cy_ in swaps:
-                for qy in (0, 1):
-                    for qx in (0, 1):
-                        x0, y0 = cx_ * 16 + qx * 8, cy_ * 16 + qy * 8
-                        extra_tiles.append([c15(imgs[key].getpixel((x0 + x, y0 + y))) for y in range(8) for x in range(8)])
+        # stage 15c: the row house's furniture, cells where the open render (everything bought) differs
+        furn_swaps = []
+        if m['id'] == 'rowhouse:0,0' and m.get('openFile'):
+            b_ = Image.open(os.path.join(exp, m['file'])).convert('RGB'); o_ = Image.open(os.path.join(exp, m['openFile'])).convert('RGB')
+            for item, (x0, y0, x1, y1) in enumerate(FURN_BOX):
+                for cy in range(y0, y1 + 1):
+                    for cx in range(x0, x1 + 1):
+                        box = (cx * 32, cy * 32, cx * 32 + 32, cy * 32 + 32)
+                        if b_.crop(box).tobytes() != o_.crop(box).tobytes():
+                            furn_swaps.append((item, cx, cy, len(swaps))); swaps.append(('open', cx, cy))
+        # Stage 13: the map at double size as metatiles; each swap is a cell's other metatile (8 bytes kept per
+        # swap in the records below, so their layout stays: the metatile number, then six zeros)
+        mfile = os.path.join(exp, m['file'])
+        global MAX_PALS
+        MAX_PALS = 7 if m.get('bossT') in BOSSES else 8   # (stage 13e: a boss room leaves palette 7 to its boss on BG2)
+        mp = convert_map2x(mfile, m['w'], m['h'], swaps,
+                           alt=os.path.join(exp, m['altFile']) if swaps else None,
+                           opened=os.path.join(exp, m['openFile']) if swaps else None,
+                           frames=[mfile[:-4] + f'.f{k}.png' for k in (1, 2, 3)])
         def words(k):
-            return b''.join(bytes((e & 0xFF, e >> 8)) for e in open_entries[k * 4:k * 4 + 4])
-        chr_, tm, pal, nt, npal, open_entries = convert_bg(os.path.join(exp, m['file']), extra_tiles)
+            v = mp['swap_meta'][k]
+            return bytes((v & 0xFF, v >> 8)) + bytes(6)
+        chr_, pal, nt = mp['tiles'], mp['pal'], mp['ntiles']
+        for item, cx, cy, k in furn_swaps:
+            FURN_PATCH.extend([item, cx, cy] + list(words(k)))
+        if m['id'] == 'rowhouse:0,0': FURN_MAP.append(i)
+        tm = mp['meta']
+        anim = mp['anim']
         def cell(ch):
             return CELL_BRAZIER if ch in 'jJ' else CELL_BUSH if ch == 'b' else CELL_COUNTER if ch == 'V' else CELL_POST if ch == '+' else \
                 CELL_LOCK if ch == 'L' else CELL_SPROUT if ch == 'z' else CELL_RIVER if ch == '~' else CELL_WATER if ch == 'w' and ch in solid else CELL_LOW if ch == '_' and ch in solid else CELL_SOLID if ch in solid else CELL_DOOR if ch == 'D' else CELL_EXIT if ch == 'E' else CELL_OPEN
@@ -1050,6 +1813,8 @@ def main():
         chest_texts = [('Treasure', extra['gives'].get(q['item']) or ['You found something!']) for q in chests]
         world[m['id']]['_map'] = i
         wld, npcs, chest_txt, lrefs = build_world(world[m['id']], chest_texts)
+        LANG = 'es'; wle = build_world(world[m['id']], chest_texts)[0]; LANG = 'en'
+        open(os.path.join(out, f'm{i}.wle'), 'wb').write(wle)
         lore_refs_all += [(i, t, l) for t, l in lrefs]
         # Enemies the ROM knows; bosses are handled by the room's boss type.
         ens = [e for e in combat['enemies'][m['id']] if e[0] in ENEMY_TYPES]
@@ -1122,27 +1887,42 @@ def main():
         ochr, opal = convert_npcs(exp, npcs)
         for ext, data in (('chr', chr_), ('map', tm), ('pal', pal), ('col', col), ('wld', wld), ('och', ochr), ('opl', opal), ('ene', ene), ('xtr', xtr)):
             open(os.path.join(out, f'm{i}.{ext}'), 'wb').write(data)
-        size = sum(map(len, (chr_, tm, pal, col, wld, ochr, opal, ene, xtr)))
-        if size > 0x8000: raise SystemExit(f'{m["id"]}: {size} bytes, over one 32 KB bank')
-        asm += [f'.section ".map{i}" superfree',
-                f'm{i}_chr:', f'.incbin "data/m{i}.chr"', f'm{i}_chrend:',
+        size = sum(map(len, (chr_, tm, mp['grid'], pal, col, wld, ochr, opal, ene, xtr)))
+        # a map's tiles fill up to a whole bank by themselves (1,024 tiles is exactly 32 KB): they get their own
+        # section, so the linker can put them in a different bank from the rest of the map
+        if size - len(chr_) > 0x8000: raise SystemExit(f'{m["id"]}: {size - len(chr_)} bytes of map data, over one 32 KB bank')
+        # the tile set in two 32 KB chunks (1,024 tiles each), each a section of its own
+        c0, c1 = chr_[:0x8000], chr_[0x8000:] or bytes(32)
+        open(os.path.join(out, f'm{i}.grd'), 'wb').write(mp['grid'])
+        open(os.path.join(out, f'm{i}.chr'), 'wb').write(c0)
+        open(os.path.join(out, f'm{i}.ch1'), 'wb').write(c1)
+        asm += [f'.section ".map{i}c" superfree', f'm{i}_chr:', f'.incbin "data/m{i}.chr"', '.ends', '',
+                f'.section ".map{i}d" superfree', f'm{i}_ch1:', f'.incbin "data/m{i}.ch1"', '.ends', '',
+                f'.section ".map{i}" superfree',
                 f'm{i}_map:', f'.incbin "data/m{i}.map"',
+                f'm{i}_grid:', f'.incbin "data/m{i}.grd"',
                 f'm{i}_pal:', f'.incbin "data/m{i}.pal"',
                 f'm{i}_col:', f'.incbin "data/m{i}.col"',
                 f'm{i}_wld:', f'.incbin "data/m{i}.wld"',
                 f'm{i}_och:', f'.incbin "data/m{i}.och"',
                 f'm{i}_opl:', f'.incbin "data/m{i}.opl"',
                 f'm{i}_ene:', f'.incbin "data/m{i}.ene"',
-                f'm{i}_xtr:', f'.incbin "data/m{i}.xtr"', '.ends', '']
-        hdr.append(f'extern char m{i}_chr, m{i}_chrend, m{i}_map, m{i}_pal, m{i}_col, m{i}_wld, m{i}_och, m{i}_opl, m{i}_ene, m{i}_xtr;  /* {m["name"]} */')
+                f'm{i}_xtr:', f'.incbin "data/m{i}.xtr"', '.ends', '',
+                f'.section ".map{i}e" superfree', f'm{i}_wle:', f'.incbin "data/m{i}.wle"', '.ends', '']
+        hdr.append(f'extern char m{i}_chr, m{i}_ch1, m{i}_map, m{i}_grid, m{i}_pal, m{i}_col, m{i}_wld, m{i}_och, m{i}_opl, m{i}_ene, m{i}_xtr, m{i}_wle;  /* {m["name"]}: {nt} tiles, {mp["nmeta"]} metatiles */')
+        if anim:
+            open(os.path.join(out, f'm{i}.ani'), 'wb').write(anim[2])
+            asm += [f'.section ".map{i}a" superfree', f'm{i}_ani:', f'.incbin "data/m{i}.ani"', '.db 0', '.ends', '']
+            hdr.append(f'extern char m{i}_ani;  /* {anim[1]} animated tiles from tile id {anim[0]} */')
+        map_anim[i] = anim
         ax, ay = m['ax'], m['ay']
         for k, (dx, dy) in zip('NSEW', ((0, -1), (0, 1), (1, 0), (-1, 0))):
             if m['ow']: nb[k].append(pos.get((ax + dx, ay + dy), 255))
             elif m['area'] in area_id: nb[k].append(index_of.get(f"{m['area']}:{ax + dx},{ay + dy}", 255))
             else: nb[k].append(255)
-        report.append(f'{i:2} {m["id"]:14} {m["name"]:32} tiles {nt:4}  palettes {npal}  npcs {len(npcs)}  bytes {size}')
+        report.append(f'{i:2} {m["id"]:14} {m["name"]:32} tiles {nt:4}  metatiles {mp["nmeta"]:4}  npcs {len(npcs)}  bytes {size}')
 
-    hero_chr, hero_pal = convert_sprite_strip(os.path.join(exp, 'hero.png'))
+    hero_chr, hero_pal, hero_frames = convert_hero32(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'art', 'hero32.png'))
     open(os.path.join(out, 'hero.chr'), 'wb').write(hero_chr)
     open(os.path.join(out, 'hero.pal'), 'wb').write(hero_pal)
     asm += ['.section ".hero" superfree', 'hero_chr:', '.incbin "data/hero.chr"', 'hero_chrend:',
@@ -1233,6 +2013,12 @@ def main():
         sys_texts.append((f'QUIZ{n}', 'Tour Guide', [f'{n} out of 3. Brush up on your journal and try again!']))
     lore = boss_json['lore']
     for k, l in enumerate(lore):
+        # in Spanish, the quiz quotes the first sentence of the story's own Spanish
+        es = ESX_DICT.get(l.get('story') or '')
+        if es:
+            q = es.split('. ')[0].rstrip('.') + '.'
+            if len(q) > 92: q = q[:89].rsplit(' ', 1)[0] + '...'
+            ESX_DICT['"' + l['quote'] + '"'] = '"' + q + '"'
         sys_texts.append((f'LORE{k}', 'Tour Guide', ['Which journal story is this from?', '"' + l['quote'] + '"']))
     # stage 10, part 3: landmark cards, fishing, frogs (web systems.js awardCard, FISH, fishUpdate, frogTick)
     for k, c in enumerate(cards):
@@ -1257,10 +2043,19 @@ def main():
     for k, part in enumerate(['oar', 'pole', 'tiller']):
         gid = [g for key, g in pickup_gid.items() if key.endswith(':' + part)]
         defs.append(f'#define PART_GID{k} {gid[0] if gid else 255}')
+    sys_en, sys_es, blob_es = [], [], bytearray()
     for name, title, pages in sys_texts:
         defs.append(f'#define TXT_{name} {len(blob)}')
+        sys_en.append(len(blob)); sys_es.append(len(blob_es))
         blob += encode_text(title, pages).replace(b'@@@@@@@@', b'\x01')
+        LANG = 'es'; blob_es += encode_text(title, pages).replace(b'@@@@@@@@', b'\x01'); LANG = 'en'
     open(os.path.join(out, 'sys.txt'), 'wb').write(blob)
+    open(os.path.join(out, 'sys_es.txt'), 'wb').write(blob_es)
+    if len(blob_es) > 0x8000: raise SystemExit(f'sys_es.txt is {len(blob_es)} bytes, over one bank')
+    LANG_H.extend([f'#define SYS_TEXTS {len(sys_en)}', f'#define SYS_LEN {len(blob)}',
+             'static const u16 sysEn[%d] = {%s};' % (len(sys_en), ', '.join(map(str, sys_en))),
+             'static const u16 sysEs[%d] = {%s};' % (len(sys_es), ', '.join(map(str, sys_es)))])
+    asm += ['.section ".systextes" superfree', 'sys_es_txt:', '.incbin "data/sys_es.txt"', '.db 0', '.ends', '']
     if len(blob) > 0x8000: raise SystemExit(f'sys.txt is {len(blob)} bytes, over one bank')
     J = lambda a: ', '.join(map(str, a))
     fish = boss_json['fish']
@@ -1290,7 +2085,7 @@ def main():
     lore_index = {l['id']: k for k, l in enumerate(lore)}
     refs = sorted({(mi, t, lore_index[l]) for mi, t, l in lore_refs_all if l in lore_index})
     title = lambda t: ascii_text(t) if len(t) <= 27 else ascii_text(t)[:25] + '..'
-    defs += [f'#define CHAL_COUNT {len(CHAL_IDS)}', f'#define CHAL_QUIZ {CHAL_IDS.index("quiz")}', '#define CH_COLLECT 1', '#define CH_RACE 2', '#define CH_DEFEAT 3', '#define CH_LIGHT 4', '#define CH_TAG 5', '#define CH_QUIZ 6',
+    defs += [f'#define CHAL_COUNT {len(CHAL_IDS)}', f'#define CHAL_QUIZ {CHAL_IDS.index("quiz")}', f'#define CHAL_LAMPS {CHAL_IDS.index("lamps")}', '#define CH_COLLECT 1', '#define CH_RACE 2', '#define CH_DEFEAT 3', '#define CH_LIGHT 4', '#define CH_TAG 5', '#define CH_QUIZ 6',
              f'/* {" ".join(f"{k + 1}={c}" for k, c in enumerate(CHAL_IDS))} (NPC byte 12) */',
              f'static const u8 chalType[{len(CHAL_IDS)}] = {{{J(TYPES[chal_defs[c]["type"]] for c in CHAL_IDS)}}};',
              f'static const u8 chalSecs[{len(CHAL_IDS)}] = {{{J(chal_defs[c]["time"] for c in CHAL_IDS)}}};',
@@ -1311,6 +2106,34 @@ def main():
              f'static const u16 loreTxt[{len(lore)}] = {{{J(f"TXT_LORE{k}" for k in range(len(lore)))}}};',
              'static const char *const loreTitle[%d] = {%s};' % (len(lore), ', '.join('"%s"' % title(l['title']).replace('"', "'") for l in lore))]
     asm += ['.section ".systext" superfree', 'sys_txt:', '.incbin "data/sys.txt"', '.ends', '']
+    defs += [f'#define MAP_ROWHOUSE {FURN_MAP[0] if FURN_MAP else 255}', f'#define FURN_PATCHES {len(FURN_PATCH) // 11}',
+             f'static const u8 furnPatch[{max(11, len(FURN_PATCH))}] = {{{", ".join(map(str, FURN_PATCH or [0] * 11))}}};  /* item (0 rug, 1 fern, 2 tank, 3 piano), tx, ty, 8 bytes of tilemap words */']
+    # stage 15a: the quest log, the journal and the bus map (web extras.js), text in a second bank (jour.txt)
+    jt, jdefs, jblob = travel_texts(lore)
+    LANG = 'es'; _, _, jblob_es = travel_texts(lore); LANG = 'en'
+    jen = [int(d.split()[2]) for d in jdefs if d.startswith('#define TXJ_')]
+    LANG = 'es'
+    _, jdefs_es, _ = travel_texts(lore)
+    LANG = 'en'
+    jes = [int(d.split()[2]) for d in jdefs_es if d.startswith('#define TXJ_')]
+    open(os.path.join(out, 'jour_es.txt'), 'wb').write(jblob_es)
+    asm += ['.section ".jourtextes" superfree', 'jour_es_txt:', '.incbin "data/jour_es.txt"', '.db 0', '.ends', '']
+    LANG_H.extend([f'#define JOUR_TEXTS {len(jen)}', f'#define JOUR_LEN {len(jblob)}',
+                     'static const u16 jourEn[%d] = {%s};' % (len(jen), ', '.join(map(str, jen))),
+                     'static const u16 jourEs[%d] = {%s};' % (len(jes), ', '.join(map(str, jes)))])
+    open(os.path.join(out, 'jour.txt'), 'wb').write(jblob)
+    if len(jblob) > 0x8000: raise SystemExit(f'jour.txt is {len(jblob)} bytes, over one bank')
+    asm += ['.section ".jourtext" superfree', 'jour_txt:', '.incbin "data/jour.txt"', '.db 0', '.ends', '']
+    defs += jdefs + travel_tables(maps, index_of)
+    sec = secret_cells(maps, world)
+    defs += [f'static const u8 owSecX[OW_COUNT] = {{{", ".join(str(c[0]) for c in sec)}}};  /* stage 15c: each neighbourhood\'s hidden stash */',
+             f'static const u8 owSecY[OW_COUNT] = {{{", ".join(str(c[1]) for c in sec)}}};',
+             f'#define SECRET_COUNT {sum(1 for c in sec if c[0] != 255)}', '#define TALK_CURATOR 25', '#define TALK_DOG 20',
+             f'#define MAP_BROAD {index_of["ow:1,0"]}', f'#define MAP_JWARD {index_of["ow:2,0"]}', f'#define MAP_CANAL {index_of["ow:4,1"]}',
+             f'#define MAP_FAN {index_of["ow:1,1"]}', f'#define MAP_SHOCKOE {index_of["ow:3,1"]}', f'#define MAP_CARYTOWN {index_of["ow:0,1"]}', f'#define MAP_BRYAN {index_of["ow:0,-1"]}',
+             'static const u8 paintSpot[6] = {%s};  /* stage 15d: the curator\'s three paintings: map 0 Broad Street / 1 Jackson Ward, tx, ty... as map, tx, ty pairs below */' % ', '.join(map(str, paint_spots(maps, world, index_of))), '#define TALK_SALLY 21', '#define TALK_GATOR 22', '#define TALK_TOMATO 23', '#define TALK_FEST 24',
+             '#define BOSS_MAPS ' + ', '.join(str(index_of[b]) for b in ['quarry:1,0', 'pyramid:1,1', 'poe:1,0', 'carillon:1,0', 'tredegar:0,0', 'conserv:0,0', 'tunnel:0,0']),
+             f'#define MAP_JEFFERSON {index_of["jefferson:0,0"]}', f'#define MAP_BELLE {index_of["ow:2,2"]}', f'#define MAP_TEXAS {index_of["ow:-1,2"]}']
     # The ending (web startRelight and CREDITS): five neighbourhoods, then pages of credits.
     relight = boss_text['relight']
     relight_maps = [index_of[r[0]] for r in relight]
@@ -1334,7 +2157,7 @@ def main():
         pg = pg + ([''] if pg else []) + g
     if pg: pages.append(pg)
     credit_lines = [l for p_ in pages for l in p_ + ['\f']]
-    hdr += ['extern char sys_txt;'] + defs + [
+    hdr += ['extern char sys_txt;', 'extern char jour_txt;'] + defs + [
             # web wantSong(): outdoors 'south' below the river (ay 3) else 'city'; the Tredegar works 'forge';
             # lit interiors 'city'; every other dungeon, cave and museum 'dungeon' (song numbers from tools/mkaudio.py)
             'static const u8 mapSong[MAP_COUNT] = {%s};' % ', '.join(str(
@@ -1359,12 +2182,23 @@ def main():
             'static const u16 pieceTxt[4] = {TXT_PIECE4, TXT_PIECE1, TXT_PIECE2, TXT_PIECE3};  /* by pieces % 4 */', '']
     shops, shop_defs = convert_shops(extra)
     open(os.path.join(out, 'shops.bin'), 'wb').write(shops)
-    asm += ['.section ".shops" superfree', 'shops_bin:', '.incbin "data/shops.bin"', '.ends', '']
-    hdr += ['extern char shops_bin;'] + shop_defs + [f'#define CHEST_COUNT {len(chest_gid)}',
+    LANG = 'es'; shops_es = convert_shops(extra)[0]; LANG = 'en'
+    open(os.path.join(out, 'shops_es.bin'), 'wb').write(shops_es)
+    asm += ['.section ".shops" superfree', 'shops_bin:', '.incbin "data/shops.bin"', '.ends', '',
+            '.section ".shopses" superfree', 'shops_es_bin:', '.incbin "data/shops_es.bin"', '.ends', '']
+    hdr += ['extern char shops_bin, shops_es_bin, sys_es_txt, jour_es_txt;', 'extern u8 lang;'] + shop_defs + [f'#define CHEST_COUNT {len(chest_gid)}',
             '#define CELL_OPEN 0', '#define CELL_SOLID 1', '#define CELL_DOOR 2', '#define CELL_EXIT 3', '#define CELL_COUNTER 4', '#define CELL_BUSH 5', '#define CELL_POST 6', '#define CELL_LOW 7', '#define CELL_LOCK 8', '#define CELL_BRAZIER 9', '#define CELL_RIVER 10', '#define CELL_SPROUT 11', '#define CELL_WATER 12',
             '#define DOOR_OPEN 0', '#define DOOR_KEYSTONES 1', '#define DOOR_CARKEY 2', '#define DOOR_LATER 3', '']
     bblobs, bpals, bdefs = convert_bosses(exp)
+    BOSS_BG = convert_boss_bg(exp)
     for i, (bb, bp) in enumerate(zip(bblobs, bpals)):
+        bgc, bgm, bgn = BOSS_BG[i]
+        open(os.path.join(out, f'bossbg{i + 1}.chr'), 'wb').write(bgc)
+        open(os.path.join(out, f'bossbg{i + 1}.map'), 'wb').write(bgm)
+        asm += [f'.section ".bossbg{i + 1}" superfree', f'bossbg{i + 1}_chr:', f'.incbin "data/bossbg{i + 1}.chr"',
+                f'bossbg{i + 1}_map:', f'.incbin "data/bossbg{i + 1}.map"', '.ends', '']
+        hdr.append(f'extern char bossbg{i + 1}_chr, bossbg{i + 1}_map;')
+        hdr.append(f'#define BOSSBG{i + 1}_N {bgn}')
         open(os.path.join(out, f'boss{i + 1}.chr'), 'wb').write(bb)
         open(os.path.join(out, f'boss{i + 1}.pal'), 'wb').write(bp)
         asm += [f'.section ".boss{i + 1}" superfree', f'boss{i + 1}_chr:', f'.incbin "data/boss{i + 1}.chr"', f'boss{i + 1}_chrend:',
@@ -1380,9 +2214,54 @@ def main():
     open(os.path.join(out, 'combat.pal'), 'wb').write(cpal)
     asm += ['.section ".combat" superfree', 'combat_chr:', '.incbin "data/combat.chr"', 'combat_chrend:',
             'combat_pal:', '.incbin "data/combat.pal"', '.ends', '']
+    open(os.path.join(out, 'paddle2.chr'), 'wb').write(b''.join(PADDLE2))
+    asm += ['.section ".paddle2" superfree', 'paddle2_chr:', '.incbin "data/paddle2.chr"', '.ends', '']
+    # stage 15b: the gold paddle (every pin won): the wood's tan and cream become palette 7's dark gold and gold
+    open(os.path.join(out, 'paddle2g.chr'), 'wb').write(remap4bpp(b''.join(PADDLE2), {8: 7, 11: 10, 14: 13}))
+    asm += ['.section ".paddle2g" superfree', 'paddle2g_chr:', '.incbin "data/paddle2g.chr"', '.ends', '']
+    hdr += ['extern char paddle2_chr, paddle2g_chr;']
+    open(os.path.join(out, 'enemy.chr'), 'wb').write(ENEMY_CHR)
+    asm += ['.section ".enemy" superfree', 'enemy_chr:', '.incbin "data/enemy.chr"', 'enemy_chrend:', '.ends', '']
     import shutil
     shutil.copy(os.path.join(exp, '..', 'items.chr'), os.path.join(out, 'items.chr'))
     shutil.copy(os.path.join(exp, '..', 'block.pal'), os.path.join(out, 'block.pal'))
+    # stage 13d: the push block at 32 px (Scale2x of its 16x16 item cell, tiles 328/329/344/345), rows of four tiles
+    it = open(os.path.join(out, 'items.chr'), 'rb').read()
+    cell = [[0] * 16 for _ in range(16)]
+    for q, t in enumerate((72, 73, 88, 89)):
+        ix_ = untile4bpp(it[t * 32:t * 32 + 32])
+        for y in range(8):
+            for x in range(8): cell[(q >> 1) * 8 + y][(q & 1) * 8 + x] = ix_[y * 8 + x]
+    big = scale2x_idx(cell)
+    open(os.path.join(out, 'block2.chr'), 'wb').write(b''.join(
+        tile4bpp([big[ty_ * 8 + y][tx_ * 8 + x] for y in range(8) for x in range(8)]) for ty_ in range(4) for tx_ in range(4)))
+    asm += ['.section ".block2" superfree', 'block2_chr:', '.incbin "data/block2.chr"', '.ends', '']
+    # stage 13e: the blast at 64 px, two frames (Scale2x of item cells 288-294 and 296-302); each frame 16 cells of
+    # four tiles (TL, TR, BL, BR), row by row, streamed in when it shows
+    def cell_idx(t):
+        rows = [[0] * 16 for _ in range(16)]
+        for q, tt in enumerate((t, t + 1, t + 16, t + 17)):
+            ix_ = untile4bpp(it[(tt - 256) * 32:(tt - 256) * 32 + 32])
+            for y in range(8):
+                for x in range(8): rows[(q >> 1) * 8 + y][(q & 1) * 8 + x] = ix_[y * 8 + x]
+        return rows
+    boom = b''
+    for f in range(2):
+        img = [[0] * 32 for _ in range(32)]
+        for k in range(4):
+            c = cell_idx(288 + (f * 4 + k) * 2)
+            for y in range(16):
+                for x in range(16): img[(k >> 1) * 16 + y][(k & 1) * 16 + x] = c[y][x]
+        big = scale2x_idx(img)
+        for cy in range(4):
+            for cx in range(4):
+                for qy in range(2):
+                    for qx in range(2):
+                        boom += tile4bpp([big[cy * 16 + qy * 8 + y][cx * 16 + qx * 8 + x] for y in range(8) for x in range(8)])
+    open(os.path.join(out, 'boom2.chr'), 'wb').write(boom)
+    asm += ['.section ".boom2" superfree', 'boom2_chr:', '.incbin "data/boom2.chr"', '.ends', '']
+    hdr += ['extern char boom2_chr;']
+    hdr += ['extern char block2_chr;']
     asm += ['.section ".items" superfree', 'items_chr:', '.incbin "data/items.chr"', 'items_chrend:',
             'block_pal:', '.incbin "data/block.pal"', '.ends', '']
     hdr += ['extern char items_chr, items_chrend, block_pal;']
@@ -1399,38 +2278,55 @@ def main():
                     tok_pal[TOWN_CELLS[boss_json_chal[cid]]] = sorted({c15(q) for q in im.getdata() if q[3] > 0})[:15]
                     pal_no = k + 1
         chal_pal.append(pal_no)
-    town_chr, town_defs = convert_town(exp, tok_pal)
+    (town_chr, townb_chr), town_defs = convert_town(exp, tok_pal)
     town_defs.append('static const u8 chalPal[%d] = {%s};  /* the token\'s sprite palette */' % (len(chal_pal), ', '.join(map(str, chal_pal))))
     open(os.path.join(out, 'town.chr'), 'wb').write(town_chr)
-    asm += ['.section ".town" superfree', 'town_chr:', '.incbin "data/town.chr"', 'town_chrend:', '.ends', '']
-    hdr += ['extern char town_chr, town_chrend;'] + town_defs
-    hdr += ['extern char combat_chr, combat_chrend, combat_pal;', ''] + ctables + ['']
+    open(os.path.join(out, 'townb.chr'), 'wb').write(townb_chr)
+    asm += ['.section ".town" superfree', 'town_chr:', '.incbin "data/town.chr"', 'town_chrend:', '.ends', '',
+            '.section ".townb" superfree', 'townb_chr:', '.incbin "data/townb.chr"', 'townb_chrend:', '.ends', '']
+    hdr += ['extern char town_chr, town_chrend, townb_chr, townb_chrend;'] + town_defs
+    hdr += ['extern char combat_chr, combat_chrend, combat_pal, enemy_chr, enemy_chrend;', ''] + ctables + ['']
     font = convert_font(os.path.join(exp, 'font.png'))
     open(os.path.join(out, 'font.chr'), 'wb').write(font)
     asm += ['.section ".font" superfree', 'font_chr:', '.incbin "data/font.chr"', 'font_chrend:', '.ends', '']
     hdr += ['', 'extern char hero_chr, hero_chrend, hero_pal, hero_palend, font_chr, font_chrend;', '',
             f'#define WLD_GRID {WLD_GRID}', f'#define WLD_NNPC {WLD_NNPC}', f'#define WLD_NPCS {WLD_NPCS}',
             f'#define WLD_TOFS {WLD_TOFS}', f'#define MAX_NPCS {MAX_NPCS}', f'#define NPC_REC {NPC_REC}', f'#define BOX_COLS {BOX_COLS}',
-            '#define FONT_WHITE 1  /* tile for char c is FONT_WHITE + c - 32 */', '#define FONT_GOLD 97',
-            '#define FRAME_TL 193', '#define FRAME_T 194', '#define FRAME_TR 195', '#define FRAME_L 196',
-            '#define FRAME_R 197', '#define FRAME_BL 198', '#define FRAME_B 199', '#define FRAME_BR 200',
-            '#define FRAME_MORE 201', '']
+            '#define FONT_WHITE 1  /* tile for char c is FONT_WHITE + c - 32 */', '#define FONT_GOLD (1 + 0x400)  /* the same glyphs on text palette 1 */',
+            '#define FRAME_TL 97', '#define FRAME_T 98', '#define FRAME_TR 99', '#define FRAME_L 100',
+            '#define FRAME_R 101', '#define FRAME_BL 102', '#define FRAME_B 103', '#define FRAME_BR 104',
+            '#define FRAME_MORE 105', '#define TEXT_FILL_BGR %d  /* the fills\' resting colour, for the window gradient */' % int.from_bytes(bgr555(TEXT_FILL), 'little'), '']
     for k in 'NSEW':
         hdr.append(f'static const u8 nb{k}[MAP_COUNT] = {{{", ".join(map(str, nb[k]))}}};')
     hdr += ['', f'#define MAP_START {pos[(1, 1)]}  /* The Fan */', '', '#endif', '']
 
     # One loader per map so the C side never needs a table of far pointers.
     loader = ['/* Generated by tools/snesconv.py. Do not edit. */', '#include <snes.h>', '#include "maps.h"', '',
-              'extern void rcqUpload(u8 *chr, u16 chrSize, u8 *map, u8 *pal, u8 *col, u8 *wld, u8 *och, u8 *opl, u8 *ene, u8 *xtr);', '',
+              'extern void rcqUpload(u8 *ts0, u8 *ts1, u8 *meta, u8 *grid, u8 *pal, u8 *col, u8 *wld, u8 *och, u8 *opl, u8 *ene, u8 *xtr);',
+              'extern void rcqAnim(u8 *frames, u16 first, u16 count);', '',
               'void rcqLoadMap(u8 i)', '{', '    switch (i)', '    {']
     for i in range(len(maps)):
-        loader.append(f'    case {i}: rcqUpload(&m{i}_chr, &m{i}_chrend - &m{i}_chr, &m{i}_map, &m{i}_pal, &m{i}_col, &m{i}_wld, &m{i}_och, &m{i}_opl, &m{i}_ene, &m{i}_xtr); break;')
+        a = map_anim.get(i)
+        an = f'rcqAnim(&m{i}_ani, {a[0]}, {a[1]});' if a else 'rcqAnim(0, 0, 0);'
+        loader.append(f'    case {i}: rcqUpload(&m{i}_chr, &m{i}_ch1, &m{i}_map, &m{i}_grid, &m{i}_pal, &m{i}_col, lang ? &m{i}_wle : &m{i}_wld, &m{i}_och, &m{i}_opl, &m{i}_ene, &m{i}_xtr); {an} break;')
     loader += ['    }', '}', '']
     loader += convert_minis(exp, out, asm, hdr, maps)
 
-    open(os.path.join(root, 'maps.asm'), 'w').write('\n'.join(asm))
+    # An end label is used as a 16-bit address (size = end - start). If the linker puts a section at the very
+    # end of a bank, a label after its last byte is $10000 and the link fails, so every section that ends
+    # in a label gets a pad byte.
+    asm = '\n'.join(asm).split('\n')
+    out = []
+    for k, line in enumerate(asm):
+        if line.strip() == '.ends' and out and out[-1].rstrip().endswith(':'):
+            out.append('.db 0')
+        out.append(line)
+    open(os.path.join(root, 'maps.asm'), 'w').write('\n'.join(out))
     open(os.path.join(root, 'maps.h'), 'w').write('\n'.join(hdr))
     open(os.path.join(root, 'src', 'maploader.c'), 'w').write('\n'.join(loader))
+    n_ui = ui_tables(root)
+    open(os.path.join(root, 'src', 'lang_es.h'), 'w').write('/* Generated by tools/snesconv.py. Do not edit. */\n' + '\n'.join(LANG_H) + '\n')
+    print(f'Spanish: {n_ui} UI strings')
     print('\n'.join(report))
 
 

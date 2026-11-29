@@ -28,6 +28,7 @@ const sb = {
   navigator: {}, location: { protocol: 'file:', hostname: '' }, localStorage: { getItem: () => null, setItem() {} },
 };
 sb.window = sb; vm.createContext(sb);
+if (global.gc) sb.gc = global.gc;
 const VARIANTS = +(process.env.VARIANTS || 0);
 for (const f of files) {
   let src = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -36,22 +37,39 @@ for (const f of files) {
   vm.runInContext(src, sb, { filename: f });
 }
 
+// The SNES edition's own look (tools/export/snes_style.js): shaded ramps in place of the web game's flat tiles.
+if (process.env.SNES_STYLE !== '0') vm.runInContext(fs.readFileSync(path.join(__dirname, 'snes_style.js'), 'utf8'), sb, { filename: 'snes_style.js' });
+// Stage 13b: 32 px cells, ground drawn natively at that size (tools/export/snes_hires.js). renderMap then returns the
+// finished map, landmarks and decor included.
+const HIRES = process.env.SNES_STYLE !== '0' && process.env.HIRES !== '0';
+vm.runInContext('var SNES_VARIANTS=' + VARIANTS, sb);
+if (HIRES) vm.runInContext(fs.readFileSync(path.join(__dirname, 'snes_hires.js'), 'utf8'), sb, { filename: 'snes_hires.js' });
+if (HIRES) vm.runInContext(fs.readFileSync(path.join(__dirname, 'snes_lm32.js'), 'utf8'), sb, { filename: 'snes_lm32.js' });
+vm.runInContext('var ONLY_MAPS=' + JSON.stringify(process.env.ONLY ? process.env.ONLY.split(' ') : null), sb);
+vm.runInContext('var SNES_HIRES=' + (HIRES ? 1 : 0), sb);
+if (process.env.DBG) vm.runInContext('var DBG={}', sb);
+vm.runInContext('var NOFX=' + JSON.stringify(process.env.NOFX || ''), sb);
+vm.runInContext('var OBJONLY=' + JSON.stringify(!!process.env.OBJONLY), sb);
+if (process.env.DBGXY) vm.runInContext('var DBGXY=1', sb);
+
 // Top-level consts (SC, TS, g...) live in the context's shared script scope.
 // Scenes for the SNES port so far: the outdoor maps plus every single-room area (interiors, caves).
 vm.runInContext(`var SNES_AREAN={};for(const id in SC){const a=SC[id].area;SNES_AREAN[a]=(SNES_AREAN[a]||0)+1;}
   var PORT_AREAS=${JSON.stringify((process.env.DUNGEONS || 'tredegar,quarry,pyramid,poe,carillon,conserv,tunnel').split(','))};
   function portScene(s){return s.ow||SNES_AREAN[s.area]==1||PORT_AREAS.includes(s.area);}`, sb);
 vm.runInContext('shadow=()=>{};', sb);   // soft shadows don't survive palette reduction
-const dump = vm.runInContext(`(function(){
-  st=newState();p=newPlayer();   // a fresh game: chests closed, rubble in place
-  const out=[];
-  for(const id in SC){
+vm.runInContext('var HOME_HERE=false,HOME_FURN=false;', sb);
+vm.runInContext(`function dumpOne(id,out){
+  const PNG=c=>c?c.toBuffer('image/png'):null;   // (encoded as we go: holding every map's canvases ran out of memory)
+  {
+    if(ONLY_MAPS&&!ONLY_MAPS.includes(id))return;
     const s=SC[id];
+    HOME_HERE=id=='rowhouse:0,0';HOME_FURN=false;   // stage 15c: the row house's bed and stove; its furniture in the open render
     try{ if(typeof applyDyn==='function') applyDyn(s); }catch(e){}
     s.torches=[];
-    let c; try{ c=renderMap(s,0); const old=g; g=c.getContext('2d');
-      try{drawLandmarks(s,0);}catch(e){} try{drawDecor(s);}catch(e){} g=old; }
-    catch(e){ out.push({id,err:String(e)}); continue; }
+    let c; try{ c=renderMap(s,0); if(!SNES_HIRES){const old=g; g=c.getContext('2d');
+      try{drawLandmarks(s,0);}catch(e){} try{drawDecor(s);}catch(e){} g=old;} }
+    catch(e){ out.push({id,err:String(e)}); return; }
     // Light sources for night and dark rooms (web drawNight/drawLight): wall torches, lit windows, street lamps; pixel centres
     const lights={torches:(s.torches||[]).slice(),wins:Object.values(s.wins||{}).filter(w=>w[2]).map(w=>[w[0]+8,w[1]+9]),
       lamps:(s.lamps||[]).map(([x,y])=>[x*16+8,y*16+4])};
@@ -69,17 +87,19 @@ const dump = vm.runInContext(`(function(){
       sprouts.push({cells:[[x,y]],closed:'z',open:'1',flag});if(br.length)sprouts.push({cells:br,closed:'_',open:'|',flag});}));
     const dynAll=s.dyn.concat(sprouts);
     const dynCells=[];for(const d of dynAll)for(const [x,y] of d.cells)dynCells.push([x,y,d.open]);
-    if((s.chests||[]).length||bushes.length||dynCells.length||s.bossT){
+    if((s.chests||[]).length||bushes.length||dynCells.length||s.bossT||HOME_HERE){
       const keep=s.g.map(r=>r.slice());
-      const paint=()=>{const c=renderMap(s,0),o2=g;g=c.getContext('2d');try{drawLandmarks(s,0);}catch(e){}try{drawDecor(s);}catch(e){}g=o2;return c;};
+      const paint=()=>{const c=renderMap(s,0);if(SNES_HIRES)return c;const o2=g;g=c.getContext('2d');try{drawLandmarks(s,0);}catch(e){}try{drawDecor(s);}catch(e){}g=o2;return c;};
       bushes.forEach(([x,y])=>s.g[y][x]=s.base);dynCells.forEach(([x,y,o])=>s.g[y][x]=o);
       if(s.bossT){s.g[8][7]='E';s.g[8][8]='E';}
       (s.braz||[]).forEach(([x,y])=>s.g[y][x]='J');
       (s.chests||[]).forEach(q=>s.g[q.ty][q.tx]='c');closed=paint();
-      (s.chests||[]).forEach(q=>s.g[q.ty][q.tx]='o');opened=paint();
+      (s.chests||[]).forEach(q=>s.g[q.ty][q.tx]='o');HOME_FURN=HOME_HERE;opened=paint();HOME_FURN=false;
       s.g=keep;}
+    // Stage 12: the animation frames (water, flames, banners), for the tiles the ROM animates
+    const anim=[1,2,3].map(fr=>{try{const a=renderMap(s,fr);if(SNES_HIRES)return a;const o3=g;g=a.getContext('2d');try{drawLandmarks(s,fr);}catch(e){}try{drawDecor(s);}catch(e){}g=o3;return a;}catch(e){return null;}});
     out.push({id,name:s.name||'',area:s.area||'',ow:!!s.ow,port:portScene(s),w:s.w,h:s.h,ax:s.ax,ay:s.ay,
-      grid:s.g.map(r=>Array.isArray(r)?r.join(''):r),canvas:c,opened,closed,
+      grid:s.g.map(r=>Array.isArray(r)?r.join(''):r),canvas:PNG(c),opened:PNG(opened),closed:PNG(closed),anim:anim.map(PNG),
       solve:s.solve||null,bossT:s.bossT||null,entry:!!s.entry,reward:s.reward||null,braz:s.braz||[],lights,lit:!!s.lit,cars:(s.cars||[]).map(c=>({y:c.y,dir:c.dir,kind:c.kind||'car'})),birds:s.birds||[],spots:s.spots||[],murals:s.murals||[],lamps:s.lamps||[],
       pickups:(s.items||[]).filter(it=>['skey','carkey','piece','bib','part'].includes(it.kind)).map(it=>({id:it.id,kind:it.kind,x:it.px||it.tx*16+8,y:it.py||it.ty*16+8})),
       blocks:(s.g0||[]).flatMap((r,y)=>r.map((c,x)=>c=='#'?[x,y]:null).filter(Boolean)),
@@ -88,16 +108,30 @@ const dump = vm.runInContext(`(function(){
       doors:(s.doors||[]).map(d=>({tx:d.tx,ty:d.ty,to:d.to,need:d.need||null,ret:d.ret})),
       chests:(s.chests||[]).map(q=>({id:q.id,tx:q.tx,ty:q.ty,item:q.item,appear:!!q.appear})),bushes});
   }
-  return out;
-})()`, sb);
+}`, sb);
+vm.runInContext('st=newState();p=newPlayer();', sb);   // a fresh game: chests closed, rubble in place
+// stage 15d: the First Friday curator stands on Broad Street in the ROM (it shows her only on Friday nights)
+vm.runInContext("addNpc('ow:1,0',{who:'Curator',hat:FOLKC[3][0],shirt:FOLKC[3][1],talk:'curator'},16,12);", sb);
+const dump = [];
+const mapIds = vm.runInContext('Object.keys(SC)', sb);
+(async () => {
+for (const id of mapIds) {
+  sb.__id = id; sb.__out = dump;
+  vm.runInContext('dumpOne(__id, __out)', sb);
+  // @napi-rs/canvas frees pixel buffers in finalizers that only run when the event loop turns: let it, per map
+  if (global.gc) global.gc();
+  await new Promise(r => setImmediate(r));
+}
+
 
 const index = [];
 for (const m of dump) {
   if (m.err) { console.log('skip', m.id, m.err); continue; }
   const safe = m.id.replace(/[^a-z0-9_-]+/gi, '_');
-  fs.writeFileSync(path.join(OUT, 'maps', safe + '.png'), m.canvas.toBuffer('image/png'));
-  if (m.opened) fs.writeFileSync(path.join(OUT, 'maps', safe + '.open.png'), m.opened.toBuffer('image/png'));
-  if (m.closed) fs.writeFileSync(path.join(OUT, 'maps', safe + '.alt.png'), m.closed.toBuffer('image/png'));
+  fs.writeFileSync(path.join(OUT, 'maps', safe + '.png'), m.canvas);
+  if (m.opened) fs.writeFileSync(path.join(OUT, 'maps', safe + '.open.png'), m.opened);
+  if (m.closed) fs.writeFileSync(path.join(OUT, 'maps', safe + '.alt.png'), m.closed);
+  (m.anim || []).forEach((a, i) => { if (a) fs.writeFileSync(path.join(OUT, 'maps', safe + '.f' + (i + 1) + '.png'), a); });
   const { canvas, opened, closed, ...meta } = m;
   index.push({ ...meta, file: 'maps/' + safe + '.png', openFile: opened ? 'maps/' + safe + '.open.png' : null,
     altFile: closed ? 'maps/' + safe + '.alt.png' : null });
@@ -114,6 +148,7 @@ const strip = createCanvas(16 * hero.length, 16), hx = strip.getContext('2d');
 // (hero strip continues below)
 hero.forEach((c, i) => hx.drawImage(c, i * 16, 16 - c.height));
 fs.writeFileSync(path.join(OUT, 'hero.png'), strip.toBuffer('image/png'));
+if (process.env.DBG && process.env.ONLY) { console.error(JSON.stringify(vm.runInContext('DBG', sb))); process.exit(0); }
 console.log('exported', index.length, 'maps of', dump.length);
 
 // ---------- Stage 2: things to read and people to talk to, per outdoor map ----------
@@ -179,7 +214,10 @@ const world = vm.runInContext(`(function(){
       const MG={ballplayer:'bat',hoops:'hoops',tennis:'tennis',racer:'derby',cyclist:'trail',racedir:'race'}[n0.talk]||null;let mtext=null;
       if(MG){const keep=st;st=newState();st.items.bike=st.items.balls=1;st.ammo.balls=st.cap.balls;st.pins.flies=1;const n=Object.assign({},n0);SAID=null;let r=null;
         try{r=TALK[n.talk](n);if(!r)r=SAID;}catch(e){r=null;}st=keep;mtext=r?pages(r):null;}
-      return {tx:n0.tx,ty:n0.ty,who:n0.who||'',wander:!!n0.wander,chal:n0.chal||null,mini:MG,miniText:mtext,talks,gifts,quest,refill,shop:n0.talk=='shop'?'shop':n0.talk=='grocer'?'market':null,spr:[sp.down.r.c,sp.up.r.c,sp.side.r.c]};
+      return {tx:n0.tx,ty:n0.ty,who:n0.who||'',talk:n0.talk||null,wander:!!n0.wander,chal:n0.chal||null,mini:MG,miniText:mtext,talks,gifts,quest,refill,shop:n0.talk=='shop'?'shop':n0.talk=='grocer'?'market':null,spr:[sp.down.r.c,sp.up.r.c,sp.side.r.c],
+        look:(()=>{let q=0;const key=(n0.who||'')+(n0.hx|0)+','+(n0.hy|0);for(const c of key)q=(q*31+c.charCodeAt(0))>>>0;   // web npcSpr's choices
+          return {hat:n0.hat||['#888888','#666666','#aaaaaa'],shirt:n0.shirt||['#888888','#666666','#aaaaaa'],skin:SKINS[q%4],hair:HAIRS[(q>>>3)%HAIRS.length],
+            pants:["#3c3c54","#5a4a3a","#2e3a5e","#4a4a4a"][(q>>>6)%4],q};})()};
     });
     out[id]={reads,npcs};
   }
@@ -193,7 +231,7 @@ for (const id in world) {
     n.spr.forEach((f, i) => x.drawImage(f, i * 16 + Math.floor((16 - f.width) / 2), 16 - f.height));
     const file = 'npcs/' + safe + '_' + k + '.png';
     fs.writeFileSync(path.join(OUT, file), c.toBuffer('image/png'));
-    return { tx: n.tx, ty: n.ty, who: n.who, wander: n.wander, chal: n.chal, mini: n.mini, miniText: n.miniText, talks: n.talks, gifts: n.gifts, quest: n.quest, refill: n.refill, shop: n.shop, file };
+    return { look: n.look, tx: n.tx, ty: n.ty, who: n.who, talk: n.talk, wander: n.wander, chal: n.chal, mini: n.mini, miniText: n.miniText, talks: n.talks, gifts: n.gifts, quest: n.quest, refill: n.refill, shop: n.shop, file };
   }) };
 }
 fs.writeFileSync(path.join(OUT, 'world.json'), JSON.stringify(worldOut, null, 1));
@@ -251,6 +289,8 @@ const extra = vm.runInContext(`(function(){
   return {gives,shops:{shop:shopOf(SHOP,'CARYTOWN GOODS'),market:shopOf(MARKET,'17TH STREET MARKET')}};
 })()`, sb);
 fs.writeFileSync(path.join(OUT, 'extra.json'), JSON.stringify(extra, null, 1));
+// stage 15e: the Spanish (es.js, es-text.js): exact strings, and patterns for ones with numbers in them
+fs.writeFileSync(path.join(OUT, 'es.json'), JSON.stringify(vm.runInContext('({ES, ESX: typeof ESX != "undefined" ? ESX : {}, ESP: ESP.map(([re, to]) => [re.source, to])})', sb), null, 1));
 // Music and jingles (web music.js SONGS, core.js JING/SECRET, extras.js FANFARE) for tools/mkaudio.py.
 fs.writeFileSync(path.join(OUT, 'music.json'), JSON.stringify(vm.runInContext(`({songs:Object.fromEntries(Object.entries(SONGS).map(([k,s])=>[k,{bpm:s.bpm,lt:s.lt||'square',lv:s.lv||.022,lead:s.lead,bass:s.bass,drum:s.drum}])),
   jing:JING,secret:SECRET,fanfare:FANFARE})`, sb), null, 1));
@@ -378,7 +418,7 @@ const bossArt = vm.runInContext(`(function(){
    const n=base(),y=n.getContext('2d');y.fillStyle='rgba(8,10,24,.82)';y.fillRect(16,20,224,160);y.fillStyle='#f2c14e';y.fillRect(16,20,224,1);out.namebg=n;}
   out.intro=PANELS.map(P=>{const o=st;st=newState();st.name='\x01';let t='';try{t=P.txt();}catch(e){}st=o;return t;});
   out.chal=Object.entries(CHAL).map(([id,d])=>({id,name:d.name,type:d.type,time:d.time||0,ic:d.ic||null,foe:d.foe||null,n:d.n||0,needs:d.needs||null,intro:d.intro}));
-  out.lore=LORE.map(([id,t,s])=>{const sn=s.split('. ')[0];return {id,title:t,quote:sn.length>95?sn.slice(0,92)+'...':sn+'.'};});
+  out.lore=LORE.map(([id,t,s])=>{const sn=s.split('. ')[0];return {id,title:t,story:s,quote:sn.length>95?sn.slice(0,92)+'...':sn+'.'};});
   out.keynames=KEYNAME;
   // heart container pickup (16x16, centre 8,9)
   {const c=mkCanvas(16,16),old=g;g=c.getContext('2d');frame=0;const k={kind:'container',x:8,y:9,life:1e9,t:0};
@@ -442,3 +482,5 @@ const bossArt = vm.runInContext(`(function(){
   const intro = vm.runInContext("(function(){try{return Object.entries(BANNERS||{})}catch(e){return null}})()", sb);
   fs.writeFileSync(path.join(OUT, 'combat', 'boss.json'), JSON.stringify({ text: bossArt.text, keynames: bossArt.keynames, chal: bossArt.chal, lore: bossArt.lore, cards: bossArt.cards, pack: bossArt.pack, bosscard: bossArt.bosscard, fish: bossArt.fish, river: bossArt.river }, null, 1));
 }
+process.on('exit',()=>{ if(process.env.DBG) console.error(JSON.stringify(vm.runInContext('DBG',sb))); });
+})();

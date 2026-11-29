@@ -9,6 +9,12 @@
 /* VRAM layout (word addresses, see game.h): BG1 tiles 0x0000, BG1 map 0x4000 (64x64),
    BG3 font 0x5000, BG3 map 0x5800, sprites 0x6000 (hero 0-31), boss art 0x7000 (tiles 256+). */
 #define VRAM_OBJ_NPC (VRAM_OBJ_CHR + 32 * 16) /* NPCs from tile 32 */
+#define NPC_BYTES (9 * 256)  /* one person's frames */
+u8 *npcChr;              /* the map's people: 9 frames each, 256 bytes a frame */
+u8 npcShown[MAX_NPCS];
+u8 npcPend;               /* a frame waiting for the next VBlank: from npcSrc to npcDst */
+u8 *npcSrc;
+u16 npcDst;
 
 
 #define PRIO 0x2000 /* tilemap priority bit: the box draws over sprites */
@@ -54,14 +60,27 @@ void sprHide(u8 slot)
     oamShown[slot] = 0;
 }
 
+/* what each shown slot was last set to: a sprite that hasn't moved or changed costs no oamSet (stage 12, when the
+   characters went to two sprites each) */
+u16 oamKx[128], oamKt[128];
+u8 oamKy[128], oamKa[128];
+
 void sprPut(u8 slot, u8 large, s16 x, s16 y, u8 prio, u8 flip, u16 tile, u8 pal)
 {
+    u16 xx = x & 0x1FF;
+    u8 yy = y & 0xFF, a = prio | (flip << 2) | (pal << 4);
     if (oamShown[slot] != large + 1)
     {
         oamSetEx(slot * 4, large ? OBJ_LARGE : OBJ_SMALL, OBJ_SHOW);
         oamShown[slot] = large + 1;
     }
-    oamSet(slot * 4, x & 0x1FF, y & 0xFF, prio, flip, 0, tile, pal);
+    else if (oamKx[slot] == xx && oamKy[slot] == yy && oamKt[slot] == tile && oamKa[slot] == a)
+        return;
+    oamKx[slot] = xx;
+    oamKy[slot] = yy;
+    oamKt[slot] = tile;
+    oamKa[slot] = a;
+    oamSet(slot * 4, xx, yy, prio, flip, 0, tile, pal);
 }
 
 /* ---------- the text box ---------- */
@@ -80,6 +99,72 @@ u16 boxMap[BOX_ROWS * 32];
 u8 boxState, boxTop, boxDirty;
 u8 boxLine, boxCol;
 u8 *txt;
+
+/* Stage 12: the window's gradient. While a window is open, HDMA channels 2 and 3 rewrite the two text fills
+   (CGRAM 1 and 5) every other line: Chrono Trigger blue at the top fading to deep navy at the bottom. */
+#define REG_DMAP(c) (*(vuint8 *)(0x4300 + (c) * 16))
+#define REG_BBAD(c) (*(vuint8 *)(0x4301 + (c) * 16))
+#define REG_A1TL(c) (*(vuint8 *)(0x4302 + (c) * 16))
+#define REG_A1TH(c) (*(vuint8 *)(0x4303 + (c) * 16))
+#define REG_A1B(c) (*(vuint8 *)(0x4304 + (c) * 16))
+extern u8 hdmaLight, hdmaText;
+u8 gradA[200], gradB[200];
+u8 gradTop = 255;
+u16 gradAddrA, gradAddrB;
+
+static u16 gi;
+static void gradPut(u8 n, u16 col)
+{
+    gradA[gi] = n; gradA[gi + 1] = 1; gradA[gi + 2] = 1; gradA[gi + 3] = col & 0xFF; gradA[gi + 4] = col >> 8;
+    gradB[gi] = n; gradB[gi + 1] = 5; gradB[gi + 2] = 5; gradB[gi + 3] = col & 0xFF; gradB[gi + 4] = col >> 8;
+    gi += 5;
+}
+
+/* the table for a window starting at screen line `top` (64 lines tall) */
+void gradBuild(u8 top)
+{
+    u8 i, r, g, b, lines = top;
+    gi = 0;
+    while (lines)
+    {
+        i = lines > 127 ? 127 : lines;
+        gradPut(i, TEXT_FILL_BGR);
+        lines -= i;
+    }
+    for (i = 0; i < 32; i++) /* 5-bit channels: (8, 12, 25) at the top to (2, 3, 9) at the bottom */
+    {
+        r = 8 - (i * 6) / 31;
+        g = 12 - (i * 9) / 31;
+        b = 25 - (i * 16) / 31;
+        gradPut(2, r | (g << 5) | ((u16)b << 10));
+    }
+    gradPut(1, TEXT_FILL_BGR);
+    gradA[gi] = 0;
+    gradB[gi] = 0;
+    gradTop = top;
+    gradAddrA = (u16)gradA;
+    gradAddrB = (u16)gradB;
+}
+
+/* main loop: the table follows the window to the top or bottom of the screen */
+void gradTick(void)
+{
+    if (boxState && gradTop != boxTop * 8) gradBuild(boxTop * 8);
+}
+
+/* from rcqVBlank: the channels on while a window is open, off when it closes */
+void textVBlank(void)
+{
+    u8 want = (boxState && gradTop != 255) ? 0x0C : 0;
+    if (want == hdmaText) return;
+    hdmaText = want;
+    if (want)
+    {
+        REG_DMAP(2) = 0x03; REG_BBAD(2) = 0x21; REG_A1TL(2) = gradAddrA & 0xFF; REG_A1TH(2) = gradAddrA >> 8; REG_A1B(2) = 0x7E;
+        REG_DMAP(3) = 0x03; REG_BBAD(3) = 0x21; REG_A1TL(3) = gradAddrB & 0xFF; REG_A1TH(3) = gradAddrB >> 8; REG_A1B(3) = 0x7E;
+    }
+    REG_HDMAEN = hdmaLight | hdmaText;
+}
 
 void boxPut(u8 row, u8 col, u16 tile)
 {
@@ -122,9 +207,9 @@ void openTextAt(u8 *p)
 {
     sfx(SFX_TALK);
     u8 c;
-    txt = p;
+    txt = langText(p);
     /* Keep the hero visible: box at the top when they stand low on screen. */
-    boxTop = (py - camY > 120) ? 0 : 20;
+    boxTop = (SY(py) > 120) ? 0 : 20;
     boxDrawFrame();
     c = 2;
     while (*txt)
@@ -155,8 +240,13 @@ void closeText(void)
     u16 i;
     if (cardReturn)
     {
+        u8 r = cardReturn;
         cardReturn = 0;
-        drawCards();
+        if (r == 2) drawJournal();
+        else if (r == 3) drawQuests();
+        else if (r == 4) drawBus();
+        else if (r == 5) drawAwards();
+        else drawCards();
         return;
     }
     if (shopReturn)
@@ -173,7 +263,7 @@ void closeText(void)
 
 /* ---------- shops (Carytown Goods, the 17th Street Market) ---------- */
 
-void boxText(u8 row, u8 col, u8 *s, u16 font)
+static void boxRaw(u8 row, u8 col, u8 *s, u16 font)
 {
     while (*s && col <= 29)
     {
@@ -183,12 +273,18 @@ void boxText(u8 row, u8 col, u8 *s, u16 font)
     }
 }
 
+void boxText(u8 row, u8 col, u8 *s, u16 font)
+{
+    boxRaw(row, col, (u8 *)uiText((const char *)s), font);
+}
+
 /* text right-aligned so its last letter is at column `right` */
 void boxTextRight(u8 row, u8 right, u8 *s, u16 font)
 {
     u8 n = 0;
+    s = (u8 *)uiText((const char *)s);
     while (s[n]) n++;
-    boxText(row, right + 1 - n, s, font);
+    boxRaw(row, right + 1 - n, s, font);
 }
 
 /* number right-aligned so its last digit is at column `right` */
@@ -213,6 +309,7 @@ u8 shopStatus(u8 j)
     u8 *it = shopItem(j);
     u8 kind = it[SHOP_NAME + SHOP_LOCK + 1], req = it[SHOP_NAME + SHOP_LOCK + 2], e;
     if (kind == SHOP_LOCKED) return 2;
+    if (kind == SHOP_SEASON) return season() == 2 ? 0 : 2; /* stage 15d: summer only */
     if (kind == SHOP_NEEDS)
     {
         if (!hasItem(req)) return 2;
@@ -252,12 +349,12 @@ void drawShop(void)
 void openShop(u8 id)
 {
     shopId = id;
-    shopBase = (u8 *)&shops_bin + (id ? SHOP_OFS_MARKET : SHOP_OFS_SHOP);
+    shopBase = shopsBin() + (id ? SHOP_OFS_MARKET : SHOP_OFS_SHOP);
     shopCount = shopBase[24];
     shopCur = 0;
     shopTop = 0;
     shopReturn = 0;
-    boxTop = (py - camY > 120) ? 0 : 20;
+    boxTop = (SY(py) > 120) ? 0 : 20;
     drawShop();
 }
 
@@ -310,9 +407,16 @@ void shopBuy(void)
         hasCamera = 1;
         if (!eqItem) eqItem = ITEM_CAMERA;
         break;
+    case 10: foodN[0]++; break; /* stage 15c: the basket comes with a cupcake */
+    case 11: foodN[0]++; break;
+    case 12: ingr[0]++; break;
+    case 13: ingr[1]++; break;
+    case 14: ingr[2]++; break;
+    case 15: foodN[3]++; break;
+    case 16: ingr[3]++; break;
     }
     mo = it[SHOP_NAME + SHOP_LOCK + 4] | (it[SHOP_NAME + SHOP_LOCK + 5] << 8);
-    openTextAt((u8 *)&shops_bin + SHOP_MSGS + mo);
+    openTextAt(shopsBin() + SHOP_MSGS + mo);
 }
 
 void updateShop(u16 pressed)
@@ -396,6 +500,8 @@ void updateAsk(u16 pressed)
     }
     else if (pressed & KEY_A)
         askChoose(askCur);
+    else if ((pressed & KEY_B) && askKind >= ASK_DOG)
+        askChoose(255);
     else if ((pressed & KEY_B) && askKind != ASK_QUIZ)
         askChoose(1); /* not now */
 }
@@ -427,6 +533,26 @@ void updateText(u16 pressed)
         updateMenu(pressed);
         return;
     }
+    if (boxState == 9) /* stage 15a: the quest log, the journal, the bus map */
+    {
+        updateQuests(pressed);
+        return;
+    }
+    if (boxState == 10)
+    {
+        updateJournal(pressed);
+        return;
+    }
+    if (boxState == 11)
+    {
+        updateBus(pressed);
+        return;
+    }
+    if (boxState == 12) /* stage 15d */
+    {
+        updateAwards(pressed);
+        return;
+    }
     if (boxState == BOX_TYPING)
     {
         typeChars((pressed & KEY_A) ? 255 : 1); /* A finishes the page at once */
@@ -454,19 +580,27 @@ void updateText(u16 pressed)
     }
 }
 
-/* Call right after WaitForVBlank: copy the box rows to VRAM. */
+/* Call right after WaitForVBlank (or in forced blank): copy the box rows to VRAM. */
 void flushText(void)
 {
-    u8 k;
-    for (k = 0; k < patchCount; k++)
-    {
-        dmaCopyVram((u8 *)&patchWords[k][0], patchAddr[k], 4);
-        dmaCopyVram((u8 *)&patchWords[k][2], patchAddr[k] + 32, 4);
-    }
-    patchCount = 0;
     if (!boxDirty)
         return;
     dmaCopyVram((u8 *)boxMap, VRAM_BG3_MAP + boxTop * 32, BOX_ROWS * 32 * 2);
+    boxDirty = 0;
+}
+
+/* stage 15: the game loop's copy comes after every other VBlank job, and when those were busy (the map streaming in)
+   it could run past the end of VBlank and lose the lower rows. Now it goes in halves, each only while VBlank lasts;
+   whatever misses goes next frame. (Copying earlier in VBlank pushed the palettes past its end instead.) */
+#define REG_HVBJOY (*(vuint8 *)0x4212)
+void flushTextVB(void)
+{
+    if (!boxDirty)
+        return;
+    if (!(REG_HVBJOY & 0x80)) return;
+    dmaCopyVram((u8 *)boxMap, VRAM_BG3_MAP + boxTop * 32, BOX_ROWS * 16 * 2);
+    if (!(REG_HVBJOY & 0x80)) return; /* the second half next frame (boxDirty stays set: the first goes again too) */
+    dmaCopyVram((u8 *)boxMap + BOX_ROWS * 16 * 2, VRAM_BG3_MAP + boxTop * 32 + BOX_ROWS * 16, BOX_ROWS * 16 * 2);
     boxDirty = 0;
 }
 
@@ -483,20 +617,12 @@ u8 *chestRec(u8 k)
     return chests + 1 + k * 23;
 }
 
-/* Queue a 2x2 tile change for 16px cell (tx, ty); w points at 4 little-endian words.
-   now = 1 during forced blank: a full queue is written out at once instead of dropping changes. */
+/* A cell changes to another of its metatiles (stage 13): w points at the metatile's number (the converter keeps
+   8 bytes a swap, so the records' layout didn't change). The stream copies its tiles when the cell is loaded. */
 void queuePatch(u8 tx, u8 ty, u8 *w, u8 now)
 {
-    u8 i;
-    if (patchCount >= MAX_PATCH)
-    {
-        if (!now) return;
-        flushText();
-    }
-    for (i = 0; i < 4; i++)
-        patchWords[patchCount][i] = w[i * 2] | (w[i * 2 + 1] << 8);
-    patchAddr[patchCount] = cellAddr(tx * 2, ty * 2); /* the row below is +32 words */
-    patchCount++;
+    (void)now;
+    streamCell(tx, ty, w[0] | (w[1] << 8));
 }
 
 /* Queue (or, during forced blank, write now) the opened-chest tiles for chest k. */
@@ -517,6 +643,7 @@ void cutAt(s16 x, s16 y)
     ty = y >> 4;
     if (colRam[ty * COL_STRIDE + tx] != CELL_BUSH) return;
     colRam[ty * COL_STRIDE + tx] = 0;
+    burst(tx * 16 + 8, ty * 16 + 8, 8, FX_LEAF); /* stage 15b: leaves */
     for (k = 0; k < bushes[0]; k++)
     {
         b = bushes + 1 + k * 10;
@@ -531,15 +658,25 @@ void cutAt(s16 x, s16 y)
     else if (r < 3) dropKind(tx * 16 + 8, ty * 16 + 8, 2);
 }
 
-void rcqUpload(u8 *chr, u16 chrSize, u8 *map, u8 *pal, u8 *col, u8 *w, u8 *och, u8 *opl, u8 *ene, u8 *xtr)
+void rcqUpload(u8 *ts0, u8 *ts1, u8 *meta, u8 *grid, u8 *pal, u8 *col, u8 *w, u8 *och, u8 *opl, u8 *ene, u8 *xtr)
 {
     u8 k, gid;
     u16 n;
     u8 *rec;
-    dmaCopyVram(chr, VRAM_BG1_CHR, chrSize);
-    dmaCopyVram(map, VRAM_BG1_MAP, 64 * 64 * 2);
+    /* stage 13: the map streams (src/stream.c); the camera's first view is loaded by updateCamera */
+    streamInit(ts0, ts1, meta, grid, xtr[0], xtr[1]);
     dmaCopyCGram(pal, 0, 8 * 16 * 2);
-    dmaCopyVram(och, VRAM_OBJ_NPC, 16 * 6 * 32);
+    /* stage 12: people are 16x32 and streamed like the hero; here, while the screen is off, each one's first frame */
+    /* the enemies, two frames each (stage 12): OBJ tiles 64-127, which the minigames borrow, so with every map */
+    dmaCopyVram(&enemy_chr, VRAM_OBJ_CHR + 64 * 16, (&enemy_chrend - &enemy_chr));
+    npcChr = och;
+    for (k = 0; k < MAX_NPCS; k++)
+    {
+        dmaCopyVram(och + k * NPC_BYTES, VRAM_OBJ_NPC + k * 4 * 16, 128);
+        dmaCopyVram(och + k * NPC_BYTES + 128, VRAM_OBJ_NPC + (16 + k * 4) * 16, 128);
+        npcShown[k] = 0;
+    }
+    npcPend = 0;
     dmaCopyCGram(opl, 128 + 16, MAX_NPCS * 16 * 2);
     colGrid = col;
     wld = w;
@@ -579,19 +716,11 @@ void rcqUpload(u8 *chr, u16 chrSize, u8 *map, u8 *pal, u8 *col, u8 *w, u8 *och, 
     combatLoad(ene);
     dungeonLoad();
     lifeLoad();
+    homeLoad(); /* stage 15c */
+    calendarLoad(); /* stage 15d */
 }
 
-u8 solidAt(s16 x, s16 y)
-{
-    s16 tx, ty;
-    if (x < 0 || y < 0 || x >= MAP_PX_W || y >= MAP_PX_H)
-        return 0; /* off-map: handled as a map exit */
-    tx = x >> 4;
-    ty = y >> 4;
-    tx = colGrid[ty * COL_STRIDE + tx];
-    if (tx == CELL_RIVER) return !hasKayak; /* the kayak paddles the James */
-    return tx == CELL_SOLID || tx == CELL_COUNTER || tx == CELL_BUSH || tx == CELL_POST || tx == CELL_LOW || tx == CELL_WATER || tx == CELL_LOCK || tx == CELL_BRAZIER || tx == CELL_SPROUT;
-}
+/* solidAt: src/collide.asm (stage 13e) */
 
 u8 blocked(s16 x, s16 y)
 {
@@ -601,8 +730,8 @@ u8 blocked(s16 x, s16 y)
     if (solidAt(x - HALF, y + HALF)) return 1;
     if (solidAt(x + HALF, y + HALF)) return 1;
     /* push blocks */
-    if (blockAtCell((x - HALF) >> 4, (y - HALF) >> 4) != 255 || blockAtCell((x + HALF) >> 4, (y - HALF) >> 4) != 255 ||
-        blockAtCell((x - HALF) >> 4, (y + HALF) >> 4) != 255 || blockAtCell((x + HALF) >> 4, (y + HALF) >> 4) != 255)
+    if (blkN && (blockAtCell((x - HALF) >> 4, (y - HALF) >> 4) != 255 || blockAtCell((x + HALF) >> 4, (y - HALF) >> 4) != 255 ||
+        blockAtCell((x - HALF) >> 4, (y + HALF) >> 4) != 255 || blockAtCell((x + HALF) >> 4, (y + HALF) >> 4) != 255))
         return 1;
     for (k = 0; k < npcCount; k++)
         if (ABS(x - npcX[k]) < 12 && ABS(y - npcY[k]) < 12)
@@ -628,44 +757,65 @@ void settle(void)
                 }
 }
 
+/* Stage 13: the screen shows the map at double size, so the camera (in the game's 16 px-cell pixels) spans
+   half the screen: 128 x 112. The stream loads its edges, and sets the scroll in VBlank. */
 void updateCamera(void)
 {
-    camX = px - SCREEN_W / 2;
-    camY = py - SCREEN_H / 2;
+    camX = px - SCREEN_W / 4;
+    camY = py - SCREEN_H / 4;
+    if (camX > MAP_PX_W - SCREEN_W / 2) camX = MAP_PX_W - SCREEN_W / 2;
+    if (camY > MAP_PX_H - SCREEN_H / 2) camY = MAP_PX_H - SCREEN_H / 2;
     if (camX < 0) camX = 0;
     if (camY < 0) camY = 0;
-    if (camX > MAP_PX_W - SCREEN_W) camX = MAP_PX_W - SCREEN_W;
-    if (camY > MAP_PX_H - SCREEN_H) camY = MAP_PX_H - SCREEN_H;
-    /* rooms smaller than the screen sit in the middle (the area around them is blank tile 0) */
-    if (MAP_PX_W < SCREEN_W) camX = -(SCREEN_W - MAP_PX_W) / 2;
-    if (MAP_PX_H < SCREEN_H) camY = -(SCREEN_H - MAP_PX_H) / 2;
-    bgSetScroll(0, camX, camY);
+    if (!sLive) streamFull();
+    else streamUpdate();
 }
+
+static const u8 walkFrame[4] = {0, 1, 0, 2}; /* stand, step, stand, the other step */
+
+/* Stage 12: each person on the map has a 16x32 slot in VRAM (OBJ tiles 32+4k and 48+4k) holding the frame on
+   show. A changed frame waits its turn: one person's frame is copied a VBlank, by npcVBlank. */
+void npcVBlank(void)
+{
+    if (!npcPend) return;
+    dmaCopyVram(npcSrc, npcDst, 128);
+    dmaCopyVram(npcSrc + 128, npcDst + 16 * 16, 128);
+    npcPend = 0;
+}
+
+extern s8 npcVx[], npcVy[];
 
 void drawNpcs(void)
 {
-    u8 k, f, idx, flip;
-    u16 id;
+    u8 k, f, flip;
     s16 sx, sy;
     for (k = 0; k < MAX_NPCS; k++)
     {
-        id = (OAM_NPCS + k) * 4;
         if (k >= npcCount)
         {
-            sprHide((id) >> 2);
+            sprHide(OAM_NPCS + k);
+            sprHide(OAM_NPCTOP + k);
             continue;
         }
-        sx = npcX[k] - camX - 8;
-        sy = npcY[k] - camY - 10;
-        if (sx < -16 || sx > SCREEN_W || sy < -16 || sy > SCREEN_H)
+        sx = SX(npcX[k]) - 8;
+        sy = SY(npcY[k]) - 2; /* (stage 13: feet on the cell's bottom edge) */
+        if (sx < -16 || sx > SCREEN_W || sy < -16 || sy > SCREEN_H + 16)
         {
-            sprHide((id) >> 2);
+            sprHide(OAM_NPCS + k);
+            sprHide(OAM_NPCTOP + k);
             continue;
         }
-        f = npcDir[k] == 0 ? 0 : npcDir[k] == 1 ? 1 : 2;
+        f = npcDir[k] == 0 ? 0 : npcDir[k] == 1 ? 3 : 6;
+        if ((npcVx[k] || npcVy[k]) && !boxState) f += walkFrame[(frameCount >> 3) & 3];
+        if (f != npcShown[k] && !npcPend)
+        {
+            npcShown[k] = f;
+            npcSrc = npcChr + k * NPC_BYTES + (u16)f * 256;
+            npcDst = VRAM_OBJ_NPC + k * 4 * 16;
+            npcPend = 1;
+        }
         flip = npcDir[k] == 2;
-        idx = k * 3 + f;
-        sprPut((id) >> 2, 1, sx, sy, 2, flip, 32 + (idx >> 3) * 32 + (idx & 7) * 2, k + 1);
+        sprPair(OAM_NPCTOP + k, OAM_NPCS + k, sx, sy, 32 + k * 4, (flip << 6) | (2 << 4) | ((k + 1) << 1));
     }
 }
 
@@ -682,6 +832,8 @@ void enterMap(u8 i)
     lastCell = 0xFFFF;
     dash = 0;
     curMap = i;
+    fxReset();
+    if (owIdx[i] != 255) roomFlags[i] |= ROOM_SEEN; /* stage 15a: the bus can take you back */
     rcqLoadMap(i);
     settle();
     updateCamera();
@@ -700,24 +852,96 @@ void enterMap(u8 i)
     dungeonEntered();
 }
 
+/* Stage 12: the hero is 16x32, two 16x16 sprites (the head in OAM_HEROTOP). Only the frame on show is in VRAM,
+   OBJ tiles 0-3 and 16-19: when it changes, heroVBlank copies the new one from ROM at the start of the next VBlank. */
+u8 heroShown, heroPend;
+u8 *heroSrc;
+
+void heroFrame(u8 f)
+{
+    if (f == heroShown) return;
+    heroShown = f;
+    heroSrc = (u8 *)&hero_chr + (u16)f * 256;
+    heroPend = 1;
+}
+
+/* Stage 12: animated tiles (water, flames). The converter puts a map's animated tiles last in its tile set and
+   their four frames in ROM; every ANIM_RATE frames the next frame is copied over them, 32 tiles a VBlank. */
+#define ANIM_RATE 10
+#define ANIM_CHUNK 32
+u8 *animData;
+u16 animFirst, animCount, animDone;
+u8 animFrame, animTimer, animPend;
+u8 *animSrc;
+u16 animDst, animLen;
+
+void rcqAnim(u8 *frames, u16 first, u16 count)
+{
+    animData = frames;
+    animFirst = streamPin(first, count); /* stage 13: the animated tiles' own VRAM slots, at the top */
+    roomVisual();                        /* stage 15c: the room's changes, on the fresh grid */
+    bossBgLoad();                        /* stage 13e: a boss's tiles take cache slots too */
+    animCount = count;
+    animDone = count; /* frame 0 came with the map */
+    animFrame = animTimer = animPend = 0;
+}
+
+/* off while the background holds something else (minigames, the album, the title) */
+void animStop(void)
+{
+    animCount = 0;
+    animPend = 0;
+    streamStop();
+}
+
+void animTick(void)
+{
+    u16 n;
+    if (!animCount || animPend) return;
+    if (animDone >= animCount)
+    {
+        if (++animTimer < ANIM_RATE) return;
+        animTimer = 0;
+        animFrame = (animFrame + 1) & 3;
+        animDone = 0;
+    }
+    n = animCount - animDone;
+    if (n > ANIM_CHUNK) n = ANIM_CHUNK;
+    animSrc = animData + ((u16)animFrame * animCount + animDone) * 32;
+    animDst = VRAM_BG1_CHR + (animFirst + animDone) * 16;
+    animLen = n * 32;
+    animDone += n;
+    animPend = 1;
+}
+
+void animVBlank(void)
+{
+    if (!animPend) return;
+    dmaCopyVram(animSrc, animDst, animLen);
+    animPend = 0;
+}
+
+/* from rcqVBlank (only scalars and pointers here: the data bank is not ours) */
+void heroVBlank(void)
+{
+    if (!heroPend) return;
+    dmaCopyVram(heroSrc, VRAM_OBJ_CHR, 128);
+    dmaCopyVram(heroSrc + 128, VRAM_OBJ_CHR + 16 * 16, 128);
+    heroPend = 0;
+}
+
 void drawHero(void)
 {
-    u16 tile;
-    u8 flip = 0;
-    u8 f = (step >> 3) & 1;
-    if (heroDir == 0) tile = 0 + f * 2;
-    else if (heroDir == 1) tile = 4 + f * 2;
-    else
-    {
-        tile = 8 + f * 2;
-        if (heroDir == 2) flip = 1; /* the side frames face right */
-    }
+    u8 flip = heroDir == 2; /* the side frames face right */
+    if (atk || spin) heroFrame(9 + (heroDir == 0 ? 0 : heroDir == 1 ? 1 : 2)); /* stage 15b: the swing poses */
+    else heroFrame((heroDir == 0 ? 0 : heroDir == 1 ? 3 : 6) + walkFrame[(step >> 3) & 3]);
     if (inv & 4)
     {
-        sprHide((OAM_HERO * 4) >> 2); /* blink while invincible */
+        sprHide(OAM_HERO); /* blink while invincible */
+        sprHide(OAM_HEROTOP);
         return;
     }
-    sprPut((OAM_HERO * 4) >> 2, 1, (px - camX - 8), (py - camY - 10), 3, flip, tile, 0);
+    sprPair(OAM_HEROTOP, OAM_HERO, SX(px) - 8, SY(py) - 2, 0, (flip << 6) | (3 << 4));
 }
 
 /* Walking off an edge moves to the neighboring neighborhood, if there is one. */
@@ -766,6 +990,7 @@ u8 interact(void)
         fx = px + (fx - px) * 30 / 14;
         fy = py + (fy - py) * 30 / 14;
     }
+    if (homeInteract(fx, fy)) return 1; /* stage 15c: the bed, the stove, the mail, the shelf, the piano */
     for (k = 0; k < npcCount; k++)
         if (ABS(fx - npcX[k]) < 13 && ABS(fy - npcY[k]) < 13)
         {
@@ -776,6 +1001,7 @@ u8 interact(void)
                 openShop(rec[5] - 1);
                 return 1;
             }
+            if (rec[8] >= 20 && rec[8] != 255 && specialTalk(rec)) return 1; /* stage 15c */
             /* the bateau: the river historian, once you bring the oar, the pole and the tiller */
             if (rec[8] == 7)
             {
@@ -996,8 +1222,32 @@ void checkCells(void)
 }
 
 /* After "The fog takes you...": wake by the fountain in Capitol Square (web: 7,8 facing left). */
+/* stage 15d: everything that's progress back to a new game's (New Game+), as at power-on */
+void resetProgress(void)
+{
+    u8 i;
+    retMap = 255;
+    for (i = 0; i < sizeof(chestOpen); i++) chestOpen[i] = 0;
+    for (i = 0; i < MAX_SHOP_ITEMS; i++)
+    {
+        shopOwned[0][i] = 0;
+        shopOwned[1][i] = 0;
+    }
+    lightInit();
+    weatherInit();
+    combatInit();
+    dungeonInit();
+    gearInit();
+    playMin = 0;
+}
+
 void respawn(void)
 {
+    if (rushOn)
+    {
+        rushDied(); /* stage 15d */
+        return;
+    }
     dying = 0;
     hp = hpMax;
     inv = 60;
@@ -1018,6 +1268,7 @@ void respawn(void)
 }
 
 void rcqClearRam(void);
+extern u8 snes_mouse, snes_sscope;
 int main(void)
 {
     u16 pad, pressed, i;
@@ -1036,7 +1287,10 @@ int main(void)
     bgSetDisable(1);
 
     /* 8x8 small sprites for the HUD and pickups, 16x16 large for everyone else */
-    oamInitGfxSet(&hero_chr, (&hero_chrend - &hero_chr), &hero_pal, (&hero_palend - &hero_pal), 0, VRAM_OBJ_CHR, OBJ_SIZE8_L16);
+    /* the hero's first frame goes in with his palette; heroFrame streams the rest */
+    oamInitGfxSet(&hero_chr, 128, &hero_pal, (&hero_palend - &hero_pal), 0, VRAM_OBJ_CHR, OBJ_SIZE8_L16);
+    heroShown = 255;
+    heroPend = 0;
     for (i = 0; i < 128; i++)
     {
         oamShown[i] = 1;
@@ -1089,6 +1343,7 @@ int main(void)
 
     /* the title screen: continue a saved game, or name a new hero */
     saveInit();
+    langLoad();
     nmiSet(rcqNmi); /* every VBlank: catch taps in long frames */
     padSeen = 0;
     cont = runTitle();
@@ -1103,6 +1358,7 @@ int main(void)
         px = MAP_PX_W / 2; /* the middle of the Fan */
         py = MAP_PX_H / 2;
     }
+    if (owIdx[curMap] != 255) roomFlags[curMap] |= ROOM_SEEN;
     rcqLoadMap(curMap);
     settle();
     updateCamera();
@@ -1127,6 +1383,8 @@ int main(void)
     {
         frameCount++;
         playTick();
+        animTick();
+        gradTick();
         /* new presses since our last look (not padsDown, which only holds a press for one frame:
            when a busy frame runs long, that press would be lost) */
         pad = padsCurrent(0);
@@ -1176,7 +1434,7 @@ int main(void)
             /* 1.5 px per frame like the web game's walk; slower while charging a spin */
             spd = (frameCount & 1) ? 2 : 1;
             if (charging) spd = (frameCount % 5) ? 1 : 0;
-            if (riding) spd = 2;
+            if (riding || zoomT) spd = 2; /* (stage 15c: a cupcake's spring) */
             updDash();
             updBalls();
             if (!heroBusy() && !dying)
@@ -1217,8 +1475,15 @@ int main(void)
         hudDraw();
         lightFrame();
         weatherFrame();
+        fxTick();
+        homeTick();
+        tipTick(pad, pressed);
+        tipShow();
+        rushTick();
+        awardTick();
+        toastVB();
         WaitForVBlank();
-        flushText();
+        flushTextVB();
     }
     return 0;
 }
