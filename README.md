@@ -2,6 +2,17 @@
 
 [![build ROM](https://github.com/doodersrage/river-city-quest-snes/actions/workflows/build.yml/badge.svg)](https://github.com/doodersrage/river-city-quest-snes/actions/workflows/build.yml)
 
+![The box: the Richmond Vampire rises over the city as the hero and the dog look on](boxart/front.png)
+
+## About
+
+One autumn night, a cold fog rolls off the James River and Richmond's gas lamps start going out. Something has woken up in
+the old railroad tunnel under Church Hill. Grab your kayak paddle, find four keystones, and face the **Richmond Vampire**.
+
+River City Quest is a Zelda-style adventure for the **Super Nintendo**, set in Richmond, Virginia. Explore 24 neighborhoods
+with real landmarks, read the stories on their markers, solve seven dungeons and fight seven bosses. There are day and night,
+weather, fishing, minigames and 14 neighborhood challenges. A second player can join in as your dog, and you can play in English or Spanish.
+
 A port of [River City Quest](https://github.com/doodersrage/river-city-quest), the Zelda-style adventure set in Richmond, Virginia, to a real SNES ROM.
 
 **Download:** the newest build is always on the [latest release](https://github.com/doodersrage/river-city-quest-snes/releases/tag/latest) as `RiverCityQuest.sfc`.
@@ -11,44 +22,39 @@ Open it in any SNES emulator (Snes9x, bsnes, Mesen, RetroArch; Snes9x EX+ on And
 [to print and fold](manual/RiverCityQuest-Manual-Booklet.pdf) (letter paper, both sides, flipped on the short edge, at 100% size).
 It's made from the game's own art by `tools/manual/build.py`.
 
-| | |
-|---|---|
-| ![The title screen](screenshots/title.png) | ![Naming your hero](screenshots/name-entry.png) |
-| ![The opening](screenshots/opening.png) | ![Continuing a saved game](screenshots/continue.png) |
-| ![A photo of the Byrd Theatre](screenshots/camera.png) | ![The photo album](screenshots/photo-album.png) |
-| ![Fishing in Byrd Park](screenshots/fishing.png) | ![A landmark card](screenshots/landmark-card.png) |
-| ![The Capital Trail time trial](screenshots/capital-trail.png) | ![The Richmond Raceway dash](screenshots/raceway.png) |
-| ![Batting practice](screenshots/batting.png) | ![A city pin](screenshots/city-pin.png) |
-| ![Tennis at the Ashe Center](screenshots/tennis.png) | ![Rams free throws in the Siegel Center](screenshots/free-throws.png) |
-| ![Stone House pinball](screenshots/pinball.png) | ![The Libby Hill soapbox derby](screenshots/soapbox-derby.png) |
-| ![Melon Roundup in Carytown](screenshots/melon-roundup.png) | ![Racing the bus on Broad Street](screenshots/catch-the-bus.png) |
-| ![The Tour Guide's history quiz](screenshots/history-quiz.png) | ![A city pin](screenshots/city-pin.png) |
-| ![The Pulse bus on Broad Street, and a car waiting for you](screenshots/broad-street-bus.png) | ![A pigeon takes off](screenshots/pigeon.png) |
-| ![A bateau part on the island off Ancarrow's Landing](screenshots/bateau-part.png) | ![The river historian](screenshots/bateau.png) |
-| ![Night in the Fan](screenshots/night.png) | ![A dark room in the Tredegar works](screenshots/dark-room.png) |
-| ![Rain](screenshots/rain.png) | ![Snow](screenshots/snow.png) |
-| ![The lamps come back on](screenshots/lamps-come-back-on.png) | ![The credits](screenshots/credits.png) |
-| ![The Richmond Vampire and its bats](screenshots/richmond-vampire.png) | ![The Flooded Siding](screenshots/flooded-siding.png) |
-| ![The item menu](screenshots/item-menu.png) | ![Restocking at Carytown Goods](screenshots/shop-gear.png) |
-| ![The Titan Arum blooms](screenshots/arum-blooms.png) | ![A vine bridge in the Orchid Room](screenshots/vine-bridge.png) |
-| ![The Bronze Bell slams down](screenshots/bronze-bell.png) | ![The Bell beaten](screenshots/bell-beaten.png) |
-| ![Push blocks in the Bell Loft](screenshots/bell-loft.png) | ![A heart piece](screenshots/heart-piece.png) |
-| ![The Gold-Bug](screenshots/gold-bug.png) | ![The Raven beaten](screenshots/raven-beaten.png) |
-| The Gold-Bug fetching the key from the island | The Raven beaten: the Brick Keystone |
-| ![The Hall of Lamps](screenshots/hall-of-lamps.png) | ![The Wraith](screenshots/wraith.png) |
-| Every brazier lit in the Hall of Lamps | The Wraith, solid after its own orb hits it |
-| ![Old Snapper](screenshots/quarry-pond.png) | ![Old Snapper beaten](screenshots/old-snapper-beaten.png) |
-| Old Snapper wakes in the Quarry Pond | Beaten: the Granite Keystone and a heart container |
-| ![The Iron Foreman](screenshots/iron-foreman.png) | ![The Foreman beaten](screenshots/foreman-beaten.png) |
-| The Iron Foreman in Tredegar's Furnace Hall | Beaten: stairs and a heart container |
-| ![Carytown Goods](screenshots/shop.png) | ![Your row house](screenshots/row-house.png) |
-| Buying a heart charm at Carytown Goods | Your row house in the Fan |
-| ![Fighting a squirrel](screenshots/fight.png) | ![Spin attack](screenshots/spin.png) |
-| The paddle against a squirrel in the Fan | Hold A, let go: spin attack |
-| ![Reading a marker](screenshots/reading.png) | ![Talking to the Runner](screenshots/talking.png) |
-| Reading the Arthur Ashe marker in the Fan | Talking to the Runner |
-| ![The Fan](screenshots/the-fan.png) | ![Hollywood Cemetery](screenshots/hollywood-cemetery.png) |
-| The Fan, where you start | Walk south into Hollywood Cemetery |
+**Box art:** the [front](boxart/front.png), the [back](boxart/back.png), and [all six sides to print](boxart/RiverCityQuest-BoxArt.pdf)
+(letter paper, at 100% size; the box is 7 x 5 x 1.125 inches, so measure yours first). It's drawn by `tools/boxart/build.py`.
+
+A fan-made homebrew game, not made, licensed or endorsed by Nintendo, or by the Richmond places, teams and businesses in it.
+
+## Pictures
+
+### Explore Richmond
+
+| | | |
+|---|---|---|
+| ![The Byrd Theatre in Carytown](screenshots/byrd-theatre.png)<br>The Byrd Theatre in Carytown | ![An old painted sign on Broad Street](screenshots/dry-goods.png)<br>An old painted sign on Broad Street | ![St. John's Church on Church Hill](screenshots/st-johns-church.png)<br>St. John's Church on Church Hill |
+| ![The Carillon in Byrd Park](screenshots/carillon.png)<br>The Carillon in Byrd Park | ![The power plant ruins on Belle Isle](screenshots/belle-isle.png)<br>The power plant ruins on Belle Isle | ![The stage on Brown's Island](screenshots/browns-island.png)<br>The stage on Brown's Island |
+| ![The Diamond, home of the Flying Squirrels](screenshots/the-diamond.png)<br>The Diamond, home of the Flying Squirrels | ![The Pyramid in Hollywood Cemetery](screenshots/pyramid.png)<br>The Pyramid in Hollywood Cemetery | ![The Pulse bus on Broad Street](screenshots/broad-street.png)<br>The Pulse bus on Broad Street |
+| ![Broad Street at night](screenshots/night.png)<br>Broad Street at night | ![Snow at the Capitol](screenshots/snow.png)<br>Snow at the Capitol | ![Rain at the art museum](screenshots/rain.png)<br>Rain at the art museum |
+
+### Dungeons and bosses
+
+| | | |
+|---|---|---|
+| ![The Iron Foreman](screenshots/iron-foreman.png)<br>The Iron Foreman | ![Old Snapper](screenshots/old-snapper.png)<br>Old Snapper | ![The Raven](screenshots/raven.png)<br>The Raven |
+| ![The Bronze Bell](screenshots/bronze-bell.png)<br>The Bronze Bell | ![The Titan Arum in bloom](screenshots/titan-arum.png)<br>The Titan Arum in bloom | ![The Richmond Vampire](screenshots/richmond-vampire.png)<br>The Richmond Vampire |
+| ![Sending the Gold-Bug for a key](screenshots/gold-bug.png)<br>Sending the Gold-Bug for a key | ![A vine bridge in the Conservatory](screenshots/vine-bridge.png)<br>A vine bridge in the Conservatory | ![The spin attack](screenshots/spin.png)<br>The spin attack |
+
+### Around town
+
+| | | |
+|---|---|---|
+| ![The bus map](screenshots/bus-map.png)<br>The bus map | ![The bus ride, in Mode 7](screenshots/bus-ride.png)<br>The bus ride, in Mode 7 | ![Reading a marker](screenshots/reading.png)<br>Reading a marker |
+| ![The item menu](screenshots/item-menu.png)<br>The item menu | ![Shopping at Carytown Goods](screenshots/shop.png)<br>Shopping at Carytown Goods | ![Your row house, and your dog](screenshots/row-house.png)<br>Your row house, and your dog |
+| ![Fishing in Byrd Park](screenshots/fishing.png)<br>Fishing in Byrd Park | ![Batting practice](screenshots/batting.png)<br>Batting practice | ![Free throws](screenshots/free-throws.png)<br>Free throws |
+| ![The soapbox derby](screenshots/soapbox-derby.png)<br>The soapbox derby | ![The Raceway dash](screenshots/raceway.png)<br>The Raceway dash | ![Pinball](screenshots/pinball.png)<br>Pinball |
+| ![The title screen](screenshots/title.png)<br>The title screen | ![The title screen in Spanish](screenshots/spanish.png)<br>The title screen in Spanish |   |
 
 ## What works so far
 
