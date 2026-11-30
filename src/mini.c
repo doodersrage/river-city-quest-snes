@@ -810,6 +810,7 @@ void runAlbum(void)
     setBrightness(0);
     closeText();
     flushText();
+    gradOff(); /* before the album's colours */
     for (k = 0; k < 128; k++) sprHide(k);
     dmaCopyVram(&album_chr, VRAM_BG1_CHR, (&album_chrend - &album_chr));
     dmaCopyCGram(&album_pal, 0, 8 * 16 * 2);
@@ -978,6 +979,7 @@ void runMini(u8 k)
     setBrightness(0);
     closeText();
     flushText(); /* the question box off BG3 */
+    gradOff();   /* before the game's colours */
     for (i = 0; i < 128; i++) sprHide(i);
     if (k >= MINI_DERBY && k != MINI_PIN) rcqLoadRace(k - MINI_DERBY);
     else rcqLoadMini(k - 1);
