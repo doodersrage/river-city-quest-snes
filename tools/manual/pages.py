@@ -376,7 +376,6 @@ In the list, choose an award and press {k('A')} to see how to earn it.</p></div>
  ("A stop won't let you ride there", "Walk there once first."),
  ("B or Y does nothing", 'Press START and choose an item for it. Some items only work in certain places.'),
  ("Controller 2 does nothing", 'Adopt a dog first, then press START on Controller 2.'),
- ("Colors look wrong after a boss", "This is a known bug. Go somewhere new so the game saves, then turn the power off and on."),
  ("Your saved game is missing", "Flash cartridge? Check that the save file's name matches the game's.")])}''')
 
     page("Hero's Log", f'''<h2>KEYSTONES AND ADVENTURES</h2><div class="check">{''.join(f'<div>{x}</div>' for x in ('Granite Keystone', 'Iron Keystone', 'Brick Keystone', 'Bronze Keystone', 'Tredegar Iron Works', 'The Conservatory', 'The bateau rebuilt', 'The Church Hill Tunnel'))}</div>

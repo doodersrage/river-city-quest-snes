@@ -1513,6 +1513,8 @@ close_box()
 travel(lab, N('Arthur Ashe Boulevard'), close_box)
 coins = lab.ram('coins', 2)
 def tennis(f):
+    global coins
+    if not f: coins = lab.ram('coins', 2)   # (not before: a coin can turn up on the way to the coach)
     if lab.ram('mgRet') >= 5 or not lab.ram('mgBallOn') or lab.ram('mgBallUp'):
         lab.run(None, 1); return
     bx, by, x = lab.ram('mgBx', 2, True) >> 6, lab.ram('mgBy', 2, True) >> 6, lab.ram('mgHx', 2, True) >> 4
