@@ -158,6 +158,15 @@ void textVBlank(void)
     REG_HDMAEN = hdmaLight | hdmaText | hdmaWater;
 }
 
+/* Stage 22c: off at once, for a screen about to load its colours. Its HDMA runs with the screen off too, and it moves
+   CGRAM's address in the middle of a palette's DMA: the rest of the palette lands in the wrong places. (Leave the
+   mask at 0 as well, so textVBlank doesn't put the light's channels back over a minigame or the album.) */
+void gradOff(void)
+{
+    hdmaText = 0;
+    REG_HDMAEN = 0;
+}
+
 void boxPut(u8 row, u8 col, u16 tile)
 {
     boxMap[row * 32 + col] = tile | PRIO;

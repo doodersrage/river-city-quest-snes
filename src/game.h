@@ -420,6 +420,7 @@ void heroVBlank(void);
 void npcVBlank(void);
 void animVBlank(void);
 void textVBlank(void);
+void gradOff(void);
 void animStop(void);
 void rcqAnim(u8 *frames, u16 first, u16 count);
 /* stage 13: the streamed map (src/stream.c) */

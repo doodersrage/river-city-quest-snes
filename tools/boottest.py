@@ -1489,6 +1489,10 @@ def play_mini(k, step, limit=4000):
     if not lab.ram('miniOn'): return False
     for f in range(limit):
         if not lab.ram('miniOn'): break
+        if f == 120:   # (it has loaded and faded in)
+            g = lab.ram('mgKind')
+            obj, bg = lab.colour_errors(f'race{g - 4}' if 4 <= g <= 6 else f'mini{g - 1}')
+            check(not obj and not bg, f"stage 22c: minigame {g}'s colours are right ({obj} of the sprites', {bg} of the picture's wrong)")
         step(f)
     for w in range(300):   # (back to the street: a map load, then the result)
         if w >= 70 and lab.ram('boxState'): break
@@ -1643,6 +1647,8 @@ for _ in range(16):
     lab.press('DOWN', 4)
 lab.press('A', 60)
 lab.screenshot(f'{out}/76-photo-album.png')
+_obj, _bg = lab.colour_errors('album')
+check(not _obj and not _bg, f"stage 22c: the album's colours are right ({_obj} of the sprites', {_bg} of the pictures' wrong)")
 check(lab.ram('miniOn') and 98 in items, 'START, then Photo Album: every landmark, the ones you have taken in colour')
 lab.press('B', 60); close_box()
 check(not lab.ram('miniOn') and lab.map == N('Carytown'), 'B closes the album')
