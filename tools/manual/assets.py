@@ -116,17 +116,28 @@ def font(out):
 
     def glyph(t):
         pen = TTGlyphPen(None)
-        for y in range(8):
-            a, b = (raw[t * 16 + y * 2], raw[t * 16 + y * 2 + 1])
-            run = None
-            for x in range(9):
-                on = x < 8 and (a >> (7 - x) & 1) + 2 * (b >> (7 - x) & 1) == LIT
-                if on and run is None:
-                    run = x
-                if not on and run is not None:
-                    x0, x1, y0, y1 = run * px, x * px, (6 - y) * px, (7 - y) * px
-                    pen.moveTo((x0, y0)); pen.lineTo((x0, y1)); pen.lineTo((x1, y1)); pen.lineTo((x1, y0)); pen.closePath()
-                    run = None
+
+        def lit(x, y):
+            return (x < 8 and y < 8 and
+                    (raw[t * 16 + y * 2] >> (7 - x) & 1) + 2 * (raw[t * 16 + y * 2 + 1] >> (7 - x) & 1) == LIT)
+
+        def box(x0, y0, x1, y1):
+            x0, x1, y0, y1 = x0 * px, x1 * px, (7 - y1) * px, (7 - y0) * px
+            pen.moveTo((x0, y0)); pen.lineTo((x0, y1)); pen.lineTo((x1, y1)); pen.lineTo((x1, y0)); pen.closePath()
+        # the rows, then the columns over them: rows alone only touch, and a hairline shows between them
+        for across in (True, False):
+            for j in range(8):
+                run = None
+                for i in range(9):
+                    on = lit(i, j) if across else lit(j, i)
+                    if on and run is None:
+                        run = i
+                    if not on and run is not None:
+                        if across:
+                            box(run, j, i, j + 1)
+                        elif i - run > 1:
+                            box(j, run, j + 1, i)
+                        run = None
         return pen.glyph()
     # which of the colours is the letter itself: the one lit most in 'H'
     n = {}
