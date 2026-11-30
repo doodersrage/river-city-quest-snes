@@ -1631,7 +1631,7 @@ for _ in range(30):
     lab.run(None, 1)
 check(lab.ram('miniOn') and lab.ram('coins', 2) == coins - 1, f"in goes the coin ({coins} -> {lab.ram('coins', 2)})")
 flips = 0
-for f in range(8000):
+for f in range(30000):                   # (a good game goes past 8,000)
     if not lab.ram('miniOn'): break
     if f == 400: lab.screenshot(f'{out}/70-pinball.png')
     x, y, vy = lab.ram('pbX', 2, True) >> 6, lab.ram('pbY', 2, True) >> 6, lab.ram('pbVY', 2, True)
