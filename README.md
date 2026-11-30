@@ -7,6 +7,10 @@ A port of [River City Quest](https://github.com/doodersrage/river-city-quest), t
 **Download:** the newest build is always on the [latest release](https://github.com/doodersrage/river-city-quest-snes/releases/tag/latest) as `RiverCityQuest.sfc`.
 Open it in any SNES emulator (Snes9x, bsnes, Mesen, RetroArch; Snes9x EX+ on Android), or copy it to a flash cart to play on real hardware.
 
+**Manual:** a 28-page instruction booklet, [to read on screen](manual/RiverCityQuest-Manual.pdf) or
+[to print and fold](manual/RiverCityQuest-Manual-Booklet.pdf) (letter paper, both sides, flipped on the short edge, at 100% size).
+It's made from the game's own art by `tools/manual/build.py`.
+
 | | |
 |---|---|
 | ![The title screen](screenshots/title.png) | ![Naming your hero](screenshots/name-entry.png) |
