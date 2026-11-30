@@ -250,6 +250,15 @@ A bonus dungeon of about six rooms: valves raise and lower the water, the dance 
 - **Play test:** a check for each of the five that were fixed. All five fail on the ROM from before, and nothing else does.
 - Worth a look: blocks that go up and down may open other ways through the block puzzles, or be pushed where they can't be got back. Coming back into a room puts its blocks where they started, or on their switches if it's solved (blocksLoad), so that isn't for good. Not checked room by room: whether a block can shut the hero in.
 
+## Stage 22c: the colours that went wrong in boss rooms (branch stage22c)
+
+- **The bug:** a green coin, a green face, blue or red bricks, text too dark to read. It began in boss rooms. The sprites' colours stayed wrong until the power was turned off, since palettes 5-7 are only loaded then. In the repo's pictures since stage 15; found when the manual's pictures were chosen.
+- **The cause:** the window's gradient is HDMA to CGRAM, and textVBlank switched it on last in VBlank, with no check of the time. HDMA sets its channels up at the top of the picture; switched on after that, they run on what their counters held, and here that meant stray colours anywhere in CGRAM. Measured on a ROM that kept the scanline: of 118 times it came on, 103 were in VBlank and none changed a sprite colour; 15 were late (lines 0-5, all in boss rooms, where VBlank is fullest) and 13 did.
+- **Fixed:** textVBlank comes before the copies, and only switches the channels on from line 225 to 254; otherwise it's the next frame. Not vbFits, which says yes to anything while the screen's off: HDMA runs then too.
+- **Measured after:** every frame of a whole play test, no change in the sprites' palettes. A window waits 2 or 3 frames for its gradient in boss rooms, 1 to 3 elsewhere.
+- **Play test:** `colour_errors()` checks CGRAM (the sprites' palettes 5-7, the room's 0-6) after every boss and before the power goes off, and that an open window has its gradient. On the ROM without the fix those eight colour checks fail (25 to 45 of a boss room's colours were wrong) and nothing else does.
+- The light's channels (4 and 5) can still come on late: they only set the light's window, so at worst a frame of it would be wrong.
+
 ## Stage 23: the Pump Hall, the Pump House's first room (branch stage23, waiting for the console)
 
 **Not for main yet:** the way in is a line in the START menu outdoors, "Pump House (test)" (MENU_PUMP in src/gear.c, pumpEnter in src/pump.c). Take it out, and make the real way in, first.
@@ -259,4 +268,3 @@ A bonus dungeon of about six rooms: valves raise and lower the water, the dance 
 - **The water (src/pump.c)** is BG2 on the sub screen, half of it added to BG1; sprites and the raft aren't blended. Window 1 keeps it to the basin's columns. Its map repeats every 256 px down the room too, and it was on the far walls (every check passed; the screenshots showed it), so HDMA 1 has the sub screen on only for the basin's lines. HDMA 6 is the ripple: indirect, seven entries that share 32 values, so that's all the CPU writes; both tables are double-buffered and swap together with the scroll. lightVBlank clears the colour math, so it calls waterRegs after.
 - **Measured (emulator):** 60 pictures a second filling, full, and walking (2 of 1,188 frames missed), and no wrong map tile in any.
 - **For the boss:** BG2 and palette 7 are the water's here and the bosses' in their rooms, so the Pump Engine can't be drawn on BG2 with the water up.
-
