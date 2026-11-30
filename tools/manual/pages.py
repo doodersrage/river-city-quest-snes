@@ -385,9 +385,11 @@ In the list, choose an award and press {k('A')} to see how to earn it.</p></div>
 <h2>BEST SCORES</h2>
 <div class="lines" style="font-size:8pt">{''.join(f'<div style="display:flex;align-items:flex-end;padding-bottom:2px">{x}</div>' for x in ('Soapbox Derby', 'Capital Trail', 'Raceway Dash', 'Pinball', 'Boss Rush'))}</div>''')
 
-    page('Notes', '<div class="lines">' + '<div></div>' * 15 + f'''</div>
+    page('Notes', '<div class="lines">' + '<div></div>' * 13 + f'''</div>
 <h2>CREDITS</h2><p>Made by <b>doodersrage</b> with Claude, and based on the <i>River City Quest</i> web game.
-Built with PVSnesLib.</p>
+Built with <b>PVSnesLib</b> by Alekmaul and contributors.</p>
+<p>Sound driver: <b>SNESMOD</b> by Mukunda Johnson, ported by KungFuFurby and Alekmaul.
+Font: based on <b>Press Start 2P</b> by the Press Start 2P Project Authors (SIL Open Font License 1.1).</p>
 <p>Set in Richmond, Virginia. <b>Thanks for playing!</b></p>''', entry='Notes and Credits')
 
     raw(f'''<div style="position:absolute;inset:0;background:url(assets/cover.png) 50% 0/5in 7in;height:2.88in"></div>
