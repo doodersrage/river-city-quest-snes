@@ -18,6 +18,7 @@ emulator, or copy it to a flash cartridge. **NTSC consoles only.** If you share 
 - When player 2 joins, the dog starts beside you with a 2 over it for a few seconds.
 - Banners take turns, so one can't hide another.
 - The save format has room for new areas, without breaking older saves.
+- The manual, in English and Spanish, and box art to print (in the repository's `manual` and `boxart` folders).
 
 **Fixed:**
 
