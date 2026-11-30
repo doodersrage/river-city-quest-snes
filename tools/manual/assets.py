@@ -106,7 +106,7 @@ def sprites(out):
 
 
 def font(out):
-    """The game's letters as a font: each lit pixel (colour 3, not its shadow) is a square."""
+    """The game's letters (Press Start 2P, SIL OFL 1.1: see THIRD-PARTY-NOTICES.txt) as a font of another name, for the PDFs only: each lit pixel (colour 3, not its shadow) is a square."""
     raw = data('font.chr')
     px = 125
     glyphs, cmap, widths = {}, {}, {}

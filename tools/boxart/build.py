@@ -48,7 +48,7 @@ img { image-rendering: pixelated; display: block; }
 .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: .1in; } .shots img { width: 100%; border: 1.6px solid #f2b134; } .shots div { font: 700 8.4pt/1.25 'Noto Sans'; margin-top: 4px; text-align: center; color: #ffe7b0; }
 .cols { display: grid; grid-template-columns: 1.08fr 1fr 1.18in; gap: .16in; margin-top: 16px; } .cols ul { list-style: none; } .cols li { padding-left: 11px; position: relative; margin-bottom: 3px; font-size: 8.7pt; line-height: 1.32; } .cols li::before { content: ''; position: absolute; left: 0; top: 5px; width: 5px; height: 5px; background: #f2b134; }
 .who { display: flex; align-items: flex-end; justify-content: center; gap: .12in; }
-.legal { position: absolute !important; left: .3in; right: .3in; bottom: .2in; border-top: 1.4px solid #4a5090; padding-top: 6px; font-size: 7.4pt; line-height: 1.35; color: #c9cbe6; }
+.legal { position: absolute !important; left: .3in; right: .3in; bottom: .2in; border-top: 1.4px solid #4a5090; padding-top: 6px; font-size: 7.1pt; line-height: 1.33; color: #c9cbe6; }
 .edge { background: #10153a; border: .035in solid #f2b134; color: #fff; display: flex; align-items: center; justify-content: center; gap: .16in; overflow: hidden; }
 .edge .logo { font-size: 17pt; } .edge.end .logo { font-size: 13.5pt; text-align: center; line-height: 1.25; } .edge img { height: .4in; flex: none; }
 '''
@@ -71,7 +71,7 @@ find four lost keystones, and face the legend in the old railroad tunnel.</p>
 <ul><li>Bring a friend: player 2 is your dog!</li><li>Dozens of stories from local history</li><li>Three save slots, in English or Spanish</li></ul>
 <div class="who">{img('dogsit', 'width:.46in')}{img('hero_down', 'width:.4in')}</div></div>
 <div class="legal">Fan-made homebrew, based on the River City Quest web game. Not made, licensed or endorsed by Nintendo, or by the Richmond
-places, teams and businesses shown. SNES and Super Nintendo are trademarks of Nintendo. Made by doodersrage with Claude, using PVSnesLib.</div></div>'''
+places, teams and businesses shown. SNES and Super Nintendo are trademarks of Nintendo. Made by doodersrage with Claude, using PVSnesLib and SNESMOD (Mukunda Johnson). Lettering based on Press Start 2P (The Press Start 2P Project Authors, SIL OFL 1.1).</div></div>'''
 
 KEYS = ''.join(img(n) for n in SPRITES[:2]), ''.join(img(n) for n in SPRITES[2:])
 

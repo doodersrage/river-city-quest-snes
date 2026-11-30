@@ -3,6 +3,7 @@ name: build ROM
 on:
   push:
     branches: ["**"]
+    tags: ["v*"]   # a numbered release: its notes are its section of CHANGELOG.md
   pull_request:
   workflow_dispatch:
 
@@ -45,17 +46,8 @@ jobs:
       - name: Header check
         run: python3 tools/romcheck.py RiverCityQuest.sfc
 
-      - name: Publish branch build as a pre-release
-        if: github.ref != 'refs/heads/main' && github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="dev-${GITHUB_REF_NAME//\//-}"
-          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" RiverCityQuest.sfc RiverCityQuest.sym --prerelease \
-            --title "Work in progress: $GITHUB_REF_NAME" \
-            --notes "Test build from branch $GITHUB_REF_NAME (${GITHUB_SHA::7}). The finished build is the latest release." \
-            --target "$GITHUB_SHA"
+      - name: Push-block puzzles (every position)
+        run: python3 tools/blockpuzzles.py
 
       - name: Play test in the snes9x core (walk, read, talk, change maps)
         run: |
@@ -70,13 +62,37 @@ jobs:
             RiverCityQuest.sfc
             screenshots-ci/
 
+      # Everything below is after the play test, so a ROM that fails it is never published (it's still in the run's
+      # artifacts, above, to look into). The notices go with every ROM: its font and libraries ask for that.
+      - name: Publish branch build as a pre-release
+        if: github.ref_type == 'branch' && github.ref_name != 'main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="dev-${GITHUB_REF_NAME//\//-}"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" RiverCityQuest.sfc RiverCityQuest.sym THIRD-PARTY-NOTICES.txt --prerelease \
+            --title "Work in progress: $GITHUB_REF_NAME" \
+            --notes "Test build from branch $GITHUB_REF_NAME (${GITHUB_SHA::7}). The finished build is the latest release." \
+            --target "$GITHUB_SHA"
+
       - name: Publish as the "latest" release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create latest RiverCityQuest.sfc \
+          gh release create latest RiverCityQuest.sfc THIRD-PARTY-NOTICES.txt \
             --title "Latest build" \
             --notes "Built from ${GITHUB_SHA::7}. Open RiverCityQuest.sfc in Snes9x, bsnes or any SNES emulator." \
             --target "$GITHUB_SHA"
+
+      - name: Publish a numbered release
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="## $GITHUB_REF_NAME" '/^## /{on = ($0 == v || index($0, v " ") == 1); next} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" RiverCityQuest.sfc THIRD-PARTY-NOTICES.txt \
+            --title "River City Quest $GITHUB_REF_NAME" --notes-file notes.md --verify-tag --latest
