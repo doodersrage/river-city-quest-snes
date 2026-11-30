@@ -32,6 +32,7 @@ u8 isNight(void);
 extern u8 wx, wxK;
 void weatherInit(void);
 void weatherFrame(void);
+u8 boltLevel(void);
 u8 weatherTint(void);
 extern u8 curSong;
 #ifndef RCQ_AUDIO_C
@@ -372,7 +373,9 @@ void settle(void);
 extern u16 lastCell;
 void hitEnemy(u8 k, u8 dmg, s16 kdx, s16 kdy);
 extern s16 enX[], enY[];
-extern s16 bossX, bossY;
+extern s16 bossX, bossY, bossZ;
+extern u8 bossIn, bossType;
+u8 bossPan(void);
 extern const s8 dirX[4], dirY[4];
 
 /* gear (gear.c) */

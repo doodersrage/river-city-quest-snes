@@ -13,9 +13,10 @@ export FASTROM := 1
 export CARTRIDGETYPE := 02
 export SRAMSIZE := 03
 
-# Music and sound effects (tools/mkaudio.py): the effects module must come first.
+# Music and sound effects (tools/mkaudio.py, then tools/areasongs.py): the effects module must come first.
 AUDIOFILES := data/audio/effects.it data/audio/city.it data/audio/south.it data/audio/dungeon.it data/audio/boss.it \
-              data/audio/forge.it data/audio/win.it data/audio/title.it data/audio/night.it
+              data/audio/forge.it data/audio/win.it data/audio/title.it data/audio/night.it \
+              data/audio/park.it data/audio/jazz.it data/audio/grave.it
 export SOUNDBANK := data/audio/soundbank
 
 include ${PVSNESLIB_HOME}/devkitsnes/snes_rules

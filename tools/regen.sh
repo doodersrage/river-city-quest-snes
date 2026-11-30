@@ -10,3 +10,4 @@ VARIANTS=4 node export.js "$WEB" "$HERE/build/export"
 cd "$HERE"
 python3 tools/snesconv.py build/export .
 python3 "$(dirname "$0")/mkaudio.py" build/export/music.json data/audio
+python3 "$(dirname "$0")/areasongs.py" data/audio

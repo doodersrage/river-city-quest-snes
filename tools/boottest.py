@@ -68,7 +68,7 @@ for _ in range(20):
 # Stage 1: boot, walk, change neighborhood.
 lab.run(None, 30)
 check(screen().std() > 10, 'boots to a drawn map')
-SONG = {1: 'town', 2: 'south', 3: 'dungeon', 4: 'boss', 5: 'forge', 6: 'win', 8: 'night'}
+SONG = {1: 'town', 2: 'south', 3: 'dungeon', 4: 'boss', 5: 'forge', 6: 'win', 8: 'night', 9: 'park', 10: 'jazz', 11: 'grave'}
 def song():
     return SONG.get(lab.ram('curSong'), lab.ram('curSong'))
 check(song() == 'town', f'the town theme plays ({song()})')
@@ -122,9 +122,35 @@ lab.screenshot(f'{out}/5-spin.png')
 lab.run(None, 30)
 
 # Stage 4: cut the bush hiding the Fan's chest, open it.
+came_in = set()
+def boss_comes_in():
+    """Stage 24: a boss is on its way in: watch it (and check it, the first time for each)."""
+    t, pos, hp, bhp = lab.ram('bossType'), lab.pos, lab.ram('hp'), lab.ram('bossHp')
+    start, sizes, layers, wrapped, wrong, top = lab.ram('bossIn'), [], set(), 0, 0, 999
+    for f in range(400):
+        if lab.ram('bossIn') <= 4: break
+        lab.run('LEFT+A' if f & 1 else 'LEFT', 1)
+        m, y = lab.ram('mosWant'), lab.shown_scroll()[1]
+        if m:
+            sizes.append(m >> 4)
+            layers.add(m & 15)
+        top = min(top, y)
+        if lab.pos[1] * 2 - y > 250 and min(lab.oam(13)[1], lab.oam(14)[1]) < 200: wrapped += 1
+        if f % 10 == 0: wrong += sum(lab.stream_errors(True))
+    still = lab.pos == pos and lab.ram('hp') == hp and lab.ram('bossHp') == bhp
+    lab.run(None, 30)
+    if t in came_in: return
+    came_in.add(t)
+    check(start > 60 and sizes and layers == {2} and all(b <= a for a, b in zip(sizes, sizes[1:])) and not lab.ram('mosWant'),
+          f'stage 24: boss {t} comes in out of big blocks, only its own layer (from {sizes[:1]}, layers {layers})')
+    check(still and not wrapped and not wrong,
+          f'stage 24: and the hero just watches: still and unhurt {still}, {wrapped} frames wrapped to the top, {wrong} wrong tiles (camera up to {top})')
+
+
 def close_box():
     for _ in range(60):
         if not lab.ram('boxState'):
+            if lab.ram('bossOn') and lab.ram('bossIn') > 4: boss_comes_in()
             return
         # a question (stage 10's challenge offers): B says "not now"
         lab.press('B' if lab.ram('boxState') in (6, 8, 9, 10, 11, 12) else 'A', 6)   # a question, or a list (A opens what's on it): B backs out
@@ -1190,11 +1216,21 @@ set_clock(4500); lab.run(None, 4)
 lab.poke('wx', 1); lab.poke('wxK', 255); lab.run(None, 30)
 lab.screenshot(f'{out}/49-rain.png')
 check(lab.ram('oamShown', 1, False, 100) == 1 and brightness() < day, 'rain falls and the sky darkens')
+lab.poke('boltT', 120)                   # lightning, a long way off: one slow glow
+_br = []
+for _ in range(90):
+    _br.append(brightness()); lab.run(None, 1)
+_top = _br.index(max(_br))
+check(_br[_top] > _br[0] + 10 and abs(_br[-1] - _br[0]) < 6 and max(abs(b - a) for a, b in zip(_br, _br[1:])) < 12
+      and all(b > a - 3 for a, b in zip(_br[:_top], _br[1:_top + 1])) and all(b < a + 3 for a, b in zip(_br[_top:], _br[_top + 1:])),
+      f'stage 24: lightning is one slow glow, up and then down ({_br[0]:.0f} to {_br[_top]:.0f} and back to {_br[-1]:.0f})')
+lab.run(None, 60)
 lab.poke('wx', 3); lab.run(None, 30)
 lab.screenshot(f'{out}/50-snow.png')
 check(lab.ram('oamShown', 1, False, 100) == 1 and brightness() > day, 'snow falls and washes the sky out')
 lab.poke('wx', 0); lab.poke('wxK', 0); lab.run(None, 4)
 travel(lab, N('Hollywood Cemetery'), close_box)
+check(song() in ('grave', 'night'), f'stage 24: Hollywood Cemetery has music of its own ({song()})')
 walk((28, 17)); lab.run('UP', 30); lab.run(None, 60); close_box()
 for _w in range(300):
     if lab.ram('lightR1'): break

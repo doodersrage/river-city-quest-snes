@@ -498,7 +498,8 @@ void rushDied(void)
 void rushTick(void)
 {
     if (!rushOn) return;
-    if (++rushSub >= 60)
+    if (!bossIn) rushSub++; /* (only the clock waits while a boss comes in: the slot's still put back below) */
+    if (rushSub >= 60)
     {
         rushSub = 0;
         if (rushSec < 65535) rushSec++;

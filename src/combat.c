@@ -435,6 +435,7 @@ void hurtHero(s16 sx, s16 sy)
 void hurtHeroBy(s16 sx, s16 sy, u8 dmg)
 {
     s16 dx, dy, d;
+    if (bossIn) return;
     if (inv || hp == 0 || dying || hookSt == 3 || dash) return;
     riding = 0;
     sfx(SFX_HURT);
@@ -552,6 +553,7 @@ void updEnemy(u8 k)
 /* Is the hero mid-swing, spinning, knocked back or on the hook (so they can't walk)? */
 u8 heroBusy(void)
 {
+    if (bossIn) return 1; /* stage 24: watching a boss come in */
     return atk || spin || kt || hookSt || dash;
 }
 
@@ -711,6 +713,7 @@ void combatDraw(void)
     else show = 0;
     /* a charged paddle blinks to say "let go to spin" */
     if (charging && charge >= 40 && (frameCount & 4)) show = 0;
+    if (bossIn) show = 0; /* (off the screen it'd wrap round to the top) */
     if (show)
     {
         /* stage 13c: 32 px, four sprites (OAM 15, 11, 12, 63); this angle's art streams in at the next VBlank */

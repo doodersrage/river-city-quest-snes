@@ -3,6 +3,7 @@
 #define RCQ_AUDIO_C
 #include "game.h"
 #include "../data/audio/soundbank.h"
+#include "../data/audio/areasongs.h"
 
 /* Over 32 KB, smconv splits the bank (banks 52 and 53) and names the halves __0 and __1;
    SNESMOD wants them from the last one down. */
@@ -34,7 +35,10 @@ void playSong(u8 song)
 void songForMap(void)
 {
     /* web wantSong(): outdoors after dark it's the night theme */
-    playSong(bossOn ? SONG_BOSS : mapDark[curMap] == 0 && isNight() ? SONG_NIGHT : mapSong[curMap]);
+    u8 s = mapSong[curMap], ow = owIdx[curMap];
+    if (ow != 255)
+        if (areaSong[ow]) s = areaSong[ow]; /* stage 24: a few neighbourhoods have music of their own */
+    playSong(bossOn ? SONG_BOSS : mapDark[curMap] == 0 && isNight() ? SONG_NIGHT : s);
 }
 
 void sfx(u8 id)

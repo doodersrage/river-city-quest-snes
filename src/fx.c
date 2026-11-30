@@ -6,6 +6,7 @@
 
 #define MAX_PART 8
 #define OAM_PART 70
+#define GLINT 127 /* a partVY that means it keeps still */
 u8 partLife[MAX_PART], partTile[MAX_PART], partPal[MAX_PART], partAny;
 s16 partX[MAX_PART], partY[MAX_PART], partVX[MAX_PART], partVY[MAX_PART]; /* sixteenths of a world pixel */
 u8 hurtT;
@@ -39,6 +40,36 @@ void burst(s16 x, s16 y, u8 n, u8 kind)
     }
 }
 
+/* stage 24: now and then, in clear weather, a glint on the river or a pond somewhere on the screen. It keeps still. */
+extern u8 wx;
+static void glintTick(void)
+{
+    s16 x, y;
+    u8 k, c;
+    if (frameCount & 15) return;
+    if (mapW != 32) return;
+    if (wx) return;
+    if (hookSt) return;
+    x = camX + (rnd() & 127);
+    y = camY + 12 + rnd() % 96;
+    if (x < 0 || y < 0 || x >= MAP_PX_W || y >= MAP_PX_H) return;
+    c = colGrid[(y >> 4) * COL_STRIDE + (x >> 4)];
+    if (c != CELL_RIVER && c != CELL_WATER) return;
+    for (k = 0; k < MAX_PART; k++)
+    {
+        if (partLife[k]) continue;
+        partX[k] = x << 4;
+        partY[k] = y << 4;
+        partVX[k] = 0;
+        partVY[k] = GLINT;
+        partLife[k] = 14;
+        partPal[k] = PAL_HUD;
+        partTile[k] = OBJ_PART + 1;
+        partAny = 1;
+        return;
+    }
+}
+
 /* main loop: move and draw them; count down the red */
 void fxTick(void)
 {
@@ -49,6 +80,7 @@ void fxTick(void)
         hurtT--;
         lightDirty = 1;
     }
+    glintTick();
     if (!partAny) return;
     for (k = 0; k < MAX_PART; k++)
     {
@@ -59,9 +91,12 @@ void fxTick(void)
             continue;
         }
         partLife[k]--;
-        partX[k] += partVX[k];
-        partY[k] += partVY[k];
-        partVY[k] += 1; /* a little gravity */
+        if (partVY[k] != GLINT)
+        {
+            partX[k] += partVX[k];
+            partY[k] += partVY[k];
+            partVY[k] += 1; /* a little gravity */
+        }
         sx = SX(partX[k] >> 4) - 4;
         sy = SY(partY[k] >> 4) - 4;
         if (!partLife[k] || sx < -8 || sx > 256 || sy < -8 || sy > 224)

@@ -20,6 +20,46 @@ u8 dropX[DROPS], dropY[DROPS];
 s16 wxCamX, wxCamY;
 u8 wxShown;
 
+/* stage 24: now and then in heavy rain by day, lightning a long way off: one slow glow (under half a second up, over
+   half a second down), never a flicker, then thunder. At least ten seconds apart. */
+#define BOLT_T 120
+u8 boltT;
+static u16 boltWait;
+
+/* how bright it is now: 0-6 */
+u8 boltLevel(void)
+{
+    u8 t;
+    if (!boltT) return 0;
+    t = BOLT_T - boltT;
+    if (t < 24) return t >> 2;
+    if (t < 72) return 6 - ((t - 24) >> 3);
+    return 0;
+}
+
+static void boltTick(void)
+{
+    if (boltT)
+    {
+        boltT--;
+        if (boltT > BOLT_T - 76) lightDirty = 1;
+        if (boltT == 20) spcEffect(1, SFX_BOOM, (5 << 4) | 8); /* low, and not loud */
+        return;
+    }
+    if (mapW != 32) return;
+    if (wx != WX_RAIN) return;
+    if (wxK < 200) return;
+    if (darkLevel) return;
+    if (miniOn) return;
+    if (boltWait)
+    {
+        boltWait--;
+        return;
+    }
+    boltT = BOLT_T;
+    boltWait = 600 + (rnd() & 1023);
+}
+
 void weatherInit(void)
 {
     wx = WX_CLEAR;
@@ -27,6 +67,8 @@ void weatherInit(void)
     wxK = 0;
     wxT = 3000;
     wxShown = 1;
+    boltT = 0;
+    boltWait = 600;
 }
 
 /* stage 15d: by the season (web pickWeather): clear, rain, fog, snow in hundredths */
@@ -43,6 +85,7 @@ void weatherFrame(void)
 {
     u8 i, n, outdoors = mapW == 32;
     s16 dx, dy;
+    boltTick();
     if (wxNext != 255)
     {
         if (wxK > 1) wxK -= 1;

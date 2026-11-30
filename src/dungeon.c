@@ -65,6 +65,10 @@ u8 boomF = 255, boomPend, boomShown, boomK;
 u8 *boomSrc;
 
 /* the boss (1/16 px) */
+u8 bossIn;  /* stage 24: steps of its entrance left (BOSS_IN: not started, and not shown yet) */
+#define BOSS_IN 136   /* the camera goes to it (32), it comes in (72), and the camera comes back (32) */
+static const char *const bossName[8] = {"", "THE IRON FOREMAN", "OLD SNAPPER", "THE WRAITH", "THE RAVEN", "THE BRONZE BELL",
+                                        "THE TITAN ARUM", "THE RICHMOND VAMPIRE"};
 u8 bossVis; /* the Wraith: frames left solid after its own orb hits it */
 u8 bossOn, bossType, bossHp, bossState, bossSt, bossFlash, bossFlip;
 s16 bossX, bossY, bossVX, bossVY;
@@ -430,9 +434,11 @@ u8 bigBlocked(s16 x, s16 y, s16 h)
 void bossLoad(void)
 {
     bossOn = 0;
+    bossIn = 0;
     bossType = roomBoss;
     if (!roomBoss || (roomFlags[curMap] & ROOM_BOSS)) return;
     bossOn = 1;
+    bossIn = BOSS_IN;
     bossVis = 0;
     /* hit points and starting cells from the web game (HPS, the rooms' en lists) */
     if (bossType == BOSS_TURTLE)
@@ -529,6 +535,7 @@ void bossDefeated(void)
 u8 bossHit(u8 dmg, u8 src)
 {
     if (!bossOn || bossFlash) return 0;
+    if (bossIn) return 0; /* not here yet */
     if (bossType == BOSS_WRAITH)
     {
         /* faint, it can't be touched, except by its own orb sent back (web hitEnemy 'wraith') */
@@ -828,10 +835,35 @@ void updWraith(s16 dx, s16 dy, s16 d)
         spawnEnemy(T_GHOST, bossX >> 4, bossY >> 4);
 }
 
+/* how far the camera has gone to the boss, 0-32 (updateCamera) */
+u8 bossPan(void)
+{
+    if (!bossOn) return 0;
+    if (bossIn > 104) return BOSS_IN - bossIn;
+    if (bossIn > 32) return 32;
+    return bossIn;
+}
+
 void updBoss(void)
 {
+    u8 k;
     s16 dx, dy, d, bx, by;
     if (!bossOn) return;
+    if (bossIn)
+    { /* stage 24: once its words are read the camera goes up to it (the room's taller than the screen), it comes out of
+         big blocks (BG2's mosaic, nothing to upload) with a slam and its name, and the camera comes back. Till then
+         it and the hero keep still, and nothing hurts anybody (heroBusy, hurtHeroBy, bossHit). */
+        if (bossIn == 104)
+        {
+            sfx(SFX_SLAM);
+            toastNow(bossName[bossType]);
+        }
+        bossIn--;
+        if (!bossIn && inv < 40) inv = 40; /* a moment to get going */
+        k = bossIn > 32 ? bossIn - 32 : 0;
+        mosWant = k >= 72 ? 0 : k >= 60 ? 0xF2 : k >= 4 ? ((k & 0x3C) << 2) | 2 : 0;
+        return;
+    }
     if (bossFlash) bossFlash--;
     bx = bossX >> 4;
     by = bossY >> 4;
@@ -1002,6 +1034,7 @@ void drawBoss(void)
     /* the Wraith is see-through until its orb hits it: drawn every other frame */
     vis = !(!bossOn || (bossFlash & 2) || (bossType == BOSS_WRAITH && !bossVis && (frameCount & 1)) ||
             (bossType == BOSS_VAMPIRE && (vampGone || vampSwarm || ((bossT % 170 < 15 || bossT % 170 > 115) && (frameCount & 1)))));
+    if (bossIn) vis = bossIn < 104; /* (its entrance: not till it starts, then steady) */
     if (bossType == BOSS_WRAITH)
         f = (bossVis ? 0 : 2) + ((frameCount >> 3) & 1);
     else if (bossType == BOSS_RAVEN)
@@ -1421,7 +1454,7 @@ void useCan(void)
             g += 4 + n * 10;
         }
     }
-    if (bossOn && bossType == BOSS_ARUM && bossState != B_STUN)
+    if (bossOn && !bossIn && bossType == BOSS_ARUM && bossState != B_STUN)
     {
         bx = (bossX >> 4) - fx;
         by = (bossY >> 4) - fy;
@@ -1622,7 +1655,7 @@ void updHook(void)
         hookD += 5;
         hookX = px + dirX[hookDir] * hookD;
         hookY = py - 4 + dirY[hookDir] * hookD;
-        if (bossOn && ABS((bossX >> 4) - hookX) < 15 && ABS((bossY >> 4) - 6 - hookY) < 18)
+        if (bossOn && !bossIn && ABS((bossX >> 4) - hookX) < 15 && ABS((bossY >> 4) - 6 - hookY) < 18)
         {
             if (bossType == BOSS_FOREMAN && bossState != B_STUN)
             {

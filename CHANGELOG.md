@@ -2,6 +2,12 @@
 
 Each numbered release has its own section here. When a version's tag is pushed, its section becomes that release's notes.
 
+## v1.1 (in progress)
+
+- Bosses make an entrance.
+- Distant lightning and thunder in heavy rain, and glints on the water.
+- New music for the parks, Jackson Ward and Hollywood Cemetery.
+
 ## v1.0
 
 The first numbered release: the whole game, from the Fan to the Church Hill Tunnel and beyond. Open `RiverCityQuest.sfc` in an SNES

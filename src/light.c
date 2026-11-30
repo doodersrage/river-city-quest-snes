@@ -274,11 +274,22 @@ void lightVBlank(void)
         kind = weatherTint();
         if (kind == 1)
         { /* rain: a darker, bluer sky (web rgba(28,36,64,.2)) */
+            kind = boltLevel(); /* stage 24: lightning lifts the rain's dark, then adds a little light */
             REG_CGWSEL = 0x00;
-            REG_CGADSUB = 0x80 | 0x01 | 0x10 | 0x20;
-            REG_COLDATA = 0x20 | 4;
-            REG_COLDATA = 0x40 | 3;
-            REG_COLDATA = 0x80 | 1;
+            if (kind < 4)
+            {
+                REG_CGADSUB = 0x80 | 0x01 | 0x10 | 0x20;
+                REG_COLDATA = 0x20 | (4 - kind);
+                REG_COLDATA = 0x40 | (kind < 3 ? 3 - kind : 0);
+                REG_COLDATA = 0x80 | (kind ? 0 : 1);
+            }
+            else
+            {
+                REG_CGADSUB = 0x01 | 0x10 | 0x20;
+                REG_COLDATA = 0x20 | (kind - 4);
+                REG_COLDATA = 0x40 | (kind - 4);
+                REG_COLDATA = 0x80 | (kind - 3);
+            }
         }
         else if (kind == 2)
         { /* fog and snow: washed out (web rgba(200,208,220,.2)) */

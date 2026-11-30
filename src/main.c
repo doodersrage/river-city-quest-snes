@@ -760,12 +760,25 @@ void settle(void)
    inside what's loaded, and sets the scroll for the next VBlank. */
 void updateCamera(void)
 {
+    u8 pan = bossPan();
+    s16 tx, ty;
     camX = px - SCREEN_W / 4;
     camY = py - SCREEN_H / 4;
     if (camX > MAP_PX_W - SCREEN_W / 2) camX = MAP_PX_W - SCREEN_W / 2;
     if (camY > MAP_PX_H - SCREEN_H / 2) camY = MAP_PX_H - SCREEN_H / 2;
     if (camX < 0) camX = 0;
     if (camY < 0) camY = 0;
+    if (pan)
+    { /* stage 24: over to a boss as it comes in (the stream's camInside still keeps it where the map's loaded) */
+        tx = (bossX >> 4) - SCREEN_W / 4;
+        ty = (bossY >> 4) - 72 - (bossType == 5 ? bossZ : 0);
+        if (tx > MAP_PX_W - SCREEN_W / 2) tx = MAP_PX_W - SCREEN_W / 2;
+        if (ty > MAP_PX_H - SCREEN_H / 2) ty = MAP_PX_H - SCREEN_H / 2;
+        if (tx < 0) tx = 0;
+        if (ty < 0) ty = 0;
+        camX += (s16)((tx - camX) * pan) >> 5;
+        camY += (s16)((ty - camY) * pan) >> 5;
+    }
     if (!sLive) streamFull();
 }
 
@@ -948,7 +961,8 @@ void drawHero(void)
     u8 flip = heroDir == 2; /* the side frames face right */
     if (atk || spin) heroFrame(9 + (heroDir == 0 ? 0 : heroDir == 1 ? 1 : 2)); /* stage 15b: the swing poses */
     else heroFrame((heroDir == 0 ? 0 : heroDir == 1 ? 3 : 6) + walkFrame[(step >> 3) & 3]);
-    if (inv & 4)
+    flip = SY(py) > 240 || SY(py) < -32 ? 2 : flip; /* stage 24: off the screen while the camera's at a boss: a sprite's line wraps at 256, so it'd show at the top */
+    if ((inv & 4) || flip == 2)
     {
         sprHide(OAM_HERO); /* blink while invincible */
         sprHide(OAM_HEROTOP);
@@ -1499,6 +1513,11 @@ int main(void)
                 rushTick();
             }
             repMap = curMap;
+            if (bossIn)
+            { /* stage 24: a boss is coming in: the hero only watches */
+                pad = 0;
+                pressed = 0;
+            }
         PROF(1);
             combatUpdate(pad, pressed);
         PROF(2);

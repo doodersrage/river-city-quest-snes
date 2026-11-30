@@ -129,3 +129,5 @@ for en, es in FOOD_ES.items(): SYS_ES[f'You cooked a {en}! Into the picnic baske
 
 UI_ES.update({'Find the Carillon key': 'Llave del Carillón', 'Mini-game medals': 'Medallas de juegos', 'Tredegar Iron Works': 'Fundición Tredegar'})
 SYS_ES['What next?'] = '¿Y ahora?'
+# stage 24: the bosses' names, on the banner as they come in
+UI_ES.update({'THE IRON FOREMAN': 'EL CAPATAZ DE HIERRO', 'OLD SNAPPER': 'EL VIEJO MORDEDOR', 'THE WRAITH': 'EL ESPECTRO', 'THE RAVEN': 'EL CUERVO', 'THE BRONZE BELL': 'LA CAMPANA DE BRONCE', 'THE TITAN ARUM': 'EL ARO GIGANTE', 'THE RICHMOND VAMPIRE': 'EL VAMPIRO DE RICHMOND'})

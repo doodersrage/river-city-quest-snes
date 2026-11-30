@@ -110,6 +110,24 @@ class Lab:
         o = st.index(b'PPU:') + 11
         return int.from_bytes(st[o + 16:o + 18], 'big'), int.from_bytes(st[o + 18:o + 20], 'big')
 
+    def oam(self, slot):
+        """(x, y) of a sprite in the PPU's own copy of OAM; y is 224 or more when it's hidden or below the screen."""
+        st = self.emu.get_state()
+        oam = st[self._oam_at(st):][:544]
+        hi = oam[512 + slot // 4] >> (slot % 4 * 2) & 3
+        return oam[slot * 4] | (hi & 1) << 8, oam[slot * 4 + 1]
+
+    def _oam_at(self, st):
+        if not hasattr(self, '_oam_ofs'):
+            # snes9x keeps OAM whole in its PPU block: find it by the game's own copy, which the last VBlank sent
+            self.data.update_ram()
+            w = self.data.memory.blocks[0x7E0000]
+            a = self.sym['oamMemory'] - 0x7E0000
+            want = bytes(w[a:a + 512])
+            p = st.index(b'PPU:')
+            self._oam_ofs = st.index(want[:256], p) - p
+        return st.index(b'PPU:') + self._oam_ofs
+
     def colour_errors(self, screen=None):
         """CGRAM against the game's own data: (wrong colours in the sprites' palettes 5-7, which are loaded once at
         power-on, wrong colours in the map's palettes 0-6). Palette 7 is a boss's, and 1 and 5 are the window's gradient.
