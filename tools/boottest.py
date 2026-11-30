@@ -17,6 +17,14 @@ def check(cond, msg):
     ok &= bool(cond)
 
 
+def colours(when):
+    """Stage 22c: the window's gradient came on too late in boss rooms and wrote stray colours."""
+    obj, bg = lab.colour_errors()
+    check(not obj and not bg, f"stage 22c: the colours are right {when} ({obj} of the sprites', {bg} of the room's wrong)")
+    if lab.ram('boxState'):
+        check(lab.ram('hdmaText') == 12, f'stage 22c: and the window has its gradient {when}')
+
+
 def screen():
     return lab.emu.get_screen().astype(int)
 
@@ -348,6 +356,7 @@ for t in range(9000):
 check(stunned, 'the hook rips the Foreman\'s chest plate loose')
 lab.run(None, 30)
 lab.screenshot(f'{out}/12-foreman-beaten.png')
+colours('after the Iron Foreman')
 check(not lab.ram('bossOn') and lab.ram('roomFlags', 1, False, lab.map) & 2, 'the Iron Foreman is beaten')
 close_box()
 lab.run(None, 10)
@@ -440,6 +449,7 @@ check(stunned, 'Old Snapper charges into the wall and stuns himself')
 check(not lab.ram('bossOn') and lab.ram('roomFlags', 1, False, lab.map) & 2, 'Old Snapper is beaten')
 lab.run(None, 30)
 lab.screenshot(f'{out}/14-old-snapper-beaten.png')
+colours('after Old Snapper')
 close_box()
 hpmax = lab.ram('hpMax')
 for c in [(7, 4), (9, 4), (7, 4), (9, 4)]:   # twice round: a pickup text box can cut a walk short
@@ -580,6 +590,7 @@ for c in [(7, 4), (9, 4), (7, 4), (9, 4)]:   # twice round: a pickup text box ca
     lab.run(None, 20)
     close_box()
 lab.screenshot(f'{out}/17-wraith-beaten.png')
+colours('after the Wraith')
 check(lab.ram('keystones') == 3, 'the Iron Keystone (2 of 4)')
 check(lab.ram('hpMax') == hpmax + 2, 'and a heart container')
 lab.walk_to_cell(7, 7)
@@ -682,6 +693,7 @@ for c in [(7, 4), (9, 4), (7, 4), (9, 4)]:   # a pickup's text box can stop a wa
     close_box()
     if lab.ram('keystones') == 7 and lab.ram('hpMax') > hpmax: break
 lab.screenshot(f'{out}/21-raven-beaten.png')
+colours('after the Raven')
 check(lab.ram('keystones') == 7, 'the Brick Keystone (3 of 4)')
 check(lab.ram('hpMax') == hpmax + 2, 'and a heart container')
 lab.walk_to_cell(7, 7)
@@ -844,6 +856,7 @@ for c in [(7, 4), (9, 4), (7, 4), (9, 4)]:   # twice round: a pickup text box ca
         pass
     lab.run(None, 20); close_box(); lab.run('DOWN', 4); lab.run(None, 20); close_box()
 lab.screenshot(f'{out}/28-bell-beaten.png')
+colours('after the Bronze Bell')
 check(lab.ram('keystones') == 15, 'the Bronze Keystone (4 of 4)')
 check(lab.ram('hpMax') == hpmax + 2, 'and a heart container')
 walk((7, 9)); lab.run('DOWN', 30); lab.run(None, 60); close_box()
@@ -915,6 +928,7 @@ except RuntimeError:
 lab.run(None, 20); close_box(); lab.run('DOWN', 4); lab.run(None, 20); close_box()
 check(lab.ram('hpMax') == hpmax + 2, 'and a heart container')
 lab.screenshot(f'{out}/35-arum-beaten.png')
+colours('after the Titan Arum')
 lab.walk_to_cell(7, 7); lab.run('DOWN', 30); lab.run(None, 60); close_box()
 check(lab.map == lab.map_named('Lewis Ginter Botanical Garden'), 'the stairs lead back out to Lewis Ginter')
 
@@ -1118,6 +1132,7 @@ for _ in range(20000):
 check(not lab.ram('bossOn') and lab.ram('gameWon'), 'the Richmond Vampire is beaten')
 lab.run(None, 60)
 lab.screenshot(f'{out}/45-the-fog-lifts.png')
+colours('after the Vampire')
 lab.data.update_ram()
 sb = bytes(lab.data.memory.blocks[0x7E0000][lab.sym['saveBuf'] - 0x7E0000:][:400])
 check(b'Ada and the Fog' in sb.replace(b'\n', b' '), "the archivist's story is named for the hero (Ada and the Fog)")
@@ -1723,6 +1738,7 @@ s16 = lambda o: (sram[o] | sram[o + 1] << 8) - (0x10000 if sram[o + 1] & 0x80 el
 pos = (s16(18), s16(20))                 # where the arrival was saved (src/save.c: px at 18, py at 20)
 check(sram[:2] in (b'RQ', b'RX') and sram[17] == where, f'arriving saved the game to slot 1 (map {sram[17]} at {pos})')
 lab.poke('coins', (coins + 123) & 0xFF); lab.poke('coins', ((coins + 123) >> 8) & 0xFF, 1)   # spent after the save
+colours('before the power goes off')
 lab.power_cycle()
 lab.run(None, 150)
 lab.screenshot(f'{out}/90-title-with-a-save.png')

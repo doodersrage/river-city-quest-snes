@@ -132,11 +132,23 @@ void gradTick(void)
     if (boxState && gradTop != boxTop * 8) gradBuild(boxTop * 8);
 }
 
-/* from rcqVBlank: the channels on while a window is open, off when it closes */
+/* from rcqVBlank, before the long copies: the channels on while a window is open, off when it closes.
+   Stage 22c: they're only switched on inside VBlank, with a few lines to spare. HDMA sets its channels up at the top of
+   the picture; switched on after that, they run on whatever their counters held, and wrote stray colours anywhere in
+   CGRAM (boss rooms: the sprites' colours stayed wrong until the power was turned off). Too late: the next frame.
+   Not vbFits: it says yes to anything while the screen's off, and HDMA runs then too. */
+u16 vlineNow(void);
 void textVBlank(void)
 {
+    u16 l;
     u8 want = (boxState && gradTop != 255) ? 0x0C : 0;
     if (want == hdmaText) return;
+    if (want)
+    {
+        l = vlineNow();
+        if (l < 225) return;
+        if (l > 254) return;
+    }
     hdmaText = want;
     if (want)
     {

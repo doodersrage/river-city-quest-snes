@@ -110,6 +110,22 @@ class Lab:
         o = st.index(b'PPU:') + 11
         return int.from_bytes(st[o + 16:o + 18], 'big'), int.from_bytes(st[o + 18:o + 20], 'big')
 
+    def colour_errors(self):
+        """CGRAM against the game's own data: (wrong colours in the sprites' palettes 5-7, which are loaded once at
+        power-on, wrong colours in the map's palettes 0-6). Not on a minigame, the album or the bus ride. Palette 7 is
+        a boss's, and 1 and 5 are the window's gradient."""
+        st = self.emu.get_state()
+        o = st.index(b'PPU:') + 11 + 63
+        cg = [int.from_bytes(st[o + 2 * k:o + 2 * k + 2], 'big') for k in range(256)]
+
+        def pal(name):
+            with open(os.path.join(self.root, 'data', name), 'rb') as f:
+                p = f.read()
+            return [p[k] | p[k + 1] << 8 for k in range(0, len(p), 2)]
+        obj = sum(a != b for a, b in zip(cg[208:256], pal('combat.pal')))
+        bg = sum(k not in (0, 1, 5) and cg[k] != c for k, c in enumerate(pal(f'm{self.map}.pal')[:112]))
+        return obj, bg
+
     def stream_errors(self, view=False):
         """Stand still first. Check the 35x31 tiles src/stream.c has loaded: (slots whose use count is wrong, wrong
         tilemap words, tiles whose pixels in VRAM aren't the map's). All 0 when the stream is right.
