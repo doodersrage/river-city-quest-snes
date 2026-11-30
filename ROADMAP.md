@@ -248,7 +248,7 @@ A bonus dungeon of about six rooms: valves raise and lower the water, the dance 
   - *checkCleared* marked boss rooms cleared with the boss there, and did a cleared room's changes again every step.
   - *Pinball* (pinSeg) is kept as the compiler had it, written out as `if (d == 0)`: with the condition put right the play test's games went wrong (1,300 points and 1,706 flips in two of them, as if the ball was stuck). The table seems to be tuned to it.
 - **Play test:** a check for each of the five that were fixed. All five fail on the ROM from before, and nothing else does.
-- Worth a look: blocks that go up and down may open other ways through the block puzzles, or be pushed where they can't be got back. Coming back into a room puts its blocks where they started, or on their switches if it's solved (blocksLoad), so that isn't for good. Not checked room by room: whether a block can shut the hero in.
+- Worth a look: blocks that go up and down may open other ways through the block puzzles, or be pushed where they can't be got back. Coming back into a room puts its blocks where they started, or on their switches if it's solved (blocksLoad), so that isn't for good. Checked since, every position that can be reached (tools/blockpuzzles.py, run by CI): 8,001 in the Bell Loft and 120 in the Carillon Base, and none shuts the hero in. A block can be pushed where it can't be got back (4,087 and 40 of them); leaving and coming back resets the room. The only way to solve either is still every switch covered.
 
 ## Stage 22c: the colours that went wrong in boss rooms (branch stage22c)
 

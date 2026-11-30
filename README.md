@@ -75,6 +75,7 @@ and may not start or run at the right speed on them.
 ## Testing
 
 Every build is played from start to finish in the snes9x core before it's published (`tools/boottest.py`, driven by `tools/sneslab.py`).
+Saves from earlier versions (`tools/saves`) are loaded too, and every position of the push-block puzzles is checked (`tools/blockpuzzles.py`).
 Test builds from branches are pre-releases named `dev-<branch>`.
 
 ## Building
