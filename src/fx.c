@@ -40,18 +40,39 @@ void burst(s16 x, s16 y, u8 n, u8 kind)
     }
 }
 
-/* stage 24: now and then, in clear weather, a glint on the river or a pond somewhere on the screen. It keeps still. */
+/* stage 24: now and then, in clear weather, a glint on the river or a pond somewhere on the screen. It keeps still.
+   It's kept cheap: only where there's water (fxWater, when the map loads), no division, and not when the last picture
+   was late. */
 extern u8 wx;
+u8 fxHasWater, fxLate;
+
+/* the map's grid has just been copied: is there any water outdoors? */
+void fxWater(void)
+{
+    u16 n;
+    u8 c;
+    fxHasWater = 0;
+    if (mapW != 32) return;
+    for (n = 0; n < COL_STRIDE * 22; n++)
+    {
+        c = colGrid[n];
+        if (c == CELL_RIVER) fxHasWater = 1;
+        if (c == CELL_WATER) fxHasWater = 1;
+        if (fxHasWater) return;
+    }
+}
+
 static void glintTick(void)
 {
     s16 x, y;
     u8 k, c;
+    if (!fxHasWater) return;
     if (frameCount & 15) return;
-    if (mapW != 32) return;
+    if (fxLate) return;
     if (wx) return;
     if (hookSt) return;
     x = camX + (rnd() & 127);
-    y = camY + 12 + rnd() % 96;
+    y = camY + 12 + (rnd() & 63) + (frameCount & 16);
     if (x < 0 || y < 0 || x >= MAP_PX_W || y >= MAP_PX_H) return;
     c = colGrid[(y >> 4) * COL_STRIDE + (x >> 4)];
     if (c != CELL_RIVER && c != CELL_WATER) return;

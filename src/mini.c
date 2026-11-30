@@ -34,6 +34,7 @@ static u8 topReady, msgReady, albumRow; /* the top line's row: 0, or 26 in the a
 static void bg3Fill(u16 *buf, const char *s, u16 font)
 {
     u8 c, k = 0;
+    s = uiText(s); /* (the album's captions) */
     while (s[k] && k < 32) k++;
     for (c = 0; c < 32; c++) buf[c] = 0;
     for (c = 0; c < k; c++) buf[(32 - k) / 2 + c] = (font + (u8)s[c] - 32) | 0x2000;

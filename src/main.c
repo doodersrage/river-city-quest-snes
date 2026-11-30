@@ -704,6 +704,7 @@ void rcqUpload(u8 *ts0, u8 *ts1, u8 *meta, u8 *grid, u8 *pal, u8 *col, u8 *w, u8
     for (n = 0; n < COL_STRIDE * 22; n++)
         colRam[n] = col[n];
     colGrid = colRam;
+    fxWater();
 
     npcCount = wld[WLD_NNPC];
     for (k = 0; k < npcCount; k++)
@@ -1434,6 +1435,7 @@ int main(void)
         lastVbc = snes_vblank_count;
         if (reps < 1) reps = 1;
         if (reps > 2) reps = 2;
+        fxLate = reps > 1;
         playTick();
         if (reps > 1) playTick();
         /* stage 17: two steps in one picture can be more work than a frame when one step isn't, and then the game

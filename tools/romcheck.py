@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Sanity-check a built ROM: size, LoROM header, title and checksum; and the C it's built from, for "|| !", which
-816-tcc compiles wrong.
+"""Sanity-check a built ROM: size, LoROM header, title and checksum, and that its data isn't out of date; and the C it's
+built from, for "|| !", which 816-tcc compiles wrong.
 Usage: romcheck.py RiverCityQuest.sfc"""
 import glob, os, re, sys
 
@@ -44,4 +44,11 @@ src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 found = [f'{os.path.basename(p)}:{n}' for p in sorted(glob.glob(f'{src}/*.c') + glob.glob(f'{src}/*.h'))
          for n in or_nots(open(p, encoding='latin-1').read())]
 check(not found, f'no "|| !" in the C, which the compiler gets wrong ({", ".join(found) or "none"}): write "|| x == 0"')
+
+# the files maps.asm packs in: all there, as they are now (make doesn't rebuild maps.obj when one changes, and a ROM with
+# old text and new offsets reads its messages from the middle)
+root = os.path.dirname(src)
+packed = re.findall(r'\.incbin "(data/[^"]+)"\s*$', open(os.path.join(root, 'maps.asm')).read(), re.M)
+old = [f for f in packed if open(os.path.join(root, f), 'rb').read() not in rom]
+check(packed and not old, f"all {len(packed)} files in maps.asm are in the ROM as they are now ({', '.join(old[:4]) or 'none old'}): remove maps.obj and build again")
 sys.exit(0 if ok else 1)

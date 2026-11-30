@@ -7,6 +7,7 @@ Each numbered release has its own section here. When a version's tag is pushed, 
 - Bosses make an entrance.
 - Distant lightning and thunder in heavy rain, and glints on the water.
 - New music for the parks, Jackson Ward and Hollywood Cemetery.
+- In Spanish: names, challenges, shops, fishing, photo captions, minigame results, credits and many other messages that were in English.
 
 ## v1.0
 

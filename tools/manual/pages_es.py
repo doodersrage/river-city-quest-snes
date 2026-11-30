@@ -1,6 +1,5 @@
 """The manual in Spanish (see build.py and pages.py: the same pages, in the same order). The words for things are the
-game's own (data/*_es.txt, src/lang_es.h). Where the game shows a name in English (most of the townspeople), that name
-is given too. Headings are in sentence case: the pixel font has no capitals with accents."""
+game's own (tools/spanish.py, tools/ui_es.py, data/*_es.txt): keep the names here the same as there. Headings are in sentence case: the pixel font has no capitals with accents."""
 from pages import (img, shot, k, page, raw, row, table, controller, city_map, pages, toc, references, fill_contents,
                    PLACES)
 
@@ -147,18 +146,18 @@ sin usar ningún botón. Lo conseguirás con <b>unos cuantos trueques</b>, y alg
         f'''<div class="two" style="margin-top:9px">{shot('bike', 'En bicicleta.', True, '', '256/130', 'center')}{shot('dark', 'Luz en la oscuridad.', True, '', '256/130', 'center')}</div>
 <div class="tip"><h3>Recargas</h3><p>Si puedes llevar <b>barriles</b> o <b>pelotas</b>, los enemigos a veces los sueltan. También los venden en Carytown.</p></div>''', 'red')
 
-    page('Gente que conocer', f'''<p>Todos tienen una historia. Estas personas pueden ayudarte o necesitan tu ayuda. Entre paréntesis está el nombre que
-ves en el juego, y los números son los del mapa de la página siguiente.</p>
+    page('Gente que conocer', f'''<p>Todos tienen una historia. Estas personas pueden ayudarte o necesitan tu ayuda. Los números son los del
+mapa de la página siguiente.</p>
 <div class="people">{''.join(f'<div><div class="face">{img("npc_" + p)}</div><div><h3>{n}</h3><p>{t}</p></div></div>' for p, n, t in (
- ('archivist', 'La archivista', '(Archivist) Capitol Square, 13. Sabe de la niebla y de las piedras. Habla primero con ella.'),
- ('vendor', 'Venta de sandías', '(Melon Vendor) Carytown, 11. Tiene una sandía que quizá quiera otra persona.'),
- ('kayaker', 'La kayakista', '(Kayaker) Belle Isle, 19. Tiene un kayak y quiere un buen mapa del río.'),
- ('caretaker', 'La cuidadora', '(Carillon Caretaker) Byrd Park, 17. Perdió la llave del Carillón al huir de la niebla.'),
- ('ballplayer', 'El beisbolista', "(Ballplayer) Scott's Addition, 6. Comparte sus pelotas."),
- ('runner', 'La corredora', '(Runner) El Fan, 12. Perdió su dorsal cerca de Maymont.'),
- ('shelter', 'Voluntariado del refugio', '(Shelter Volunteer) Manchester, 23. Busca hogar para un buen perro.'),
- ('historian', 'Historia del río', "(River Historian) Ancarrow's Landing, 24. Quiere reconstruir un bateau, un viejo barco del James."),
- ('curator', 'Galería de arte', '(Curator) Broad Street, 7, los viernes por la noche. Le faltan tres cuadros.'),))}</div>
+ ('archivist', 'La archivista', 'Capitol Square, 13. Sabe de la niebla y de las piedras. Habla primero con ella.'),
+ ('vendor', 'Puesto de sandías', 'Carytown, 11. Tiene una sandía que quizá quiera otra persona.'),
+ ('kayaker', 'La kayakista', 'Belle Isle, 19. Tiene un kayak y quiere un buen mapa del río.'),
+ ('caretaker', 'La cuidadora', 'Byrd Park, 17. Perdió la llave del Carillón al huir de la niebla.'),
+ ('ballplayer', 'El beisbolista', "Scott's Addition, 6. Comparte sus pelotas."),
+ ('runner', 'La corredora', 'El Fan, 12. Perdió su dorsal cerca de Maymont.'),
+ ('shelter', 'Refugio de animales', 'Manchester, 23. Busca hogar para un buen perro.'),
+ ('historian', 'El historiador del río', "Ancarrow's Landing, 24. Quiere reconstruir un bateau, un viejo barco del James."),
+ ('curator', 'La curadora', 'Broad Street, 7, los viernes por la noche. Le faltan tres cuadros.'),))}</div>
 <div class="tip"><h3>Escucha bien</h3><p>La gente suele decir dónde hay cosas. Si no sabes qué hacer, habla con todos y mira tus <b>misiones</b>.</p></div>''', 'grn')
 
     page('Por Richmond', f'''<div style="width:3.6in;margin:0 auto">{city_map()}</div>
@@ -234,7 +233,7 @@ piden tener otra antes, como una botella que rellenar.</p></div></div>
 
     page('Un perro y un amigo', f'''
 <div class="side"><div style="background:#cfe0c0;border:1.6px solid #211a2e;padding:10px 8px 6px;display:flex;justify-content:space-around;align-items:flex-end">{img('dog1', 'width:.62in')}{img('dogdig', 'width:.62in')}</div>
-<div><h2>Adopta un perro</h2><p>En <b>Manchester</b>, en el refugio <b>(Shelter Volunteer)</b>, hay un cachorro sin hogar. Elige su nombre: <b>Galleta, James, Peanut o Rosie</b>. Para llegar necesitas el kayak.</p></div></div>
+<div><h2>Adopta un perro</h2><p>En el <b>refugio de animales de Manchester</b> hay un cachorro sin hogar. Elige su nombre: <b>Galleta, James, Peanut o Rosie</b>. Para llegar necesitas el kayak.</p></div></div>
 <p style="margin-top:8px">Tu perro te sigue y:</p><ul><li>persigue y muerde a los enemigos pequeños (pero no a los fantasmas ni a los jefes),</li><li>huele los escondites y ladra cuando encuentra uno,</li><li>a veces desentierra una moneda o un corazón.</li></ul>
 <h2>Dos jugadores</h2>
 <p>Conecta un segundo mando. Cuando tengas un perro, pulsa {k('START')} <b>en el mando 2</b> y el segundo jugador será el perro.
@@ -251,13 +250,13 @@ Púlsalo otra vez y el perro volverá a seguirte. Tu amigo puede entrar y salir 
 <div style="display:grid;grid-template-columns:.36in 1fr;gap:9px;align-items:center;margin-bottom:4px">{img('bang', 'width:.34in')}<p style="margin:0">Quien tiene un <b>!</b> que parpadea te propone un desafío. La primera vez que lo ganes recibes un
 <b>pin</b> y <b>25 monedas</b>; después, 10 monedas. El tiempo y tu progreso salen arriba. Si te vas del barrio, se acaba, pero puedes repetirlo.</p></div>
 {table(['Desafío', 'Dónde', 'Objetivo'], [
- ('Shag Flies', "Scott's Addition", 'Recoge las pelotas'), ('Alcanza el autobús', 'Broad Street', 'Llega antes que el bus'),
- ('Lost Taps', 'Jackson Ward', 'Busca seis chapas de claqué'), ('Enciende los faroles', 'Church Hill', 'Enciéndelos todos (con el farol)'),
- ('Melon Roundup', 'Carytown', 'Recoge las sandías'), ('Monument Avenue 10K', 'El Fan', 'Corre hasta la bandera'),
- ('Richmond History Quiz', 'Capitol Square', 'Responde tres preguntas'), ('Market Rats', 'Shockoe Bottom', 'Vence a ocho ratas'),
- ('Lost Lures', 'Byrd Park', 'Trae cuatro señuelos (con el Escarabajo)'), ('Restless Spirits', 'Hollywood Cemetery', 'Da descanso a seis fantasmas'),
- ('River Cleanup', 'Belle Isle', 'Recoge seis basuras'), ('Crab Catch', 'Rocketts Landing', 'Atrapa seis cangrejos'),
- ('Last Trolley', 'Forest Hill Park', 'Corre hasta el final de la vía'), ('Mural Hunt', 'Manchester', 'Busca cinco murales y pulsa A')])}
+ ('Atrapa las pelotas', "Scott's Addition", 'Recoge las pelotas'), ('Alcanza el autobús', 'Broad Street', 'Llega antes que el bus'),
+ ('Chapas perdidas', 'Jackson Ward', 'Busca seis chapas de claqué'), ('Enciende los faroles', 'Church Hill', 'Enciéndelos todos (con el farol)'),
+ ('Sandías a la fuga', 'Carytown', 'Recoge las sandías'), ('10K de Monument Avenue', 'El Fan', 'Corre hasta la bandera'),
+ ('Concurso de historia', 'Capitol Square', 'Responde tres preguntas'), ('Ratas en el mercado', 'Shockoe Bottom', 'Vence a ocho ratas'),
+ ('Señuelos perdidos', 'Byrd Park', 'Trae cuatro señuelos (con el Escarabajo)'), ('Espíritus inquietos', 'Hollywood Cemetery', 'Da descanso a seis fantasmas'),
+ ('Limpieza del río', 'Belle Isle', 'Recoge seis basuras'), ('A por cangrejos', 'Rocketts Landing', 'Atrapa seis cangrejos'),
+ ('El último tranvía', 'Forest Hill Park', 'Corre hasta el final de la vía'), ('Busca los murales', 'Manchester', 'Busca cinco murales y pulsa A')])}
 <div class="side r" style="margin-top:8px"><div><div class="tip" style="margin:0"><h3>El remo dorado</h3><p>Gana <b>los 14 pines</b> y tu remo será de oro. ¡Golpea <b>el doble de fuerte</b>!</p></div>
 <p style="font-size:8pt;margin:7px 0 0">El <b>concurso</b> no tiene límite de tiempo. Antes, encuentra al menos tres historias para tu diario.</p></div><div>{shot('pin', '¡Un pin nuevo!', True, '', '256/140')}</div></div>''', 'grn')
 
@@ -267,7 +266,7 @@ Púlsalo otra vez y el perro volverá a seguirte. Tu amigo puede entrar y salir 
 <div>{shot('throws', '', True, 'Tiros libres', '256/115', 'bottom')}<h2>Tiros libres</h2><p>En el Siegel Center (VCU). Pulsa {k('A')} cuando la aguja esté en el centro. Son diez tiros.</p></div>
 <div>{shot('derby', '', True, 'El derby', '256/115', 'bottom')}<h2>Tres carreras</h2><p>Gira con izquierda y derecha para esquivar. Llega rápido para ganar plata u oro.</p></div>
 <div>{shot('pinball', '', True, 'Pinball', '256/115', 'bottom')}<h2>Pinball</h2><p>En Forest Hill Park, por una moneda. {k('B')} es la aleta izquierda y {k('A')}, la derecha. Ganas una moneda cada 500 puntos.</p></div></div>
-{table(['Carrera', 'Con quién', 'Oro'], [('Derby', 'Derby Kid, Church Hill', 'menos de 15,5 s'), ('Capital Trail', 'Trail Cyclist, Rocketts Landing*', 'menos de 21,0 s'), ('Autódromo', 'Comisario, Autódromo de Richmond', 'menos de 14,5 s')], (2,))}
+{table(['Carrera', 'Con quién', 'Oro'], [('Derby', 'Peque del derby, Church Hill', 'menos de 15,5 s'), ('Capital Trail', 'Ciclista, Rocketts Landing*', 'menos de 21,0 s'), ('Autódromo', 'Comisario, Autódromo de Richmond', 'menos de 14,5 s')], (2,))}
 <p style="margin-top:3px;font-size:8pt">*Cuando tengas la bicicleta.</p>
 <p><b>Tenis:</b> habla con quien entrena en el Bulevar Arthur Ashe. Corre con izquierda y derecha y golpea con {k('A')}. Acaba con
 tres fallos. Pulsa {k('START')} para salir antes de cualquiera de estos juegos.</p>''', 'grn')
@@ -278,8 +277,8 @@ tres fallos. Pulsa {k('START')} para salir antes de cualquiera de estos juegos.<
 Hay <b>cinco peces</b>: prueba otras aguas, de noche y con lluvia.</p></div></div>
 <div class="side"><div>{shot('camera', '¡Sonríe!')}</div><div><h2>Fotos</h2><p>Usa la cámara cerca de un lugar famoso para añadirlo al álbum. Hay <b>30</b>. El juego te avisa si no hay ninguno cerca.</p>
 <h2>Postales</h2><p>Reúne las <b>12</b>. Compra sobres en Carytown y gana las demás al vencer jefes, pescar y ayudar a la gente.</p></div></div>
-<div class="row" style="border-top:1px dotted #b7a77c"><div>{img('frog')}</div><div><h3>Ranas</h3><p>Salen cerca del agua cuando llueve. Toca cinco y visita a la naturalista (Naturalist) de Byrd Park.</p></div></div>
-<div class="row"><div>{img('oar')}</div><div><h3>El bateau</h3><p>El río se llevó un remo, una pértiga y un timón. Llévaselos a River Historian en Ancarrow's Landing.</p></div></div>
+<div class="row" style="border-top:1px dotted #b7a77c"><div>{img('frog')}</div><div><h3>Ranas</h3><p>Salen cerca del agua cuando llueve. Toca cinco y visita a la naturalista de Byrd Park.</p></div></div>
+<div class="row"><div>{img('oar')}</div><div><h3>El bateau</h3><p>El río se llevó un remo, una pértiga y un timón. Llévaselos al historiador del río en Ancarrow's Landing.</p></div></div>
 <div class="row"><div>{img('coin', 'width:.24in')}</div><div><h3>Escondites</h3><p>Hay 23, uno en casi cada barrio, con 25 monedas. Brillan cuando te acercas.</p></div></div>
 <div class="row"><div>{img('piece')}</div><div><h3>Trozos de corazón</h3><p>Hay ocho. Cada cuatro suman un corazón, hasta diez.</p></div></div>''', 'grn')
 
@@ -293,7 +292,7 @@ Hay <b>cinco peces</b>: prueba otras aguas, de noche y con lluvia.</p></div></di
  ('<b>Julio</b>', 'En Shockoe Bottom, el granjero de tomates regala tres.'),
  ('<b>Octubre</b>', "Folk Festival en Brown's Island. Te regalan monedas."),
  ('<b>Diciembre</b>', 'Luces de Navidad. El invierno dura hasta el final de febrero: puede nevar.'),
- ('<b>Viernes</b>', '<b>Todos</b> los viernes por la noche es First Friday. En Broad Street, a Curator le faltan tres cuadros.')])}
+ ('<b>Viernes</b>', '<b>Todos</b> los viernes por la noche es First Friday. En Broad Street, a la curadora le faltan tres cuadros.')])}
 <h2>Logros</h2>
 <div class="side"><div>{shot('awards', 'Los logros, en la bolsa.')}</div><div><p>Hay <b>25 logros</b> por grandes momentos y hazañas curiosas. Cuando ganas uno, su nombre sale abajo en la pantalla.
 En la lista, elige uno y pulsa {k('A')} para ver cómo se consigue.</p></div></div>
@@ -315,7 +314,7 @@ En la lista, elige uno y pulsa {k('A')} para ver cómo se consigue.</p></div></d
     def checks(*x):
         return '<div class="check">' + ''.join(f'<div>{v}</div>' for v in x) + '</div>'
     page('Diario del héroe', f'''<h2>Piedras y aventuras</h2>{checks('Piedra de granito', 'Piedra de hierro', 'Piedra de ladrillo', 'Piedra de bronce', 'Fundición Tredegar', 'El Invernadero', 'El bateau', 'Túnel de Church Hill')}
-<h2>Pines</h2>{checks('Shag Flies', 'Alcanza el autobús', 'Lost Taps', 'Enciende los faroles', 'Melon Roundup', 'Monument Avenue 10K', 'Richmond History Quiz', 'Market Rats', 'Lost Lures', 'Restless Spirits', 'River Cleanup', 'Crab Catch', 'Last Trolley', 'Mural Hunt')}
+<h2>Pines</h2>{checks('Atrapa las pelotas', 'Alcanza el autobús', 'Chapas perdidas', 'Enciende los faroles', 'Sandías a la fuga', '10K de Monument Avenue', 'Concurso de historia', 'Ratas en el mercado', 'Señuelos perdidos', 'Espíritus inquietos', 'Limpieza del río', 'A por cangrejos', 'El último tranvía', 'Busca los murales')}
 <h2>Peces</h2>{checks(*FISH)}
 <h2>Mejores marcas</h2>
 <div class="lines" style="font-size:8pt">{''.join(f'<div style="display:flex;align-items:flex-end;padding-bottom:2px">{x}</div>' for x in ('Derby', 'Capital Trail', 'Autódromo', 'Pinball', 'Jefes seguidos'))}</div>''')
@@ -339,4 +338,4 @@ de The Press Start 2P Project Authors (SIL Open Font License 1.1).</p>
     fill_contents(contents)
 
 
-FISH = ('Pez sol (bluegill)', 'Lobina negra', 'Bagre azul (blue catfish)', 'Sábalo (American shad)', 'Esturión del Atlántico')
+FISH = ('Pez sol', 'Lobina negra', 'Bagre azul', 'Sábalo', 'Esturión del Atlántico')

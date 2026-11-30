@@ -49,6 +49,9 @@ jobs:
       - name: Push-block puzzles (every position)
         run: python3 tools/blockpuzzles.py
 
+      - name: Spanish text (no English left in it, and it fits)
+        run: python3 tools/spanish.py --check
+
       - name: Play test in the snes9x core (walk, read, talk, change maps)
         run: |
           pip install stable-retro pillow numpy

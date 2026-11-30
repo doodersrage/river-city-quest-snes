@@ -269,3 +269,12 @@ A bonus dungeon of about six rooms: valves raise and lower the water, the dance 
 - **Glints** on the river and ponds in clear weather, in the spare dots of src/fx.c.
 - **Area music.** tools/areasongs.py has three original tunes (a script that also checks their bars and notes against the chords): the parks (Bryan Park, Lewis Ginter, Texas Beach, Byrd Park), Jackson Ward and Hollywood Cemetery. After dark it's still the night theme. The sound bank grew from 39 to 45 KB. They've been checked as notes, not by ear.
 - **Play test:** each boss's entrance, the lightning's glow, the cemetery's song.
+
+## Stage 24b: the rest of the Spanish, and cheaper glints (branch stage24)
+
+- **tools/spanish.py** puts right what the web game's translations leave out: the people's names, the challenges', titles that were cut off at 28 letters, and the messages that came out half in English ("You found the Granite Keystone! (1 de 4)", nearly everything said after buying something, the fish, the mail...). It runs after snesconv.py, rewrites the Spanish text and its offsets, and stops if anything doesn't fit. Running it again changes nothing.
+  - `--check` (run by CI) looks for a small word that's both in an entry and in its English, or a message that's the same in both, and for lines too long for the box. It can't tell whether the Spanish is good: a Spanish speaker should read it.
+- **Two bugs kept Spanish from showing.** The converter turned line breaks in the ROM's own strings into "?" in src/lang_es.h, so the 28 strings with one (the minigames' results, two-line photo captions, the boss rush's end) were never found. And the album's captions and the credits never looked theirs up (bg3Fill, bg3Line). The table went from 259 strings to 337.
+- **Speed:** measured with `lastVbc` (a picture is missed when the main loop doesn't start in it), 600 pictures a trial. Six trials a scene made the glints look like a big slowdown on Broad Street (42.9% missed, 0.7% without them). Twelve showed it was chance: the middle was 4.3% on stage 22c and 0.0% on stage 24, and every ROM ranged from 0% to 32% or more with what was on the street. The glints are cheaper anyway (only on maps with water, no division, not after a late picture).
+- **Not from this stage, and not fixed:** walking in the rain or at night misses about 38 to 46% of pictures (stage 22c too; standing still, about 1% and none). The game keeps its speed.
+- **Songs:** going somewhere with a different song stops the game for about 0.9 seconds, and 0.3 with the same one. The area music adds more of those.

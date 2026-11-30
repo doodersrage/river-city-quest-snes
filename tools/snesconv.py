@@ -576,9 +576,9 @@ def ascii_text(t):
     if LANG == 'es':
         t = ''.join(ES_PLAIN.get(c, c) for c in t)
         t = ''.join(chr(ES_CODES[c]) if c in ES_CODES else ASCII_FIX.get(c, c) for c in t)
-        return ''.join(c if 32 <= ord(c) < 127 or 137 <= ord(c) <= 145 else '?' for c in t)
+        return ''.join(c if 32 <= ord(c) < 127 or 137 <= ord(c) <= 145 or c in '\n\f' else '?' for c in t)
     t = ''.join(ASCII_FIX.get(c, c) for c in t)
-    return ''.join(c if 32 <= ord(c) < 127 else '?' for c in t)
+    return ''.join(c if 32 <= ord(c) < 127 or c in '\n\f' else '?' for c in t)   # (line breaks stay: src/lang_es.h's strings have them)
 
 
 def wrap(text):

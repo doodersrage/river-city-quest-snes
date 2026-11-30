@@ -33,6 +33,8 @@ extern u8 wx, wxK;
 void weatherInit(void);
 void weatherFrame(void);
 u8 boltLevel(void);
+extern u8 fxLate;
+void fxWater(void);
 u8 weatherTint(void);
 extern u8 curSong;
 #ifndef RCQ_AUDIO_C

@@ -43,6 +43,7 @@ static u16 row[32];
 static void bg3Line(u8 r, const char *s, u16 font)
 {
     u8 n = 0, c;
+    s = uiText(s);
     for (c = 0; c < 32; c++) row[c] = 0;
     while (s[n]) n++;
     for (c = 0; c < n && c < 32; c++) row[(32 - n) / 2 + c] = (font + (u8)s[c] - 32) | 0x2000;
@@ -63,6 +64,8 @@ static const char *starring(const char *s)
     u8 k = 0, j;
     while (w[k] && s[k] == w[k]) k++;
     if (w[k]) return s;
+    w = uiText(w);
+    for (k = 0; w[k]; k++) ;
     for (j = 0; j < k; j++) star[j] = w[j];
     for (j = 0; heroName[j]; j++) star[k + j] = heroName[j];
     star[k + j] = 0;
