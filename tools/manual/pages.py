@@ -41,7 +41,7 @@ def table(head, rows, num=()):
     return f'<table><tr>{h}</tr>{b}</table>'
 
 
-def controller():
+def controller(cross='CONTROL PAD', title='The controller and its buttons'):
     """a plain drawing of a pad, with a label for every button"""
     ink, body, dark = '#211a2e', '#cfc9bd', '#8d8798'
     lab = []
@@ -50,13 +50,13 @@ def controller():
         lab.append(f'<path d="M{x1} {y1}L{x2} {y2}" stroke="#a03c2e" stroke-width="1.5" fill="none"/>'
                    f'<text x="{x}" y="{y}" font-size="9" text-anchor="{anchor}" fill="#1d2c6b">{t}</text>')
     lb(70, 12, 'L', 70, 15, 84, 36); lb(350, 12, 'R', 350, 15, 336, 36)
-    lb(60, 192, 'CONTROL PAD', 72, 182, 96, 122); lb(168, 192, 'SELECT', 168, 182, 186, 118)
+    lb(60, 192, cross, 72, 182, 96, 122); lb(168, 192, 'SELECT', 168, 182, 186, 118)
     lb(252, 192, 'START', 252, 182, 222, 118)
 
     def btn(x, y, c, t):
         return (f'<circle cx="{x}" cy="{y}" r="13" fill="{c}" stroke="{ink}" stroke-width="2"/>'
                 f'<text x="{x + .6}" y="{y + 4.4}" font-size="10" text-anchor="middle" fill="#fff">{t}</text>')
-    return f'''<svg class="pad" viewBox="0 0 420 200" role="img" aria-label="The controller and its buttons">
+    return f'''<svg class="pad" viewBox="0 0 420 200" role="img" aria-label="{title}">
 <rect x="62" y="30" width="92" height="22" rx="9" fill="{dark}" stroke="{ink}" stroke-width="2"/>
 <rect x="266" y="30" width="92" height="22" rx="9" fill="{dark}" stroke="{ink}" stroke-width="2"/>
 <rect x="30" y="38" width="360" height="126" rx="62" fill="{body}" stroke="{ink}" stroke-width="2.4"/>
@@ -84,6 +84,20 @@ def city_map():
     s = ''.join(f'<span style="left:{(56 + 80 * c - 16) / 4.84:.2f}%;top:{(56 + 80 * r - 16) / 4.04:.2f}%">{i + 1}</span>'
                 for i, (c, r) in enumerate(STOPS))
     return f'<div class="map">{img("map")}{s}</div>'
+
+
+def references(keys):
+    """page numbers for the @KEYS@ in the text"""
+    num = {t: n for t, n in toc}
+    for key, t in keys:
+        for i in range(len(pages)):
+            pages[i] = pages[i].replace(key, f'<a href="#p{num[t]}" style="color:inherit;text-decoration:none">{num[t]}</a>')
+
+
+def fill_contents(at):
+    items = ''.join(f'<li><a href="#p{n}"><span>{t}</span><i></i><span>{n}</span></a></li>' for t, n in toc)
+    pages[at] = pages[at].replace('</header>', f'''</header><ul class="toc">{items}</ul>
+<div style="position:absolute;left:.4in;right:.4in;bottom:.55in;display:flex;justify-content:space-between;align-items:flex-end">{''.join(img(x, 'width:.36in') for x in ('rat', 'squirrel', 'goose', 'scooter', 'crab', 'bat', 'ghost'))}</div>''', 1)
 
 
 def build():
@@ -399,16 +413,11 @@ Font: based on <b>Press Start 2P</b> by the Press Start 2P Project Authors (SIL 
 <div style="font:7.5pt/1.7 RCQ;color:#fff">1 OR 2 PLAYERS<br>3 SAVE SLOTS<br>ENGLISH / ESPA&Ntilde;OL</div></div>
 <div style="position:absolute;left:.45in;right:.45in;bottom:.2in;font-size:7.2pt;line-height:1.35;color:#c9cbe6">A fan-made homebrew game, not made, licensed or endorsed by Nintendo. Super Nintendo is a trademark of Nintendo.</div>'''.replace('ESPA&Ntilde;OL', 'ESPANOL'), 'back')
 
-    num = {t: n for t, n in toc}
-    for key, t in (('@DOG@', 'A Dog, and a Friend'), ('@CAL@', 'The Calendar'), ('@COL@', 'Collecting'), ('@MAP@', 'Around Richmond')):
-        for i in range(len(pages)):
-            pages[i] = pages[i].replace(key, f'<a href="#p{num[t]}" style="color:inherit;text-decoration:none">{num[t]}</a>')
-    items = ''.join(f'<li><a href="#p{n}"><span>{t}</span><i></i><span>{n}</span></a></li>' for t, n in toc)
-    pages[contents] = pages[contents].replace('</header>', f'''</header><ul class="toc">{items}</ul>
-<div style="position:absolute;left:.4in;right:.4in;bottom:.55in;display:flex;justify-content:space-between;align-items:flex-end">{''.join(img(x, 'width:.36in') for x in ('rat', 'squirrel', 'goose', 'scooter', 'crab', 'bat', 'ghost'))}</div>''', 1)
+    references((('@DOG@', 'A Dog, and a Friend'), ('@CAL@', 'The Calendar'), ('@COL@', 'Collecting'), ('@MAP@', 'Around Richmond')))
+    fill_contents(contents)
 
 
-def html():
+def html(build=build, lang='en', title='River City Quest: Instruction Booklet'):
     build()
-    return ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>River City Quest: Instruction Booklet</title>'
+    return (f'<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8"><title>{title}</title>'
             '<link rel="stylesheet" href="style.css"></head><body>' + '\n'.join(pages) + '</body></html>')
