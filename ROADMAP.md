@@ -223,12 +223,42 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 
 ## Next: the Byrd Park Pump House (SNES only, after the Vampire)
 
-A bonus dungeon of about six rooms: valves raise and lower the water, the dance hall upstairs, and the Pump Engine (flood its boiler, hit it while it cools), with a new reward. The main story doesn't change.
+A bonus dungeon of about six rooms, with a new reward. The main story doesn't change.
 
 1. **Saves first: done, stage 22.**
 2. **A tool of its own for the new rooms: done, stage 23 (tools/extrarooms.py).** tools/snesconv.py writes all 79 maps from the web game's export, which isn't in this repo.
-3. **One water room: made, stage 23, to be tried on the console** (see-through, rippling water that rises and falls), tried on the console before the rest.
-4. The other rooms, the boss and the reward; then the way in after the Vampire, the text in both languages, and the building's history checked before any of it is written.
+3. **One water room: done, stage 23.**
+4. **With stage 24's boss entrances, effects and music, and the rest of the Spanish: branch stage25.**
+5. **The history: checked** (below). Nothing is written from anything else.
+6. The other rooms, the boss and the reward; then the way in after the Vampire (and the "Pump House (test)" menu line out), and both manuals.
+
+### What the sources say
+
+Mainly the National Register nomination (DHR 127-0193, Justin W. Gunther, 2002: a scan, its first 20 of 30 pages read). Also Virginia's Department of Historic Resources, Historic Richmond, Friends of James River Park and Wikipedia.
+
+- **Built 1881-1883** of local granite, in the Gothic Revival style; full service began May 4, 1883. (The DHR's web page says it was completed in 1881, its own nomination 1883.) Col. Wilfred Emory Cutshaw, the City Engineer, designed and built it; Charles E. Bolling was in charge of the work.
+- **Water power, not steam.** Water came in from the Pump House Canal by three penstocks on the north wall, spun the turbines and left by tunnels to the canal on the south side. Three sets of three pumps sent water to the Byrd Park reservoir, day and night except for repairs, low water or ice. The first turbines failed and were replaced in 1891.
+- **The boilers are the 1905 annex's:** a boiler room (with a smokestack, now rubble) and a hydroelectric room. They ran generators, and their steam freed the wheels of ice.
+- **The machine room** had a cast-iron spiral stair to a catwalk, and stairs at the south corners to another, from which visitors could watch the machines. One rising stem valve, which let the canal's water in to the pumps, was all the machinery left in 2002. The pits were full of water then, and the park kept the remains of bateaux in them.
+- **The pavilion upstairs** was an open-air dance floor: six arches a side on cast-iron columns. It was enclosed in 1899 with yellow and orange stained glass, partly because rain leaked through its floor on to the machines. (Historic Richmond calls it open-air today; by 2002 only the north side still had its glass.)
+- **People came** by mule-drawn boat (the *Rosebud*, from Seventh and Canal), later by trolley to the reservoir and on foot from there.
+- **It closed in 1924**, when the hydroelectric station next door took over. The machinery was sold for scrap just before World War II. The city planned to pull the building down in the 1950s.
+- **With care:** none of these says who was and wasn't let in to the dances, in a segregated city. So no text says they were for everyone. Cutshaw was a Confederate officer: he's credited for the building if he's named, not celebrated. None mentions deaths or forced labour there, which isn't proof there were none.
+
+### The rooms (a plan, nothing built yet)
+
+| Room | What's real | What you do |
+|---|---|---|
+| Canal Forebay (the way in) | the dammed canal, the walkway at its waterline | open a sluice; a first look at how water and gates go together |
+| **Pump Hall (built)** | the machine room, the rising stem valve | the raft, the basin, the plate |
+| Penstocks | three inlets on the north wall | choose which of the three run, to move water between two basins |
+| Catwalk | the spiral stair and catwalk over the machines | above the hall: hook across gaps, drop a gate the hall needs |
+| Pavilion | the arches, the stained glass, the chandeliers | light the lamps; the glass's colours show the valves' order |
+| Annex | the 1905 boiler room and hydroelectric room | the Pump Engine |
+
+- **The Pump Engine** goes in the annex, where the real boilers were: the first idea, a boiler in the pump room itself, isn't how the place worked. It's made up, and its sign says so. Turn the valves to flood its firebox, and hit it while it cools.
+- **Drawing it:** bosses and the water both use BG2 and palette 7. So the annex has no see-through water: it floods with changed floor tiles and foam, like the Pump Hall's gates, and the boss has BG2 to itself, entrance and all.
+- **The reward, to be chosen:** a Pump House landmark card and a story for the journal, with either a heart or a lamp that lights more of a dark room. (The heart does nothing for someone who already has ten.)
 
 ## Stage 22: rooms can be added without breaking saves (branch stage22)
 
@@ -260,7 +290,7 @@ A bonus dungeon of about six rooms: valves raise and lower the water, the dance 
 - **The photo album's colours (older than this stage, in the released ROM too):** it loaded its palette before it turned HDMA off, with the menu's gradient still running: HDMA runs with the screen off as well, and moved CGRAM's address in the middle of the DMA. In the checked run 64 of 128 colours were wrong, and what was wrong changed with the timing (a pink or teal border, or a title too dark to read). `gradOff()` now comes before the album's and the minigames' colours. The play test checks the album's and six minigames' (not pinball's, which starts another way). Only the album fails on the ROM before: the minigames' colours were right. Over a whole play test the gradient was on with the screen off for one frame, as the album opens, before it loads anything.
 - The light's channels (4 and 5) can still come on late: they only set the light's window, so at worst a frame of it would be wrong.
 
-## Stage 23: the Pump Hall, the Pump House's first room (branch stage23, waiting for the console)
+## Stage 23: the Pump Hall, the Pump House's first room (branch stage23, on stage 22b)
 
 **Not for main yet:** the way in is a line in the START menu outdoors, "Pump House (test)" (MENU_PUMP in src/gear.c, pumpEnter in src/pump.c). Take it out, and make the real way in, first.
 
