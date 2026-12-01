@@ -102,6 +102,7 @@ void rcqVBlank(void)
     }
     textVBlank();  /* the window's gradient on or off: before the copies, or it's too late (stage 22c) */
     if (sLive) streamVBlankBudget(); /* the map's new edge and its scroll first (as much as fits) */
+    pumpVBlank(); /* stage 23: the water, with that scroll */
     heroVBlank();
     paddleVBlank();
     bossBgVBlank();

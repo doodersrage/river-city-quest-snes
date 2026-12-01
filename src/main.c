@@ -155,7 +155,7 @@ void textVBlank(void)
         REG_DMAP(2) = 0x03; REG_BBAD(2) = 0x21; REG_A1TL(2) = gradAddrA & 0xFF; REG_A1TH(2) = gradAddrA >> 8; REG_A1B(2) = 0x7E;
         REG_DMAP(3) = 0x03; REG_BBAD(3) = 0x21; REG_A1TL(3) = gradAddrB & 0xFF; REG_A1TH(3) = gradAddrB >> 8; REG_A1B(3) = 0x7E;
     }
-    REG_HDMAEN = hdmaLight | hdmaText;
+    REG_HDMAEN = hdmaLight | hdmaText | hdmaWater;
 }
 
 /* Stage 22c: off at once, for a screen about to load its colours. Its HDMA runs with the screen off too, and it moves
@@ -906,6 +906,7 @@ void rcqAnim(u8 *frames, u16 first, u16 count)
     animFirst = streamPin(first, count); /* stage 13: the animated tiles' own VRAM slots, at the top */
     roomVisual();                        /* stage 15c: the room's changes, on the fresh grid */
     bossBgLoad();                        /* stage 13e: a boss's tiles take cache slots too */
+    pumpLoad();                          /* stage 23: and the Pump Hall's water */
     animCount = count;
     animDone = count; /* frame 0 came with the map */
     animFrame = animTimer = animPend = 0;
@@ -1018,6 +1019,7 @@ u8 interact(void)
         fx = px + (fx - px) * 30 / 14;
         fy = py + (fy - py) * 30 / 14;
     }
+    if (pumpInteract(fx, fy)) return 1; /* stage 23 */
     if (homeInteract(fx, fy)) return 1; /* stage 15c: the bed, the stove, the mail, the shelf, the piano */
     for (k = 0; k < npcCount; k++)
         if (ABS(fx - npcX[k]) < 13 && ABS(fy - npcY[k]) < 13)
@@ -1571,7 +1573,9 @@ int main(void)
         PROF(6);
             updateCamera();
         }
+        pumpRows();       /* stage 23 */
         streamUpdate();   /* (with a window open too: an opened chest shows behind it) */
+        pumpTick();
 
         PROF(7);
         drawHero();

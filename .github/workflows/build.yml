@@ -88,6 +88,7 @@ jobs:
           gh release create latest RiverCityQuest.sfc THIRD-PARTY-NOTICES.txt \
             --title "Latest build" \
             --notes "Built from ${GITHUB_SHA::7}. Open RiverCityQuest.sfc in Snes9x, bsnes or any SNES emulator." \
+            --latest=false \
             --target "$GITHUB_SHA"
 
       - name: Publish a numbered release

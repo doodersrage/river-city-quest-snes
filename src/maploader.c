@@ -88,6 +88,7 @@ void rcqLoadMap(u8 i)
     case 76: rcqUpload(&m76_chr, &m76_ch1, &m76_map, &m76_grid, &m76_pal, &m76_col, lang ? &m76_wle : &m76_wld, &m76_och, &m76_opl, &m76_ene, &m76_xtr); rcqAnim(&m76_ani, 298, 14); break;
     case 77: rcqUpload(&m77_chr, &m77_ch1, &m77_map, &m77_grid, &m77_pal, &m77_col, lang ? &m77_wle : &m77_wld, &m77_och, &m77_opl, &m77_ene, &m77_xtr); rcqAnim(&m77_ani, 153, 6); break;
     case 78: rcqUpload(&m78_chr, &m78_ch1, &m78_map, &m78_grid, &m78_pal, &m78_col, lang ? &m78_wle : &m78_wld, &m78_och, &m78_opl, &m78_ene, &m78_xtr); rcqAnim(&m78_ani, 167, 6); break;
+    case 79: rcqUpload(&m79_chr, &m79_ch1, &m79_map, &m79_grid, &m79_pal, &m79_col, lang ? &m79_wle : &m79_wld, &m79_och, &m79_opl, &m79_ene, &m79_xtr); rcqAnim(0, 0, 0); break;
     }
 }
 

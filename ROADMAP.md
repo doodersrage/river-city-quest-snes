@@ -226,8 +226,8 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 A bonus dungeon of about six rooms: valves raise and lower the water, the dance hall upstairs, and the Pump Engine (flood its boiler, hit it while it cools), with a new reward. The main story doesn't change.
 
 1. **Saves first: done, stage 22.**
-2. **A tool of its own for the new rooms.** tools/snesconv.py writes all 79 maps from the web game's export, which isn't in this repo.
-3. **One water room** (see-through, rippling water that rises and falls), tried on the console before the rest.
+2. **A tool of its own for the new rooms: done, stage 23 (tools/extrarooms.py).** tools/snesconv.py writes all 79 maps from the web game's export, which isn't in this repo.
+3. **One water room: made, stage 23, to be tried on the console** (see-through, rippling water that rises and falls), tried on the console before the rest.
 4. The other rooms, the boss and the reward; then the way in after the Vampire, the text in both languages, and the building's history checked before any of it is written.
 
 ## Stage 22: rooms can be added without breaking saves (branch stage22)
@@ -259,6 +259,16 @@ A bonus dungeon of about six rooms: valves raise and lower the water, the dance 
 - **Play test:** `colour_errors()` checks CGRAM (the sprites' palettes 5-7, the room's 0-6) after every boss and before the power goes off, and that an open window has its gradient. On the ROM without the fix those eight colour checks fail (25 to 45 of a boss room's colours were wrong) and nothing else does.
 - **The photo album's colours (older than this stage, in the released ROM too):** it loaded its palette before it turned HDMA off, with the menu's gradient still running: HDMA runs with the screen off as well, and moved CGRAM's address in the middle of the DMA. In the checked run 64 of 128 colours were wrong, and what was wrong changed with the timing (a pink or teal border, or a title too dark to read). `gradOff()` now comes before the album's and the minigames' colours. The play test checks the album's and six minigames' (not pinball's, which starts another way). Only the album fails on the ROM before: the minigames' colours were right. Over a whole play test the gradient was on with the screen off for one frame, as the album opens, before it loads anything.
 - The light's channels (4 and 5) can still come on late: they only set the light's window, so at worst a frame of it would be wrong.
+
+## Stage 23: the Pump Hall, the Pump House's first room (branch stage23, waiting for the console)
+
+**Not for main yet:** the way in is a line in the START menu outdoors, "Pump House (test)" (MENU_PUMP in src/gear.c, pumpEnter in src/pump.c). Take it out, and make the real way in, first.
+
+- **tools/extrarooms.py** draws and lays out rooms only this game has, from map 79 on, with snesconv.py's own converters. The web game's 79 maps' files don't change. It adds the rooms to the 12 tables in maps.h that go by map (lightOff has one entry more than the maps: the code reads the next map's too) and to maploader.c. Run it after snesconv.py, which writes those afresh; run again, it changes nothing. It walks the Pump Hall at both water levels and stops if the puzzle doesn't work (the first layout's raft cut off half the basin).
+- **The room:** A at the valve fills or drains the basin, a row at a time with foam on the edge (about a second; the hero waits). Low: steps down to the floor, and a plate there; the docks' gates are shut. High: the raft is up, a bridge to the north ledge. The level is roomFlags bit 32, in stage 22's space.
+- **The water (src/pump.c)** is BG2 on the sub screen, half of it added to BG1; sprites and the raft aren't blended. Window 1 keeps it to the basin's columns. Its map repeats every 256 px down the room too, and it was on the far walls (every check passed; the screenshots showed it), so HDMA 1 has the sub screen on only for the basin's lines. HDMA 6 is the ripple: indirect, seven entries that share 32 values, so that's all the CPU writes; both tables are double-buffered and swap together with the scroll. lightVBlank clears the colour math, so it calls waterRegs after.
+- **Measured (emulator):** 60 pictures a second filling, full, and walking (2 of 1,188 frames missed), and no wrong map tile in any.
+- **For the boss:** BG2 and palette 7 are the water's here and the bosses' in their rooms, so the Pump Engine can't be drawn on BG2 with the water up.
 
 ## Stage 24: boss entrances, lightning, glints and area music (branch stage24, on stage 22c)
 
