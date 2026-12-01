@@ -20,7 +20,8 @@ Open it in any SNES emulator (Snes9x, bsnes, Mesen, RetroArch; Snes9x EX+ on And
 
 **Manual:** a 28-page instruction booklet, [to read on screen](manual/RiverCityQuest-Manual.pdf) or
 [to print and fold](manual/RiverCityQuest-Manual-Booklet.pdf) (letter paper, both sides, flipped on the short edge, at 100% size).
-It's made from the game's own art by `tools/manual/build.py`.
+**En español:** [para leer](manual/RiverCityQuest-Manual-ES.pdf) o [para imprimir y doblar](manual/RiverCityQuest-Manual-ES-Booklet.pdf).
+Both are made from the game's own art by `tools/manual/build.py`.
 
 **Box art:** the [front](boxart/front.png), the [back](boxart/back.png), and [all six sides to print](boxart/RiverCityQuest-BoxArt.pdf)
 (letter paper, at 100% size; the box is 7 x 5 x 1.125 inches, so measure yours first). It's drawn by `tools/boxart/build.py`.
@@ -75,6 +76,7 @@ and may not start or run at the right speed on them.
 ## Testing
 
 Every build is played from start to finish in the snes9x core before it's published (`tools/boottest.py`, driven by `tools/sneslab.py`).
+Saves from earlier versions (`tools/saves`) are loaded too, and every position of the push-block puzzles is checked (`tools/blockpuzzles.py`).
 Test builds from branches are pre-releases named `dev-<branch>`.
 
 ## Building

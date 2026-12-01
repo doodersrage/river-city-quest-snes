@@ -56,6 +56,22 @@ extern u8 boxDirty;
 static char toastMsg[33];
 u16 toastT;
 static u8 toastShown;
+/* stage 21: banners wait their turn. A new one used to change the text without drawing it again, so one that came
+   while another was up never showed. */
+#define TOAST_Q 3
+static char toastQ[TOAST_Q][33];
+u8 toastQN;
+static void toastCopy(char *d, const char *s)
+{
+    u8 i = 0;
+    while (s[i])
+    {
+        if (i >= 32) break;
+        d[i] = s[i];
+        i++;
+    }
+    d[i] = 0;
+}
 #define TOAST_LINE 5 /* row 25 with the window's rows at 20 */
 static void toastRow(u8 on)
 {
@@ -73,11 +89,46 @@ static void toastRow(u8 on)
 }
 void toast(const char *s)
 {
-    u8 i = 0;
     s = uiText(s);
-    while (s[i] && i < 32) toastMsg[i] = s[i], i++;
-    toastMsg[i] = 0;
+    if (toastT)
+    {
+        if (toastQN < TOAST_Q)
+        {
+            toastCopy(toastQ[toastQN], s);
+            toastQN++;
+        }
+        return;
+    }
+    toastCopy(toastMsg, s);
     toastT = 180;
+    toastShown = 0;
+}
+/* at once (it answers a button); the one it interrupts comes back after, if there's room */
+void toastNow(const char *s)
+{
+    if (toastT)
+        if (toastQN < TOAST_Q)
+        {
+            toastCopy(toastQ[toastQN], toastMsg);
+            toastQN++;
+        }
+    toastCopy(toastMsg, uiText(s));
+    toastT = 180;
+    toastShown = 0;
+}
+static void toastNext(void)
+{
+    u8 i;
+    if (!toastQN)
+    {
+        toastRow(0);
+        return;
+    }
+    toastCopy(toastMsg, toastQ[0]);
+    toastQN--;
+    for (i = 0; i < toastQN; i++) toastCopy(toastQ[i], toastQ[i + 1]);
+    toastT = 180;
+    toastShown = 0;
 }
 /* game loop, once a frame */
 void toastVB(void)
@@ -94,7 +145,7 @@ void toastVB(void)
         boxTop = 20;
     }
     if (!toastShown) toastRow(1);
-    if (--toastT == 0) toastRow(0);
+    if (--toastT == 0) toastNext();
 }
 void toastVBlank(void) {}
 u8 inLoop;
@@ -160,9 +211,12 @@ void awardTick(void)
 {
     const char *s;
     u8 i;
-    if (rushOn || (frameCount & 7)) return;
+    if (rushOn) return;
+    if (frameCount & 7) return;   /* one look every 8 frames */
     awK = awK + 1 >= AWARD_COUNT ? 0 : awK + 1;
-    if ((frameCount & 7) || awardHas(awK) || !awardMet(awK)) return; /* one look every 8 frames */
+    /* (one test a line: as one with ||, 816-tcc's code gave every award you have again each time round) */
+    if (awardHas(awK)) return;
+    if (!awardMet(awK)) return;
     awardGot[awK >> 3] |= 1 << (awK & 7);
     sfx(SFX_JING);
     s = uiText("AWARD: ");
@@ -287,7 +341,9 @@ u8 calendarTalk(u8 *rec)
 void paintSpawn(void)
 {
     u8 k;
-    if (!galleryAsk || galleryDone || !firstFriday()) return;
+    if (!galleryAsk) return;
+    if (galleryDone) return;
+    if (!firstFriday()) return;
     for (k = 0; k < 3; k++)
         if (!(paintGot & (1 << k)) && curMap == (k < 2 ? MAP_BROAD : MAP_JWARD))
             dropPickup(paintSpot[k * 2] * 16 + 8, paintSpot[k * 2 + 1] * 16 + 8, PK_PAINT, k);
@@ -497,4 +553,5 @@ void calendarReset(void)
     rushOn = 0;
     rushPend = 0;
     toastT = 0;
+    toastQN = 0;
 }

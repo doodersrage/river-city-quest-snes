@@ -12,12 +12,12 @@ u8 roomArea, roomSolve, roomBoss, roomEntry;
 u8 *dynPtr;    /* count, then groups: kind, ref, ncells, cells (tx, ty, 4 words) */
 u8 *stairsPtr; /* count, then cells (tx, ty, 4 words) */
 u8 *brazPtr;   /* count, then braziers (tx, ty, 4 words lit) */
-u8 roomBraz[MAP_COUNT]; /* lit braziers, a bit each */
+u8 roomBraz[SV_MAPS + SVX_MAPS]; /* lit braziers, a bit each */
 
 /* saved progress */
-u8 roomFlags[MAP_COUNT]; /* ROOM_* bits */
-u8 linkOpen[(LINK_COUNT + 7) / 8];
-u8 keys[AREA_COUNT];
+u8 roomFlags[SV_MAPS + SVX_MAPS]; /* ROOM_* bits */
+u8 linkOpen[SV_LINKB + SVX_LINKB];
+u8 keys[SV_AREAS + SVX_AREAS];
 u8 hasHook, hasPowder, hasLantern, hasShield, hasBug, hasCan, powder, eqItem;
 u8 *pickPtr;   /* count, then pickups lying in the room: x, y (2 bytes each), kind, id */
 u8 *blkPtr;    /* count, then push blocks (tx, ty); then count, then switches (tx, ty) */
@@ -29,7 +29,7 @@ u8 parts, bateauDone, hasLure;
 u8 blkN, blkTX[MAX_BLK], blkTY[MAX_BLK], blkMv[MAX_BLK], pushN, pushDir;
 s16 blkX[MAX_BLK], blkY[MAX_BLK], blkDX[MAX_BLK], blkDY[MAX_BLK];
 s16 bossZ; /* the Bell's height */
-u8 pickupGot[(PICKUP_COUNT + 7) / 8];
+u8 pickupGot[SV_PICKB + SVX_PICKB];
 
 /* the Gold-Bug (web updBug), in pixels */
 u8 bugOn, bugRet, bugT, bugCarry, bugHit;
@@ -96,7 +96,7 @@ extern const s8 dirX[4], dirY[4];
 void dungeonInit(void)
 {
     u8 i;
-    for (i = 0; i < MAP_COUNT; i++)
+    for (i = 0; i < SV_MAPS + SVX_MAPS; i++)
     {
         roomFlags[i] = 0;
         roomBraz[i] = 0;
@@ -129,7 +129,7 @@ void dungeonInit(void)
     bugOn = 0;
     for (i = 0; i < sizeof(pickupGot); i++) pickupGot[i] = 0;
     for (i = 0; i < sizeof(linkOpen); i++) linkOpen[i] = 0;
-    for (i = 0; i < AREA_COUNT; i++) keys[i] = 0;
+    for (i = 0; i < SV_AREAS + SVX_AREAS; i++) keys[i] = 0;
     hasHook = 0;
     hasPowder = 0;
     powder = 0;
@@ -294,7 +294,10 @@ u8 tryUnlock(s16 x, s16 y)
 void checkCleared(void)
 {
     if (mapW == 32) return; /* outdoors, enemies always come back */
-    if (roomBoss || (roomFlags[curMap] & ROOM_CLEARED) || !enemiesExisted || enemiesAlive()) return;
+    if (roomBoss) return;
+    if (roomFlags[curMap] & ROOM_CLEARED) return;
+    if (!enemiesExisted) return;
+    if (enemiesAlive()) return;
     roomFlags[curMap] |= ROOM_CLEARED;
     if (roomSolve == 1 && !(roomFlags[curMap] & ROOM_SOLVED))
     {
@@ -1694,7 +1697,7 @@ void drawHook(void)
         if (!hookSt)
         {
             if (k == 0 && dogName) continue; /* stage 15c: 64 is the dog's */
-            if (k < 6 || !partAny) sprHide((id) >> 2); /* stage 15b: 70-77 are the particles' while the hook's away */
+            if (k < 6 || partAny == 0) sprHide((id) >> 2); /* stage 15b: 70-77 are the particles' while the hook's away */
             continue;
         }
         if (k == 0)

@@ -2,9 +2,13 @@
 """Make the manual: RiverCityQuest-Manual.pdf (5x7 inch pages, for the screen) and
 RiverCityQuest-Manual-Booklet.pdf (the same, two to a side of letter paper, to print on both sides, fold and staple).
 Needs Pillow, fontTools, pypdf, the Noto Sans font and Chromium.
-Usage: build.py <work-dir> <out-dir>   (the screenshots are in manual/shots)"""
+Usage: build.py <work-dir> <out-dir> [es]   (es: the Spanish one, RiverCityQuest-Manual-ES*.pdf)
+The screenshots are in manual/shots; manual/shots-es has the ones with words in them, in Spanish."""
 import os, shutil, subprocess, sys
 import pages
+
+ES = sys.argv[3:] == ['es']
+NAME = 'RiverCityQuest-Manual' + ('-ES' if ES else '')
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -30,6 +34,8 @@ from PIL import Image
 Image.open(os.path.join(assets, 'm7.png')).crop((16, 16, 500, 420)).save(os.path.join(assets, 'map.png'))
 shutil.rmtree(os.path.join(work, 'shots'), ignore_errors=True)
 shutil.copytree(os.path.join(ROOT, 'manual', 'shots'), os.path.join(work, 'shots'))
+if ES:
+    shutil.copytree(os.path.join(ROOT, 'manual', 'shots-es'), os.path.join(work, 'shots'), dirs_exist_ok=True)
 # PDF viewers blur small pictures when they enlarge them: make every pixel a block of them first
 for d, n in ((assets, 10), (os.path.join(work, 'shots'), 4)):
     for f in os.listdir(d):
@@ -40,8 +46,12 @@ for d, n in ((assets, 10), (os.path.join(work, 'shots'), 4)):
             im.resize((im.width * s, im.height * s), Image.NEAREST).save(p, optimize=True)
 shutil.copy(os.path.join(HERE, 'style.css'), work)
 with open(os.path.join(work, 'manual.html'), 'w') as f:
-    f.write(pages.html())
-pdf = os.path.join(out, 'RiverCityQuest-Manual.pdf')
+    if ES:
+        import pages_es
+        f.write(pages.html(pages_es.build, 'es', pages_es.TITLE))
+    else:
+        f.write(pages.html())
+pdf = os.path.join(out, NAME + '.pdf')
 run(os.environ.get('CHROMIUM', 'chromium'), '--headless', '--disable-gpu', '--no-pdf-header-footer',
     '--allow-file-access-from-files', '--user-data-dir=' + os.path.join(work, 'chromium'),
     '--print-to-pdf=' + pdf, 'file://' + os.path.join(work, 'manual.html'))
@@ -49,6 +59,8 @@ run(os.environ.get('CHROMIUM', 'chromium'), '--headless', '--disable-gpu', '--no
 from pypdf import PdfReader, PdfWriter, Transformation
 META = {'/Title': 'River City Quest: Instruction Booklet', '/Author': 'doodersrage',
         '/Subject': 'The manual for the SNES game'}
+if ES:
+    META.update({'/Title': 'River City Quest: Manual de instrucciones', '/Subject': 'El manual del juego de SNES'})
 src = PdfReader(pdf)
 n = len(src.pages)
 assert n % 4 == 0, f'{n} pages: a booklet needs a multiple of 4'
@@ -66,7 +78,7 @@ for s in range(n // 2):
     sheet = w.add_blank_page(PW, PH)
     sheet.merge_transformed_page(src.pages[left], Transformation().translate(x0, y0))
     sheet.merge_transformed_page(src.pages[right], Transformation().translate(x0 + 360, y0))
-w.add_metadata(dict(META, **{'/Title': META['/Title'] + ' (to print and fold)'}))
+w.add_metadata(dict(META, **{'/Title': META['/Title'] + (' (para imprimir y doblar)' if ES else ' (to print and fold)')}))
 w.compress_identical_objects()
-w.write(os.path.join(out, 'RiverCityQuest-Manual-Booklet.pdf'))
+w.write(os.path.join(out, NAME + '-Booklet.pdf'))
 print(n, 'pages;', n // 4, 'sheets of paper')

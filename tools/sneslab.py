@@ -110,6 +110,24 @@ class Lab:
         o = st.index(b'PPU:') + 11
         return int.from_bytes(st[o + 16:o + 18], 'big'), int.from_bytes(st[o + 18:o + 20], 'big')
 
+    def colour_errors(self, screen=None):
+        """CGRAM against the game's own data: (wrong colours in the sprites' palettes 5-7, which are loaded once at
+        power-on, wrong colours in the map's palettes 0-6). Palette 7 is a boss's, and 1 and 5 are the window's gradient.
+        screen: a minigame's or the album's palette file instead (all eight palettes, and no window). Not the bus ride."""
+        st = self.emu.get_state()
+        o = st.index(b'PPU:') + 11 + 63
+        cg = [int.from_bytes(st[o + 2 * k:o + 2 * k + 2], 'big') for k in range(256)]
+
+        def pal(name):
+            with open(os.path.join(self.root, 'data', name), 'rb') as f:
+                p = f.read()
+            return [p[k] | p[k + 1] << 8 for k in range(0, len(p), 2)]
+        obj = sum(a != b for a, b in zip(cg[208:256], pal('combat.pal')))
+        if screen:
+            return obj, sum(a != b for a, b in zip(cg[:128], pal(screen + '.pal')))
+        bg = sum(k not in (0, 1, 5) and cg[k] != c for k, c in enumerate(pal(f'm{self.map}.pal')[:112]))
+        return obj, bg
+
     def stream_errors(self, view=False):
         """Stand still first. Check the 35x31 tiles src/stream.c has loaded: (slots whose use count is wrong, wrong
         tilemap words, tiles whose pixels in VRAM aren't the map's). All 0 when the stream is right.
@@ -178,13 +196,24 @@ class Lab:
         worst = (0, 0, 0)
         for d, n in legs:
             self.run_safe(d, n)   # (not off the map)
-            self.run(None, 60)
-            for _ in range(300):
-                if not (self.ram('opK') if 'opK' in self.sym else 0): break
+            still = 0
+            for f in range(600):   # (no enemies: a crab's hit in the last frames moved the camera, and an edge was loading when we looked)
+                for k in range(6): self.poke('enAlive', 0, k)
                 self.run(None, 1)
-            self.run(None, 4)   # (and the last of the queue goes to VRAM)
+                busy = any(self.ram(n, z) for n, z in (('opK', 1), ('upN', 2), ('wrN', 2), ('kt', 1)) if n in self.sym)
+                still = 0 if busy else still + 1
+                if f >= 60 and still >= 8: break   # (nothing moving and nothing left to load; if it never stops, that's wrong too)
             worst = tuple(map(max, worst, self.stream_errors()))
         return worst
+
+    def banner(self):
+        """The banner on the screen: BG3's row 25, read from VRAM (the game's own copy may not have been drawn)."""
+        v, s = self.vram_wram()[0], ''
+        for c in range(32):
+            a = (0x5800 + 25 * 32 + c) * 2
+            tile = (v[a] | v[a + 1] << 8) & 0x3FF
+            s += chr(tile + 31) if 1 <= tile < 96 else ' '
+        return s.strip()
 
     # ---------- movement ----------
     def map_named(self, name):
@@ -294,6 +323,13 @@ class Lab:
                         self.run_safe('DOWN' if y >= ay else 'UP', 16)
                         self.run(None, 90)
                         break
+            # someone out for a walk, standing where we're going: give them room, and time to move on
+            for k in range(self.ram('npcCount')):
+                ax, ay = self.ram('npcX', 2, True, k), self.ram('npcY', 2, True, k)
+                if abs(ax - x) < 20 and abs(ay - y) < 20:
+                    self.run_safe('DOWN' if y >= ay else 'UP', 16)
+                    self.run(None, 150)
+                    break
             # something in the way: an animal close by gets the paddle, otherwise wait for traffic
             x, y = self.pos
             near = [k for k in range(self.ram('enCount')) if self.enemy(k)['alive']

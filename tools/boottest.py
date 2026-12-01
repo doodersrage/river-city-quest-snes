@@ -17,6 +17,14 @@ def check(cond, msg):
     ok &= bool(cond)
 
 
+def colours(when):
+    """Stage 22c: the window's gradient came on too late in boss rooms and wrote stray colours."""
+    obj, bg = lab.colour_errors()
+    check(not obj and not bg, f"stage 22c: the colours are right {when} ({obj} of the sprites', {bg} of the room's wrong)")
+    if lab.ram('boxState'):
+        check(lab.ram('hdmaText') == 12, f'stage 22c: and the window has its gradient {when}')
+
+
 def screen():
     return lab.emu.get_screen().astype(int)
 
@@ -141,6 +149,33 @@ check(grid_cell(1, 20) != _g and lab.stream_errors(True) == (0, 0), 'stage 17: a
 check(lab.ram('coins', 2) == min(999, coins + 50), f'the hidden chest holds 50 coins ({coins} -> {lab.ram("coins", 2)})')
 lab.screenshot(f'{out}/6-chest.png')
 close_box()
+
+# Stage 22b: what 816-tcc's "|| !" broke. (From here and back, so nothing after it changes.)
+_st = lab.emu.get_state()
+lab.poke('dogName', 1)
+_n, _t = 0, lab.ram('toastT', 2)
+for _ in range(1000):
+    for k in range(6): lab.poke('enAlive', 0, k)
+    lab.run(None, 1)
+    if lab.ram('toastT', 2) > _t: _n += 1
+    _t = lab.ram('toastT', 2)
+check(lab.ram('awardGot', 1, False, 2) & 16 and _n <= 2, f'stage 22b: an award comes once ({_n} banners in 1000 frames; it was one every 200)')
+lab.emu.set_state(_st); lab.run(None, 1)
+lab.poke('hasHook', 1); lab.poke('eqItem', 1); lab.poke('inv', 255)
+for k in range(6): lab.poke('enAlive', 0, k)
+lab.face('right'); lab.wait_ready(); lab.press('B', 1)   # (the chest is on the left: it would stop at once)
+_out = 0
+for _ in range(150):
+    lab.run(None, 1)
+    _out = max(_out, sum(lab.ram('oamShown', 1, False, 64 + k) > 0 for k in range(14)))
+    if _out and not lab.ram('hookSt'): break
+lab.run(None, 60)   # (and any sparks have gone)
+check(_out > 1 and not any(lab.ram('oamShown', 1, False, 64 + k) for k in range(14)), f'stage 22b: nothing of the hook is left on the screen ({_out} sprites while it was out)')
+lab.emu.set_state(_st); lab.run(None, 1)
+lab.poke('inv', 255)
+travel(lab, lab.map_named('Broad Street'), close_box)
+check(not any(lab.ram('pkKind', 1, False, k) == 19 for k in range(10)), "stage 22b: the curator's paintings aren't out before she asks")
+lab.emu.set_state(_st); lab.run(None, 1)
 
 # Stage 4: in and out of the row house.
 lab.walk_to_cell(4, 17)
@@ -276,6 +311,8 @@ for _ in range(60):   # (his words open as the fade ends, about now)
 check(lab.map == lab.map_named('Furnace Hall') and lab.ram('boxState'), 'the Iron Foreman wakes up')
 check(song() == 'boss', f'the boss theme ({song()})')
 close_box()
+lab.run(None, 4)   # (the game has to go on a step or two: it was marked then)
+check(lab.ram('bossOn') and not lab.ram('roomFlags', 1, False, lab.map) & 1, 'stage 22b: the room is not marked cleared with the boss there')
 lab.screenshot(f'{out}/11-iron-foreman.png')
 hpmax_before_foreman = lab.ram('hpMax')
 clanked = stunned = False
@@ -319,6 +356,7 @@ for t in range(9000):
 check(stunned, 'the hook rips the Foreman\'s chest plate loose')
 lab.run(None, 30)
 lab.screenshot(f'{out}/12-foreman-beaten.png')
+colours('after the Iron Foreman')
 check(not lab.ram('bossOn') and lab.ram('roomFlags', 1, False, lab.map) & 2, 'the Iron Foreman is beaten')
 close_box()
 lab.run(None, 10)
@@ -411,6 +449,7 @@ check(stunned, 'Old Snapper charges into the wall and stuns himself')
 check(not lab.ram('bossOn') and lab.ram('roomFlags', 1, False, lab.map) & 2, 'Old Snapper is beaten')
 lab.run(None, 30)
 lab.screenshot(f'{out}/14-old-snapper-beaten.png')
+colours('after Old Snapper')
 close_box()
 hpmax = lab.ram('hpMax')
 for c in [(7, 4), (9, 4), (7, 4), (9, 4)]:   # twice round: a pickup text box can cut a walk short
@@ -551,6 +590,7 @@ for c in [(7, 4), (9, 4), (7, 4), (9, 4)]:   # twice round: a pickup text box ca
     lab.run(None, 20)
     close_box()
 lab.screenshot(f'{out}/17-wraith-beaten.png')
+colours('after the Wraith')
 check(lab.ram('keystones') == 3, 'the Iron Keystone (2 of 4)')
 check(lab.ram('hpMax') == hpmax + 2, 'and a heart container')
 lab.walk_to_cell(7, 7)
@@ -653,6 +693,7 @@ for c in [(7, 4), (9, 4), (7, 4), (9, 4)]:   # a pickup's text box can stop a wa
     close_box()
     if lab.ram('keystones') == 7 and lab.ram('hpMax') > hpmax: break
 lab.screenshot(f'{out}/21-raven-beaten.png')
+colours('after the Raven')
 check(lab.ram('keystones') == 7, 'the Brick Keystone (3 of 4)')
 check(lab.ram('hpMax') == hpmax + 2, 'and a heart container')
 lab.walk_to_cell(7, 7)
@@ -731,7 +772,8 @@ check(lab.map == N('Manchester'), 'paddle across the James to Manchester')
 check(song() in ('south', 'night'), f'south of the river, its own theme (or the night theme after dark) ({song()})')
 travel(lab, N('Forest Hill Park'), close_box)
 for _ in range(3):
-    equip(2); walk((22, 9)); lab.face('up'); lab.press('B', 2); walk((22, 12)); lab.run(None, 90)
+    equip(2); walk((22, 9)); lab.face('up'); lab.wait_ready(); lab.press('B', 2); walk((22, 12)); lab.run(None, 90)
+    if lab.ram('colRam', 1, False, 8 * 32 + 22) == 1: continue   # (the rubble's still there: another keg)
     walk((22, 8)); lab.run('UP', 20); lab.run(None, 30)
     if lab.ram('hasCarkey'): break
 lab.screenshot(f'{out}/23-carillon-key.png'); close_box()
@@ -740,6 +782,27 @@ travel(lab, N('Byrd Park & Maymont'), close_box)
 walk((4, 8)); lab.run('UP', 20); lab.run(None, 70); close_box()
 check(lab.map == lab.map_named('Carillon Base'), 'the key opens the Carillon')
 clear_room()
+# stage 22b: a block goes every way (up and down never worked)
+def push_ways():
+    s, r = lab.emu.get_state(), {}
+    for d, (dx, dy) in (('RIGHT', (1, 0)), ('LEFT', (-1, 0)), ('UP', (0, -1)), ('DOWN', (0, 1))):
+        for k in range(lab.ram('blkN')):
+            lab.emu.set_state(s); lab.run(None, 1)
+            bx, by = lab.ram('blkTX', 1, False, k), lab.ram('blkTY', 1, False, k)
+            if any(lab.ram('colRam', 1, False, (by + q * dy) * 32 + bx + q * dx) for q in (-1, 1)): continue
+            for n, v in (('px', (bx - dx) * 16 + 8), ('py', (by - dy) * 16 + 8)):
+                lab.poke(n, v & 0xFF, 0); lab.poke(n, v >> 8, 1)
+            lab.run(None, 3)
+            for _ in range(60):
+                for q in range(6): lab.poke('enAlive', 0, q)
+                lab.run(d, 1)
+            lab.run(None, 10)
+            r[d] = (lab.ram('blkTX', 1, False, k) - bx) * dx + (lab.ram('blkTY', 1, False, k) - by) * dy > 0
+            break
+    lab.emu.set_state(s); lab.run(None, 1)
+    return r
+_w = push_ways()
+check(len(_w) == 4 and all(_w.values()), f'stage 22b: a block can be pushed every way ({_w})')
 push((3, 5), 'RIGHT', 320)
 lab.screenshot(f'{out}/24-carillon-base.png')
 check(lab.ram('roomFlags', 1, False, lab.map) & 16, 'a push block onto the switch opens the gate')
@@ -793,6 +856,7 @@ for c in [(7, 4), (9, 4), (7, 4), (9, 4)]:   # twice round: a pickup text box ca
         pass
     lab.run(None, 20); close_box(); lab.run('DOWN', 4); lab.run(None, 20); close_box()
 lab.screenshot(f'{out}/28-bell-beaten.png')
+colours('after the Bronze Bell')
 check(lab.ram('keystones') == 15, 'the Bronze Keystone (4 of 4)')
 check(lab.ram('hpMax') == hpmax + 2, 'and a heart container')
 walk((7, 9)); lab.run('DOWN', 30); lab.run(None, 60); close_box()
@@ -864,6 +928,7 @@ except RuntimeError:
 lab.run(None, 20); close_box(); lab.run('DOWN', 4); lab.run(None, 20); close_box()
 check(lab.ram('hpMax') == hpmax + 2, 'and a heart container')
 lab.screenshot(f'{out}/35-arum-beaten.png')
+colours('after the Titan Arum')
 lab.walk_to_cell(7, 7); lab.run('DOWN', 30); lab.run(None, 60); close_box()
 check(lab.map == lab.map_named('Lewis Ginter Botanical Garden'), 'the stairs lead back out to Lewis Ginter')
 
@@ -1067,6 +1132,7 @@ for _ in range(20000):
 check(not lab.ram('bossOn') and lab.ram('gameWon'), 'the Richmond Vampire is beaten')
 lab.run(None, 60)
 lab.screenshot(f'{out}/45-the-fog-lifts.png')
+colours('after the Vampire')
 lab.data.update_ram()
 sb = bytes(lab.data.memory.blocks[0x7E0000][lab.sym['saveBuf'] - 0x7E0000:][:400])
 check(b'Ada and the Fog' in sb.replace(b'\n', b' '), "the archivist's story is named for the hero (Ada and the Fog)")
@@ -1207,6 +1273,7 @@ if lab.ram('birdSt', 1, False, 0) != 0:   # we startled it on the way here: put 
 bird = (lab.ram('birdX', 2, True, 0) >> 4, lab.ram('birdY', 2, True, 0) >> 4)
 check(lab.ram('birdSt', 1, False, 0) == 0, f'a pigeon sits on Broad Street {bird}')
 walk((bird[0] // 16, bird[1] // 16 - 2))
+lab.steer_to(bird[0], lab.pos[1], 60)   # (straight above it, not half behind what's beside it)
 for _ in range(30):
     if lab.ram('birdSt', 1, False, 0): break
     lab.run('DOWN', 2)
@@ -1422,6 +1489,10 @@ def play_mini(k, step, limit=4000):
     if not lab.ram('miniOn'): return False
     for f in range(limit):
         if not lab.ram('miniOn'): break
+        if f == 120:   # (it has loaded and faded in)
+            g = lab.ram('mgKind')
+            obj, bg = lab.colour_errors(f'race{g - 4}' if 4 <= g <= 6 else f'mini{g - 1}')
+            check(not obj and not bg, f"stage 22c: minigame {g}'s colours are right ({obj} of the sprites', {bg} of the picture's wrong)")
         step(f)
     for w in range(300):   # (back to the street: a map load, then the result)
         if w >= 70 and lab.ram('boxState'): break
@@ -1446,6 +1517,8 @@ close_box()
 travel(lab, N('Arthur Ashe Boulevard'), close_box)
 coins = lab.ram('coins', 2)
 def tennis(f):
+    global coins
+    if not f: coins = lab.ram('coins', 2)   # (not before: a coin can turn up on the way to the coach)
     if lab.ram('mgRet') >= 5 or not lab.ram('mgBallOn') or lab.ram('mgBallUp'):
         lab.run(None, 1); return
     bx, by, x = lab.ram('mgBx', 2, True) >> 6, lab.ram('mgBy', 2, True) >> 6, lab.ram('mgHx', 2, True) >> 4
@@ -1522,7 +1595,7 @@ for _ in range(30):
     lab.run(None, 1)
 check(lab.ram('miniOn') and lab.ram('coins', 2) == coins - 1, f"in goes the coin ({coins} -> {lab.ram('coins', 2)})")
 flips = 0
-for f in range(8000):
+for f in range(30000):                   # (a good game goes past 8,000)
     if not lab.ram('miniOn'): break
     if f == 400: lab.screenshot(f'{out}/70-pinball.png')
     x, y, vy = lab.ram('pbX', 2, True) >> 6, lab.ram('pbY', 2, True) >> 6, lab.ram('pbVY', 2, True)
@@ -1574,11 +1647,17 @@ for _ in range(16):
     lab.press('DOWN', 4)
 lab.press('A', 60)
 lab.screenshot(f'{out}/76-photo-album.png')
+_obj, _bg = lab.colour_errors('album')
+check(not _obj and not _bg, f"stage 22c: the album's colours are right ({_obj} of the sprites', {_bg} of the pictures' wrong)")
 check(lab.ram('miniOn') and 98 in items, 'START, then Photo Album: every landmark, the ones you have taken in colour')
 lab.press('B', 60); close_box()
 check(not lab.ram('miniOn') and lab.map == N('Carytown'), 'B closes the album')
 # the cards in the START menu
-lab.press('START', 10)
+lab.wait_ready()                         # (the street may still be fading in after the album)
+for _ in range(6):
+    lab.press('START', 10)
+    if lab.ram('boxState') == 5: break
+    close_box(); lab.run(None, 10)
 items = [lab.ram('menuList', 1, False, i) for i in range(lab.ram('menuN'))]
 for _ in range(14):
     if lab.ram('menuCur') >= items.index(99): break
@@ -1671,6 +1750,7 @@ s16 = lambda o: (sram[o] | sram[o + 1] << 8) - (0x10000 if sram[o + 1] & 0x80 el
 pos = (s16(18), s16(20))                 # where the arrival was saved (src/save.c: px at 18, py at 20)
 check(sram[:2] in (b'RQ', b'RX') and sram[17] == where, f'arriving saved the game to slot 1 (map {sram[17]} at {pos})')
 lab.poke('coins', (coins + 123) & 0xFF); lab.poke('coins', ((coins + 123) >> 8) & 0xFF, 1)   # spent after the save
+colours('before the power goes off')
 lab.power_cycle()
 lab.run(None, 150)
 lab.screenshot(f'{out}/90-title-with-a-save.png')
@@ -1820,8 +1900,13 @@ _d = abs((lab.ram('dogX', 2, True) >> 4) - lab.pos[0]) + abs((lab.ram('dogY', 2,
 check(lab.ram('oamShown', 1, False, 64) != 0 and _d < 48, f'the dog follows you ({_d} px away)')
 # Stage 20: player 2 is the dog
 _h = lab.pos
-lab.run2('START', 3); lab.run(None, 5)
+for _n, _v in (('dogX', _h[0] * 16), ('dogY', _h[1] * 16)):   # (right behind the hero)
+    lab.poke(_n, _v & 0xFF, 0); lab.poke(_n, (_v >> 8) & 0xFF, 1)
+lab.run2('START', 3); lab.run(None, 12)
 check(lab.ram('dogP2') == 1 and not lab.ram('boxState'), 'stage 20: START on the second pad takes the dog')
+_d = abs((lab.ram('dogX', 2, True) >> 4) - _h[0]) + abs((lab.ram('dogY', 2, True) >> 4) - _h[1])
+check(lab.banner() == 'PLAYER 2 IS THE DOG!' and _d >= 16 and lab.ram('oamShown', 1, False, 91) == 1,
+      f'stage 21: the banner says so ({lab.banner()!r}), and the dog is out from behind the hero ({_d} px) with a 2 over it')
 for k in range(6): lab.poke('enAlive', 0, k)
 _x = lab.ram('dogX', 2, True) >> 4
 lab.run2('LEFT', 15)
@@ -1841,6 +1926,14 @@ for k in range(10):
     if lab.ram('pkKind', 1, False, k) in (1, 2): lab.poke('pkKind', 0, k)   # (what it dropped: the next check counts coins)
 lab.run2('START', 3); lab.run(None, 5)
 check(lab.ram('dogP2') == 0, 'stage 20: START again and it follows you')
+lab.run(None, 12)
+_s = [lab.banner()]
+for _ in range(400):   # (the first one was still up: it comes back after this one)
+    for k in range(6): lab.poke('enAlive', 0, k)
+    lab.run(None, 1)
+    if lab.banner() and lab.banner() != _s[-1]: _s.append(lab.banner())
+check(_s[0] == 'THE DOG FOLLOWS YOU AGAIN.' and not lab.ram('oamShown', 1, False, 91) and (len(_s) > 1 or not lab.ram('toastQN')),
+      f'stage 21: and the banner changes at once, the others after it ({_s})')
 o = owIdx[lab.map]
 coins = lab.ram('coins', 2)
 poke16('px', secX[o] * 16 + 8); poke16('py', secY[o] * 16 + 8); lab.run(None, 10)
@@ -1962,4 +2055,33 @@ row = box_row(2) + box_row(3) + box_row(4)
 check(any(w in row for w in (' el ', 'la ', ' de ', ' en ', ' que ')), f'reading it: Spanish text ({row.strip()!r})')
 lab.screenshot(f'{out}/110-que-sigue.png')
 close_box()
+
+# Stage 22: a save from each released ROM (tools/savefixture.py makes them) still loads, every field in its place,
+# and what the rooms added since save comes back too. Last: it puts another game's save in the cartridge.
+import glob
+import savefixture
+NEW_SPACE = {'roomFlags': (79, 16), 'roomBraz': (79, 16), 'keys': (8, 2), 'chestOpen': (6, 2), 'linkOpen': (3, 1), 'pickupGot': (2, 1)}
+def new_space():
+    return {n: [lab.ram(n, 1, False, a + i) for i in range(k)] for n, (a, k) in NEW_SPACE.items()}
+def cartridge(save):
+    lab.power_cycle()
+    for i, v in enumerate(save): lab.data.memory.assign(0x700000 + i, '|u1', v)
+    savefixture.continue_slot1(lab)
+_saves = sorted(glob.glob(f'{root}/tools/saves/*.srm'))
+check(len(_saves) > 0, f'stage 22: saves from released ROMs to try ({len(_saves)})')
+for _f in _saves:
+    _want = json.load(open(_f[:-4] + '.json'))
+    cartridge(open(_f, 'rb').read())
+    _got = savefixture.read(lab)
+    _bad = [n for n in _want if _got[n] != _want[n]]
+    check(lab.ram('saveSlot') == 1 and not _bad, f'stage 22: the {os.path.basename(_f)[:-4]} save loads, {len(_want)} fields right (wrong: {_bad})')
+    check(not any(any(v) for v in new_space().values()), 'stage 22: with nothing in what newer rooms save')
+_x, _want = 1, {}
+for _n, (_a, _k) in NEW_SPACE.items():
+    _want[_n] = list(range(_x, _x + _k)); _x += _k
+    for i, v in enumerate(_want[_n]): lab.poke(_n, v, _a + i)
+close_box()
+travel(lab, N('Carytown'), close_box); lab.run(None, 120)   # (arriving saves)
+lab.power_cycle(); savefixture.continue_slot1(lab)
+check(lab.ram('saveSlot') == 1 and new_space() == _want, 'stage 22: what newer rooms save comes back after a power cycle')
 sys.exit(0 if ok else 1)

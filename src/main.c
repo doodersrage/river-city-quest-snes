@@ -28,7 +28,7 @@ u8 mapW, mapH;
 u8 *doors;    /* count, then tx, ty, target map, need */
 u8 *chests;   /* count, then tx, ty, id, effect, amount, text, 4 tilemap words */
 u8 retMap, retX, retY; /* where an interior's exit leads */
-u8 chestOpen[(CHEST_COUNT + 7) / 8];
+u8 chestOpen[SV_CHESTB + SVX_CHESTB];
 
 u8 *bushes;   /* count, then tx, ty, 4 tilemap words of cut ground */
 u8 colRam[COL_STRIDE * 22]; /* the collision grid, copied to RAM so cut bushes open up */
@@ -132,11 +132,23 @@ void gradTick(void)
     if (boxState && gradTop != boxTop * 8) gradBuild(boxTop * 8);
 }
 
-/* from rcqVBlank: the channels on while a window is open, off when it closes */
+/* from rcqVBlank, before the long copies: the channels on while a window is open, off when it closes.
+   Stage 22c: they're only switched on inside VBlank, with a few lines to spare. HDMA sets its channels up at the top of
+   the picture; switched on after that, they run on whatever their counters held, and wrote stray colours anywhere in
+   CGRAM (boss rooms: the sprites' colours stayed wrong until the power was turned off). Too late: the next frame.
+   Not vbFits: it says yes to anything while the screen's off, and HDMA runs then too. */
+u16 vlineNow(void);
 void textVBlank(void)
 {
+    u16 l;
     u8 want = (boxState && gradTop != 255) ? 0x0C : 0;
     if (want == hdmaText) return;
+    if (want)
+    {
+        l = vlineNow();
+        if (l < 225) return;
+        if (l > 254) return;
+    }
     hdmaText = want;
     if (want)
     {
@@ -144,6 +156,15 @@ void textVBlank(void)
         REG_DMAP(3) = 0x03; REG_BBAD(3) = 0x21; REG_A1TL(3) = gradAddrB & 0xFF; REG_A1TH(3) = gradAddrB >> 8; REG_A1B(3) = 0x7E;
     }
     REG_HDMAEN = hdmaLight | hdmaText;
+}
+
+/* Stage 22c: off at once, for a screen about to load its colours. Its HDMA runs with the screen off too, and it moves
+   CGRAM's address in the middle of a palette's DMA: the rest of the palette lands in the wrong places. (Leave the
+   mask at 0 as well, so textVBlank doesn't put the light's channels back over a minigame or the album.) */
+void gradOff(void)
+{
+    hdmaText = 0;
+    REG_HDMAEN = 0;
 }
 
 void boxPut(u8 row, u8 col, u16 tile)
@@ -1516,7 +1537,7 @@ int main(void)
                 else if (dy) tryUnlock(px, py + dy * 8);
                 /* leaning on a block in one direction pushes it (web tryPush) */
         PROF(25);
-                if (!b && (!dx || !dy)) tryPush();
+                if (!b && (dx == 0 || dy == 0)) tryPush();
                 else notPushing();
         PROF(26);
                 checkExits();

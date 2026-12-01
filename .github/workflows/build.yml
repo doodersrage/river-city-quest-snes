@@ -46,6 +46,9 @@ jobs:
       - name: Header check
         run: python3 tools/romcheck.py RiverCityQuest.sfc
 
+      - name: Push-block puzzles (every position)
+        run: python3 tools/blockpuzzles.py
+
       - name: Play test in the snes9x core (walk, read, talk, change maps)
         run: |
           pip install stable-retro pillow numpy

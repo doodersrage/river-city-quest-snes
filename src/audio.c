@@ -96,6 +96,7 @@ void rcqVBlank(void)
         mosShown = mosWant;
         *(vuint8 *)0x2106 = mosWant;
     }
+    textVBlank();  /* the window's gradient on or off: before the copies, or it's too late (stage 22c) */
     if (sLive) streamVBlankBudget(); /* the map's new edge and its scroll first (as much as fits) */
     heroVBlank();
     paddleVBlank();
@@ -104,7 +105,6 @@ void rcqVBlank(void)
     npcVBlank();   /* and of one townsperson */
     animVBlank();  /* and some of the animated tiles */
     lightVBlank();
-    textVBlank();  /* the window's gradient on or off */
     if (miniOn) miniVBlank(); /* its score line, while still in VBlank */
     spcProcess();
 }

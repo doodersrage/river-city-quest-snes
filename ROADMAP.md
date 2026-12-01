@@ -202,7 +202,7 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 
 - With a dog, **START on the second pad** takes it over, and again lets it follow you (src/home.c dogStep). The D-pad moves it, A, B or Y bite (as its own bite: not bosses), X, L or R bark (small foes within 44 px freeze for a second, not ghosts; every 150 steps), and it fetches coins and hearts. Nothing is saved, and with no second pad nothing changes.
 - dogStep runs once a game step, like the hero's moves, so it keeps its 2 px a step on a busy street (dogTick, the dog on its own, is once a picture). Walls stop it (boxSolid; dragged into one by the camera, it can walk out). It stays on the screen: the camera is the hero's, so there's nothing more to stream.
-- Still to do: make it plainer that player 2 has joined (the dog can be behind the hero, and another banner can take the message's place).
+- Making it plainer that player 2 has joined: stage 21.
 - **Play test:** `run2` holds buttons on the second pad. The script now waits for a map and its song to load before SELECT, backs out of the lists with B (A opens what's on them), goes into the First Friday night with full hearts, closes a text box before it moves out of the car's way, and steps back from a car that has stopped for it. Each was the script, not the game; the one that looked like a bug, a faint near the end, was played again with every hit logged: bats, ghosts and a scooter, with nobody playing the dog.
 
 ## Stage 19b: the bus ride, finished (branch stage19b, on top of stage 20)
@@ -214,3 +214,48 @@ Emulator, 240 frames each, the same spots (frames on which a picture was finishe
 - **Haze:** HDMA channel 6 sets the fixed colour down the screen (added to the map; taken off at night), from one of 8 tables by how far it's tilted. rideEnd turns the colour math off before the game's own comes back. The ride shows no rain or snow.
 - **Play test:** the bus's and the letters' sprites during the ride, and no letters left in OAM after it (the same check finds all of them during it).
 - The stage 19b ROM (e0bb4be, with stages 17 to 20 in it) was tried on the console before the merge into main: it looks and works well.
+
+## Stage 21: player 2 is easy to see, and banners take turns (branch stage21)
+
+- **Fixed (older than co-op): a banner that came while another was up never showed.** toast() changed the text but left toastShown set, so the row wasn't drawn again: an award could be missed. Now up to three wait their turn (src/calendar.c). toastNow shows one at once (the co-op messages, which answer a button); the one it interrupts comes back after it if there's room.
+- **Player 2 joining:** the dog starts beside the hero, where there's room, with a puff, and a 2 is over it for three seconds (OAM 91); while the hero hides the dog, the 2 is over the hero's head.
+- **Play test:** `banner()` reads the row from VRAM, since the game's own copy may not have been drawn. The script lines up with the pigeon (a solid cell beside it held the hero 32 px away; it flies off within 30), and gives a townsperson in the way room and time.
+
+## Next: the Byrd Park Pump House (SNES only, after the Vampire)
+
+A bonus dungeon of about six rooms: valves raise and lower the water, the dance hall upstairs, and the Pump Engine (flood its boiler, hit it while it cools), with a new reward. The main story doesn't change.
+
+1. **Saves first: done, stage 22.**
+2. **A tool of its own for the new rooms.** tools/snesconv.py writes all 79 maps from the web game's export, which isn't in this repo.
+3. **One water room** (see-through, rippling water that rises and falls), tried on the console before the rest.
+4. The other rooms, the boss and the reward; then the way in after the Vampire, the text in both languages, and the building's history checked before any of it is written.
+
+## Stage 22: rooms can be added without breaking saves (branch stage22)
+
+- The lists in the middle of a save (rooms, braziers, keys, chests, links, pickups, journal, fish, photos) were as long as the game's counts, so one more room moved everything after them and the checksum: tried on purpose, the title showed a good save's slot as empty. They now keep the released game's lengths for good (SV_* in src/game.h).
+- What newer rooms save is at the end of the extension block, at lengths that don't change either (SVX_*, 38 bytes: 16 rooms, 2 areas, 16 chests, 8 links, 8 pickups). New rooms, areas and so on must be added after the ones there are. A list too long for its place doesn't compile (src/save.c, svFit*; checked that 816-tcc does stop).
+- tools/savefixture.py makes a save with a ROM, with a value of its own in every field that can hold one; tools/saves/ has the released stage 20 game's (42 fields). Add one for each release. The play test loads every save there, checks that the new space is empty in it, and saves and loads the new space.
+- Play test: the Rocketts Landing walk keeps enemies away and looks only when nothing is moving or left to load (a crab's hit in the last frames had an edge loading); the ROM with the stage 13 bug still fails it. At Forest Hill it tries another keg if the rubble's still there.
+
+## Stage 22b: "|| !", which 816-tcc compiles wrong (branch stage22b)
+
+- **The rule:** in an `||`, a `!` on anything but the first item is compiled wrong, with any kind of variable or a call, in an `if` or as a value: `a || !b` is false whenever a is true. (It isn't only `!a || !b`, or only u8 locals.) Right: `!a || b`, `&& !b`, `!=`, and `|| b == 0`. Found by compiling 158 conditions into a throwaway ROM and trying every input of each.
+- **tools/romcheck.py, which CI runs, fails on any `|| !` in src/.** There were six, all in the released game:
+  - *Awards:* each one you had was given again every 200 frames, with its banner and its sound (awardTick).
+  - *Push blocks* only went left and right (`!dx || !dy` in the main loop).
+  - *The curator's paintings* were out from the start of a new game, and came back after the quest (paintSpawn).
+  - *The grappling hook's* head stayed on the screen once it was back (drawHook).
+  - *checkCleared* marked boss rooms cleared with the boss there, and did a cleared room's changes again every step.
+  - *Pinball* (pinSeg) is kept as the compiler had it, written out as `if (d == 0)`: with the condition put right the play test's games went wrong (1,300 points and 1,706 flips in two of them, as if the ball was stuck). The table seems to be tuned to it.
+- **Play test:** a check for each of the five that were fixed. All five fail on the ROM from before, and nothing else does.
+- Worth a look: blocks that go up and down may open other ways through the block puzzles, or be pushed where they can't be got back. Coming back into a room puts its blocks where they started, or on their switches if it's solved (blocksLoad), so that isn't for good. Checked since, every position that can be reached (tools/blockpuzzles.py, run by CI): 8,001 in the Bell Loft and 120 in the Carillon Base, and none shuts the hero in. A block can be pushed where it can't be got back (4,087 and 40 of them); leaving and coming back resets the room. The only way to solve either is still every switch covered.
+
+## Stage 22c: the colours that went wrong in boss rooms (branch stage22c)
+
+- **The bug:** a green coin, a green face, blue or red bricks, text too dark to read. It began in boss rooms. The sprites' colours stayed wrong until the power was turned off, since palettes 5-7 are only loaded then. In the repo's pictures since stage 15; found when the manual's pictures were chosen.
+- **The cause:** the window's gradient is HDMA to CGRAM, and textVBlank switched it on last in VBlank, with no check of the time. HDMA sets its channels up at the top of the picture; switched on after that, they run on what their counters held, and here that meant stray colours anywhere in CGRAM. Measured on a ROM that kept the scanline: of 118 times it came on, 103 were in VBlank and none changed a sprite colour; 15 were late (lines 0-5, all in boss rooms, where VBlank is fullest) and 13 did.
+- **Fixed:** textVBlank comes before the copies, and only switches the channels on from line 225 to 254; otherwise it's the next frame. Not vbFits, which says yes to anything while the screen's off: HDMA runs then too.
+- **Measured after:** every frame of a whole play test, no change in the sprites' palettes. A window waits 2 or 3 frames for its gradient in boss rooms, 1 to 3 elsewhere.
+- **Play test:** `colour_errors()` checks CGRAM (the sprites' palettes 5-7, the room's 0-6) after every boss and before the power goes off, and that an open window has its gradient. On the ROM without the fix those eight colour checks fail (25 to 45 of a boss room's colours were wrong) and nothing else does.
+- **The photo album's colours (older than this stage, in the released ROM too):** it loaded its palette before it turned HDMA off, with the menu's gradient still running: HDMA runs with the screen off as well, and moved CGRAM's address in the middle of the DMA. In the checked run 64 of 128 colours were wrong, and what was wrong changed with the timing (a pink or teal border, or a title too dark to read). `gradOff()` now comes before the album's and the minigames' colours. The play test checks the album's and six minigames' (not pinball's, which starts another way). Only the album fails on the ROM before: the minigames' colours were right. Over a whole play test the gradient was on with the screen off for one frame, as the album opens, before it loads anything.
+- The light's channels (4 and 5) can still come on late: they only set the light's window, so at worst a frame of it would be wrong.
