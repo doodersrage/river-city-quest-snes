@@ -261,7 +261,7 @@ def collect(apply):
     """every (where, English, Spanish) entry, and with apply() the files to write"""
     files = {}
     head = open(path('maps.h')).read()
-    for m in range(len(re.findall(r'extern char m\d+_chr', head))):
+    for m in range(int(re.search(r'#define MAP_COUNT (\d+)', head)[1])):     # (the rooms extrarooms.py adds, too)
         e, s = read('data', f'm{m}.wld'), read('data', f'm{m}.wle')
         n = e[705]
         if s[705] != n:
