@@ -1,0 +1,48 @@
+River City Quest (SNES)
+Copyright (c) 2026 doodersrage
+
+The code and the game's content have different terms.
+
+
+1. THE CODE: MIT LICENSE
+
+This covers the program code in src/ and tools/, and the build files
+(Makefile, .github/, and the code in maps.asm and maps.h). Where a code file
+also holds some of the game's content (words the game shows, its Spanish
+translations, maps, levels, songs, or pictures drawn by a script), the code
+is under this license and that content is not: see part 2.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+2. THE GAME'S CONTENT: ALL RIGHTS RESERVED
+
+The MIT License above does not cover the game's content: its art, music,
+sounds, story, text and translations, characters, maps and levels, and the
+manuals, box art and screenshots. That includes the files in art/, boxart/,
+data/, manual/ and screenshots/, the content held in the code files described
+above, and that content as it appears in a built ROM. All rights in it are
+reserved.
+
+
+3. OTHER PEOPLE'S WORK
+
+Press Start 2P (the font), PVSnesLib and SNESMOD keep their own licenses,
+which neither part above changes. They are in THIRD-PARTY-NOTICES.txt. The
+font's tiles in data/ are under the font's license.
