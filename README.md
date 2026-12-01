@@ -97,6 +97,9 @@ git clone https://github.com/doodersrage/river-city-quest ../river-city-quest
 tools/regen.sh ../river-city-quest
 ```
 
-## Credits
+## License and credits
+
+The **code** is under the [MIT License](LICENSE). The **game's content** isn't: its art, music, story, text, maps, manuals and box art
+are all rights reserved. [LICENSE](LICENSE) says what's covered by each.
 
 See [CREDITS.md](CREDITS.md), and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for the font's and libraries' licenses.

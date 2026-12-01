@@ -16,9 +16,13 @@ The manual and the box art also use **Noto Sans** (SIL Open Font License 1.1), e
 
 The game is tested with [stable-retro](https://github.com/Farama-Foundation/stable-retro) and its snes9x core. Neither is part of the game.
 
-## Everything else
+## License
 
-There's no license on the game's own code, art, music or text, so the usual copyright rules apply.
+- **The code** (in `src/` and `tools/`, and the build files) is under the **MIT License**.
+- **The game's content** is **not**: the art, music, sounds, story, text and translations, characters, maps, manuals, box art and
+  screenshots are all rights reserved. That includes content inside code files, such as the game's text.
+
+[LICENSE](LICENSE) has the full terms. The work listed above keeps its own licenses.
 
 This is a fan-made homebrew game, not made, licensed or endorsed by Nintendo, or by the Richmond places, teams and businesses in it.
 SNES and Super Nintendo are trademarks of Nintendo.
